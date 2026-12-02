@@ -39,6 +39,21 @@
   to { opacity: 1; }
 }
 
+/*
+ * 영수증 카드 디자인 값. 화면(PersonCard 등)과 정산 이미지(lib/share-image.ts)가 같은 값을 읽는다.
+ * 색상은 위 @theme 변수를 그대로 쓰고, 크기·가장자리·점선은 여기서 한 번만 정의한다.
+ */
+:root {
+  --receipt-tooth: 8px; /* 가장자리 물결(톱니) 한 칸의 너비 */
+  --dash-width: 1.5px; /* 점선 굵기 */
+  --text-title: 24px;
+  --text-total: 30px;
+  --text-name: 16px;
+  --text-amount: 22px;
+  --text-caption: 13px;
+  --text-tag: 12px;
+}
+
 html {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
@@ -65,7 +80,7 @@ body {
 
 /* 영수증 메타포: 위아래 톱니 가장자리 */
 .receipt {
-  --tooth: 8px;
+  --tooth: var(--receipt-tooth);
   background: var(--color-surface);
   -webkit-mask:
     conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
@@ -77,7 +92,7 @@ body {
 }
 
 .dashed {
-  border-top: 1.5px dashed var(--color-line);
+  border-top: var(--dash-width) dashed var(--color-line);
 }
 
 /* 스켈레톤 */

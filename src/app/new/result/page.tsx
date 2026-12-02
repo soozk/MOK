@@ -83,7 +83,13 @@ export default function ResultPage() {
   async function onSaveImage() {
     track(EVENT.imageSaved, { is_sample: draft!.isSample });
     try {
-      const blob = await renderResultImage({ title, result, account: accountLine });
+      const blob = await renderResultImage({
+        title,
+        result,
+        rules: draft!.rules,
+        items: draft!.items,
+        account: accountLine ? draft!.account : null,
+      });
       const file = new File([blob], `mok-${title}.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         try {
@@ -124,8 +130,8 @@ export default function ResultPage() {
       />
 
       <div className="mb-4">
-        <p className="amount text-[30px]">{won(result.total)}</p>
-        <p className="mt-1 text-[13px] text-label">
+        <p className="amount text-[length:var(--text-total)]">{won(result.total)}</p>
+        <p className="mt-1 text-[length:var(--text-caption)] text-label">
           {title} · {result.people.length}명
         </p>
       </div>

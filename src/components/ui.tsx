@@ -30,7 +30,7 @@ export function Button({
 /** 총무 표시 칩 (참석자 목록·결과 카드에서 같은 모양으로 쓴다) */
 export function OrganizerBadge() {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-md bg-brand-soft px-2 py-1.5 text-[12px] leading-none font-semibold text-brand-strong">
+    <span className="inline-flex shrink-0 items-center rounded-md bg-brand-soft px-2 py-1.5 text-[length:var(--text-tag)] leading-none font-semibold text-brand-strong">
       총무
     </span>
   );
@@ -98,7 +98,7 @@ export function StepHeader({
           style={{ width: `${(step / STEP_COUNT) * 100}%` }}
         />
       </div>
-      <h1 className="mt-5 text-[24px] leading-tight font-bold text-ink">{title}</h1>
+      <h1 className="mt-5 text-[length:var(--text-title)] leading-tight font-bold text-ink">{title}</h1>
       {description && <p className="mt-2 text-[15px] text-label">{description}</p>}
     </header>
   );

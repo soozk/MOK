@@ -51,20 +51,27 @@ export function ruleSentence(rule: Rule, participants: Participant[], items: Ite
   }
 }
 
+/** 조건 한 개의 짧은 이름 (예: 술 제외, 2차만). 요약과 정산 이미지 태그가 같이 쓴다. */
+export function ruleLabel(r: Rule, items: Item[]): string {
+  switch (r.type) {
+    case "exclude_category":
+      return `${CATEGORY_LABEL[r.value]} 제외`;
+    case "only_round":
+      return `${r.value}차만`;
+    case "exempt":
+      return "빼고 나누기";
+    case "exclude_item":
+      return `${items.find((i) => i.id === r.value)?.name ?? "항목"} 제외`;
+  }
+}
+
 /** 조건을 "민지·준호: 술 제외"처럼 같은 조건끼리 묶어 한 줄씩 요약 */
 export function summarizeRules(rules: Rule[], participants: Participant[], items: Item[]): string[] {
   const groups = new Map<string, { label: string; names: string[] }>();
   for (const r of rules) {
     const name = participants.find((p) => p.id === r.participantId)?.name;
     if (!name) continue;
-    const label =
-      r.type === "exclude_category"
-        ? `${CATEGORY_LABEL[r.value]} 제외`
-        : r.type === "only_round"
-          ? `${r.value}차만`
-          : r.type === "exempt"
-            ? "빼고 나누기"
-            : `${items.find((i) => i.id === r.value)?.name ?? "항목"} 제외`;
+    const label = ruleLabel(r, items);
     const key = `${r.type}:${r.value}`;
     const g = groups.get(key) ?? { label, names: [] };
     g.names.push(name);

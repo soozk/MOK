@@ -41,15 +41,15 @@ export function PersonCard({
         className="flex w-full items-center gap-3 text-left"
       >
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-[16px] leading-6 font-semibold text-ink">
+          <div className="flex items-center gap-1.5 text-[length:var(--text-name)] leading-6 font-semibold text-ink">
             <span>{person.name}</span>
             {person.isOrganizer && <OrganizerBadge />}
           </div>
           {tags.length > 0 && (
-            <p className="mt-0.5 truncate text-[13px] text-label">{tags.join(" · ")}</p>
+            <p className="mt-0.5 truncate text-[length:var(--text-caption)] text-label">{tags.join(" · ")}</p>
           )}
         </div>
-        <span className={`amount ${highlight ? "text-[28px] text-brand" : "text-[22px]"}`}>{won(person.amount)}</span>
+        <span className={`amount ${highlight ? "text-[28px] text-brand" : "text-[length:var(--text-amount)]"}`}>{won(person.amount)}</span>
         <span className="text-label">
           <ChevronDown open={open} />
         </span>

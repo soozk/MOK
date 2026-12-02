@@ -1,5 +1,6 @@
 /** 사이트 공통 메타데이터 값 (layout, 공유 페이지에서 함께 사용) */
 
+export const SITE_HOST = "mok-split.vercel.app"; // 정산 이미지 하단 표기용
 export const SITE_TITLE = "MOK(몫) · AI 영수증 정산 도우미";
 export const SITE_DESCRIPTION = "술 안 마신 사람, 2차만 온 사람까지 각자 몫을 계산해요";
 
