@@ -1,0 +1,151 @@
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+
+/**
+ * AI 역할은 두 가지뿐이다 (PRD 5.2).
+ *  1) 영수증 이미지 → 항목 JSON
+ *  2) 자연어 예외 조건 → 규칙 JSON
+ * 금액 계산은 하지 않는다. API 키는 서버에서만 사용한다.
+ */
+
+const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5";
+const TIMEOUT_MS = 25_000;
+
+let client: Anthropic | null = null;
+function getClient() {
+  // ANTHROPIC_API_KEY 환경변수를 자동으로 읽는다.
+  client ??= new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
+  return client;
+}
+
+export class AiError extends Error {
+  constructor(
+    message: string,
+    public readonly code: "refusal" | "unreadable" | "upstream",
+  ) {
+    super(message);
+  }
+}
+
+/* ---------------- 1. 영수증 인식 ---------------- */
+
+const ReceiptSchema = z.object({
+  storeName: z.string(),
+  items: z.array(
+    z.object({
+      name: z.string(),
+      quantity: z.number(),
+      unitPrice: z.number(),
+      totalPrice: z.number(),
+      category: z.enum(["food", "alcohol", "drink", "other"]),
+    }),
+  ),
+  total: z.number(),
+});
+export type ReceiptOutput = z.infer<typeof ReceiptSchema>;
+
+const RECEIPT_PROMPT = `한국 음식점·술집 영수증 사진입니다. 영수증에 적힌 내용만 읽어서 JSON으로 돌려주세요.
+
+- storeName: 상호명. 안 보이면 빈 문자열.
+- items: 주문 항목을 영수증 순서대로. 금액은 원 단위 정수.
+  - quantity, unitPrice, totalPrice는 영수증에 적힌 값. 단가가 없으면 totalPrice / quantity.
+  - category: 소주·맥주·막걸리·와인·하이볼·사케 등 주류는 "alcohol", 콜라·사이다·주스·커피 등 무알코올 음료는 "drink", 음식은 "food", 그 외는 "other".
+  - 부가세·봉사료가 합계와 별도로 더해져 있으면 각각 항목으로 넣고 category는 "other".
+  - 할인·쿠폰은 음수 totalPrice로, 서비스로 나온 메뉴는 0원으로 넣는다.
+  - 소계·합계·받을금액·카드승인 정보·과세물품가액처럼 합계에 이미 포함된 줄은 넣지 않는다.
+- total: 최종 결제(청구) 금액. 안 보이면 0.
+- 읽을 수 없는 글자는 추측하지 말고 보이는 대로 적는다. 영수증이 아니거나 전혀 읽을 수 없으면 items를 빈 배열로.`;
+
+export async function recognizeReceipt(
+  base64: string,
+  mediaType: "image/jpeg" | "image/png" | "image/webp",
+): Promise<ReceiptOutput> {
+  const response = await getClient().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 8000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "low", format: betaZodOutputFormat(ReceiptSchema) },
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
+          { type: "text", text: RECEIPT_PROMPT },
+        ],
+      },
+    ],
+  });
+
+  if (response.stop_reason === "refusal") throw new AiError("refused", "refusal");
+  const parsed = response.parsed_output;
+  if (!parsed || parsed.items.length === 0) throw new AiError("no items", "unreadable");
+  return {
+    ...parsed,
+    items: parsed.items.map((i) => ({
+      ...i,
+      quantity: Math.max(1, Math.round(i.quantity)),
+      unitPrice: Math.round(i.unitPrice),
+      totalPrice: Math.round(i.totalPrice),
+    })),
+    total: Math.round(parsed.total),
+  };
+}
+
+/* ---------------- 2. 자연어 → 규칙 ---------------- */
+
+const RulesSchema = z.object({
+  rules: z.array(
+    z.object({
+      participantId: z.string(),
+      type: z.enum(["exclude_category", "only_round", "exclude_item", "exempt"]),
+      /** exclude_category: 카테고리 / only_round: "1"|"2" / exclude_item: 항목 id / exempt: "true" */
+      value: z.string(),
+    }),
+  ),
+  notUnderstood: z.array(z.string()),
+});
+export type RulesOutput = z.infer<typeof RulesSchema>;
+
+export async function parseRules(input: {
+  text: string;
+  participants: { id: string; name: string }[];
+  items: { id: string; name: string; category: string; round: number }[];
+}): Promise<RulesOutput> {
+  const system = `당신은 회식 정산 앱의 조건 해석기입니다. 사용자가 쓴 문장을 아래 규칙 목록으로 바꿉니다. 금액은 계산하지 않습니다.
+
+규칙 type:
+- exclude_category: 그 사람은 해당 카테고리 항목을 내지 않음. value는 "alcohol" | "food" | "drink" | "other". "술 안 마셨어" → alcohol.
+- only_round: 그 사람은 해당 차수만 참석. value는 "1" 또는 "2". "2차만 왔어" → "2", "1차만 하고 갔어" → "1".
+- exclude_item: 그 사람은 특정 항목을 내지 않음. value는 항목 id. "냉면 안 먹었어" → 이름이 맞는 항목 id.
+- exempt: 그 사람은 아무것도 내지 않음(생일자, 쏘는 사람 제외 대상 등). value는 "true".
+
+참석자 이름은 목록의 이름과 맞추고 participantId에 id를 넣습니다. 호칭·조사("민지는", "지훈이가")는 떼고 비교합니다.
+목록에 없는 사람, 해당 항목이 없는 경우, 위 규칙으로 표현할 수 없는 내용(늦게 옴, 금액 직접 지정, 비율 등)은 규칙을 만들지 말고 notUnderstood에 원문 구절을 넣습니다.`;
+
+  const response = await getClient().beta.messages.parse({
+    model: MODEL,
+    max_tokens: 4000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    system,
+    output_config: { effort: "low", format: betaZodOutputFormat(RulesSchema) },
+    messages: [
+      {
+        role: "user",
+        content: `참석자: ${JSON.stringify(input.participants)}
+항목: ${JSON.stringify(input.items)}
+
+<사용자_입력>
+${input.text}
+</사용자_입력>`,
+      },
+    ],
+  });
+
+  if (response.stop_reason === "refusal") throw new AiError("refused", "refusal");
+  if (!response.parsed_output) throw new AiError("unparsed", "unreadable");
+  return response.parsed_output;
+}

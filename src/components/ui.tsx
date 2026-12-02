@@ -1,0 +1,235 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+
+type Variant = "primary" | "secondary" | "ghost";
+
+const VARIANT: Record<Variant, string> = {
+  primary:
+    "bg-brand text-white active:bg-brand-strong disabled:bg-gray-200 disabled:text-gray-500",
+  secondary: "bg-brand-soft text-brand-strong active:bg-indigo-100 disabled:opacity-50",
+  ghost: "bg-white text-body border border-line active:bg-gray-50 disabled:opacity-50",
+};
+
+export function Button({
+  variant = "primary",
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-[16px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${VARIANT[variant]} ${className}`}
+      {...props}
+    />
+  );
+}
+
+/** 하단 고정 CTA 영역 */
+export function BottomCTA({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <div className="h-28" aria-hidden="true" />
+      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] bg-gradient-to-t from-white via-white to-white/0 px-5 pt-6 pb-[max(16px,env(safe-area-inset-bottom))]">
+        <div className="flex flex-col gap-2">{children}</div>
+      </div>
+    </>
+  );
+}
+
+const STEPS = ["항목", "참석자", "조건", "결과"];
+
+export function StepHeader({
+  step,
+  title,
+  description,
+  backHref,
+}: {
+  step: 1 | 2 | 3 | 4;
+  title: string;
+  description?: ReactNode;
+  backHref?: string;
+}) {
+  const router = useRouter();
+  return (
+    <header className="pt-2 pb-5">
+      <div className="flex h-12 items-center justify-between">
+        {backHref ? (
+          <Link
+            href={backHref}
+            className="-ml-2 flex size-11 items-center justify-center rounded-full text-ink active:bg-gray-100"
+            aria-label="이전 단계"
+          >
+            <ChevronLeft />
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => router.push("/")}
+            className="-ml-2 flex size-11 items-center justify-center rounded-full text-ink active:bg-gray-100"
+            aria-label="처음으로"
+          >
+            <ChevronLeft />
+          </button>
+        )}
+        <ol className="flex items-center gap-1.5" aria-label={`${STEPS.length}단계 중 ${step}단계`}>
+          {STEPS.map((s, i) => (
+            <li
+              key={s}
+              className={`h-1.5 rounded-full transition-all ${i + 1 === step ? "w-5 bg-brand" : i + 1 < step ? "w-1.5 bg-indigo-300" : "w-1.5 bg-gray-200"}`}
+              aria-current={i + 1 === step ? "step" : undefined}
+            >
+              <span className="sr-only">{s}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="w-9" />
+      </div>
+      <h1 className="mt-3 text-[24px] leading-tight font-bold text-ink">{title}</h1>
+      {description && <p className="mt-2 text-[15px] text-label">{description}</p>}
+    </header>
+  );
+}
+
+/** 경고·오류: 핑크 + 아이콘 + 문구 (색에만 의존하지 않음) */
+export function Alert({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div role="alert" className="flex items-start gap-2.5 rounded-2xl bg-warn-soft px-4 py-3">
+      <WarnIcon className="mt-0.5 shrink-0 text-warn-icon" />
+      <div className="flex-1 text-[14px] leading-relaxed text-warn">
+        {children}
+        {action && <div className="mt-2">{action}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return ok ? (
+    <p className="flex items-center gap-1.5 text-[14px] text-brand">
+      <CheckIcon /> {children}
+    </p>
+  ) : (
+    <Alert>{children}</Alert>
+  );
+}
+
+export function Chip({
+  selected,
+  onClick,
+  children,
+  disabled,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3.5 text-[14px] font-medium transition-colors disabled:opacity-40 ${
+        selected
+          ? "border-brand bg-brand-soft text-brand-strong"
+          : "border-line bg-white text-body active:bg-gray-50"
+      }`}
+    >
+      {selected && <CheckIcon size={14} />}
+      {children}
+    </button>
+  );
+}
+
+export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+  return (
+    <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium text-label">
+      {children}
+    </label>
+  );
+}
+
+export const inputClass =
+  "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-[16px] text-ink placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-indigo-100";
+
+/* ---------- icons ---------- */
+
+export function ChevronLeft() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function ChevronDown({ open }: { open?: boolean }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={`transition-transform ${open ? "rotate-180" : ""}`}
+    >
+      <path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function WarnIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <circle cx="12" cy="12" r="10" fill="currentColor" />
+      <path d="M12 7v6" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="12" cy="16.6" r="1.3" fill="#fff" />
+    </svg>
+  );
+}
+
+export function CheckIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function PlusIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function XIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function CameraIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4 8.5A2.5 2.5 0 016.5 6h1.6l1.2-2h5.4l1.2 2h1.6A2.5 2.5 0 0120 8.5v9a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 17.5v-9z" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="12" cy="13" r="3.5" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
+  );
+}
+
+export function ImageIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
+      <circle cx="9" cy="10" r="1.8" fill="currentColor" />
+      <path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
+  );
+}

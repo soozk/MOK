@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 560" font-family="-apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', monospace" font-size="13" fill="#1f2937">
+  <rect width="360" height="560" fill="#fafaf9"/>
+  <text x="180" y="44" text-anchor="middle" font-size="18" font-weight="700">청파동 고깃집</text>
+  <text x="180" y="66" text-anchor="middle" fill="#6b7280" font-size="11">서울 용산구 청파로 00 · 02-000-0000</text>
+  <text x="180" y="84" text-anchor="middle" fill="#6b7280" font-size="11">2026-12-02 21:14  테이블 7</text>
+  <line x1="24" y1="100" x2="336" y2="100" stroke="#9ca3af" stroke-dasharray="4 3"/>
+  <text x="24" y="122" fill="#6b7280">메뉴</text><text x="210" y="122" text-anchor="end" fill="#6b7280">수량</text><text x="336" y="122" text-anchor="end" fill="#6b7280">금액</text>
+  <line x1="24" y1="132" x2="336" y2="132" stroke="#9ca3af" stroke-dasharray="4 3"/>
+  <g>
+    <text x="24" y="158">삼겹살(200g)</text><text x="210" y="158" text-anchor="end">4</text><text x="336" y="158" text-anchor="end">64,000</text>
+    <text x="24" y="186">목살(200g)</text><text x="210" y="186" text-anchor="end">2</text><text x="336" y="186" text-anchor="end">32,000</text>
+    <text x="24" y="214">된장찌개</text><text x="210" y="214" text-anchor="end">1</text><text x="336" y="214" text-anchor="end">7,000</text>
+    <text x="24" y="242">물냉면</text><text x="210" y="242" text-anchor="end">2</text><text x="336" y="242" text-anchor="end">16,000</text>
+    <text x="24" y="270">참이슬</text><text x="210" y="270" text-anchor="end">4</text><text x="336" y="270" text-anchor="end">20,000</text>
+    <text x="24" y="298">카스</text><text x="210" y="298" text-anchor="end">3</text><text x="336" y="298" text-anchor="end">15,000</text>
+    <text x="24" y="326">콜라</text><text x="210" y="326" text-anchor="end">2</text><text x="336" y="326" text-anchor="end">5,000</text>
+    <text x="24" y="354">(서비스)계란찜</text><text x="210" y="354" text-anchor="end">1</text><text x="336" y="354" text-anchor="end">0</text>
+  </g>
+  <line x1="24" y1="374" x2="336" y2="374" stroke="#9ca3af" stroke-dasharray="4 3"/>
+  <text x="24" y="398" fill="#6b7280">과세물품가액</text><text x="336" y="398" text-anchor="end" fill="#6b7280">144,545</text>
+  <text x="24" y="420" fill="#6b7280">부가세</text><text x="336" y="420" text-anchor="end" fill="#6b7280">14,455</text>
+  <line x1="24" y1="436" x2="336" y2="436" stroke="#9ca3af" stroke-dasharray="4 3"/>
+  <text x="24" y="466" font-size="16" font-weight="700">합계</text><text x="336" y="466" text-anchor="end" font-size="16" font-weight="700">159,000</text>
+  <text x="24" y="492" fill="#6b7280" font-size="11">신용카드 승인 ****-****-****-1234</text>
+  <text x="180" y="530" text-anchor="middle" fill="#9ca3af" font-size="11">감사합니다 · 샘플 영수증</text>
+</svg>

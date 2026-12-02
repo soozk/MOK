@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+/*
+ * MOK 디자인 토큰 (PRD 7장)
+ * 포인트: 인디고 / 경고·오류: 핑크 / 배경: 화이트 / 본문 진한 회색, 라벨 연한 회색
+ */
+@theme {
+  --color-brand: var(--color-indigo-600);
+  --color-brand-strong: var(--color-indigo-700);
+  --color-brand-soft: var(--color-indigo-50);
+  --color-warn: var(--color-pink-600); /* 텍스트용: 흰 배경/pink-50 위 AA 대비 확보 */
+  --color-warn-icon: var(--color-pink-500);
+  --color-warn-soft: var(--color-pink-50);
+  --color-ink: var(--color-gray-900);
+  --color-body: var(--color-gray-700);
+  --color-label: var(--color-gray-500);
+  --color-line: var(--color-gray-200);
+  --color-surface: var(--color-gray-50);
+
+  --font-sans:
+    "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+
+  --animate-toast: toast-in 200ms ease-out;
+  --animate-sheet: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade-in 160ms ease-out;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: #fff;
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  word-break: keep-all;
+}
+
+/* 금액: 크고 굵게, 자릿수 정렬 */
+.amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 영수증 메타포: 위아래 톱니 가장자리 */
+.receipt {
+  --tooth: 8px;
+  background: var(--color-surface);
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / var(--tooth) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / var(--tooth) 51% repeat-x;
+  padding-block: calc(var(--tooth) + 12px);
+}
+
+.dashed {
+  border-top: 1.5px dashed var(--color-line);
+}
+
+/* 스켈레톤 */
+.skeleton {
+  background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 37%, #f3f4f6 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.4s ease infinite;
+  border-radius: 8px;
+}
+@keyframes shimmer {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+  * { animation-duration: 1ms !important; }
+}
+
+/* 숫자 입력 스피너 제거 */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}

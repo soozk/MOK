@@ -1,0 +1,111 @@
+"use client";
+
+import { useState } from "react";
+import type { PersonResult, RoundingOption, Rule, Item } from "@/lib/types";
+import { describeRule, share, won } from "@/lib/format";
+import { ChevronDown } from "./ui";
+
+export function roundingLabel(r: RoundingOption) {
+  if (r.unit === 1) return "1원 단위";
+  return `${r.unit}원 단위 ${r.mode === "ceil" ? "올림" : "내림"}`;
+}
+
+/** 사람별 금액 카드. 펼치면 어떤 항목을 몇 명이 나눴는지 근거를 보여준다. */
+export function PersonCard({
+  person,
+  rules,
+  items,
+  rounding,
+  showRounds,
+  defaultOpen = false,
+  highlight = false,
+}: {
+  person: PersonResult;
+  rules: Rule[];
+  items: Item[];
+  rounding: RoundingOption;
+  showRounds: boolean;
+  defaultOpen?: boolean;
+  highlight?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const tags = rules.filter((r) => r.participantId === person.participantId).map((r) => describeRule(r, items));
+  const rounded = person.amount - person.adjustment;
+  const roundingDiff = rounded - person.rawAmount;
+
+  return (
+    <li className={`receipt rounded-sm px-5 ${highlight ? "ring-0" : ""}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 text-left"
+      >
+        <div className="min-w-0 flex-1">
+          <p className="text-[16px] font-semibold text-ink">
+            {person.name}
+            {person.isOrganizer && <span className="ml-1.5 text-[12px] font-medium text-label">총무</span>}
+          </p>
+          {tags.length > 0 && (
+            <p className="mt-0.5 truncate text-[13px] text-label">{tags.join(" · ")}</p>
+          )}
+        </div>
+        <span className={`amount ${highlight ? "text-[28px] text-brand" : "text-[22px]"}`}>{won(person.amount)}</span>
+        <span className="text-label">
+          <ChevronDown open={open} />
+        </span>
+      </button>
+
+      {open && (
+        <div className="mt-3">
+          <div className="dashed mb-3" />
+          {person.lines.length === 0 ? (
+            <p className="text-[14px] text-label">나눠 낸 항목이 없어요</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {person.lines.map((l) => (
+                <li key={l.itemId} className="flex items-start justify-between gap-3 text-[14px]">
+                  <div className="min-w-0">
+                    <p className="text-body">
+                      {showRounds && <span className="mr-1 text-[12px] text-label">{l.round}차</span>}
+                      {l.name}
+                      {l.kind === "fee" && <span className="ml-1 text-[12px] text-label">균등</span>}
+                    </p>
+                    <p className="tnum text-[12px] text-label">
+                      {won(l.totalPrice)} ÷ {l.sharedBy}명
+                    </p>
+                  </div>
+                  <span className="tnum shrink-0 font-medium text-ink">{share(l.share)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="dashed my-3" />
+          <dl className="flex flex-col gap-1.5 text-[13px]">
+            {Math.abs(roundingDiff) > 0.0001 && (
+              <div className="flex justify-between">
+                <dt className="text-label">{roundingLabel(rounding)} 처리</dt>
+                <dd className="tnum text-body">
+                  {share(person.rawAmount)} → {won(rounded)}
+                </dd>
+              </div>
+            )}
+            {person.isOrganizer && person.adjustment !== 0 && (
+              <div className="flex justify-between">
+                <dt className="text-label">나누어떨어지지 않는 차액 조정</dt>
+                <dd className="tnum text-body">
+                  {person.adjustment > 0 ? "+" : ""}
+                  {won(person.adjustment)}
+                </dd>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <dt className="font-medium text-ink">내 몫</dt>
+              <dd className="amount">{won(person.amount)}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
+    </li>
+  );
+}
