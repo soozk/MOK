@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 type Variant = "primary" | "secondary" | "ghost";
@@ -50,6 +51,9 @@ export function BottomCTA({ children, spacer = "h-28" }: { children: ReactNode; 
 
 const STEP_COUNT = 3; // 항목 확인 → 참석자·예외 조건 → 결과
 
+// 페이지가 바뀌어도 진행바가 이전 단계에서 이어서 차오르도록 마지막 단계를 기억
+let lastStep = 0;
+
 export function StepHeader({
   step,
   title,
@@ -62,6 +66,12 @@ export function StepHeader({
   backHref?: string;
 }) {
   const router = useRouter();
+  const [shown, setShown] = useState(lastStep || step);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setShown(step));
+    lastStep = step;
+    return () => cancelAnimationFrame(id);
+  }, [step]);
   return (
     <header className="pt-2 pb-5">
       <div className="flex h-12 items-center">
@@ -94,8 +104,8 @@ export function StepHeader({
         className="-mx-5 h-1 bg-gray-100"
       >
         <div
-          className="h-full bg-brand transition-[width] duration-300"
-          style={{ width: `${(step / STEP_COUNT) * 100}%` }}
+          className="h-full rounded-r-full bg-brand transition-[width] duration-700 ease-out motion-reduce:transition-none"
+          style={{ width: `${(shown / STEP_COUNT) * 100}%` }}
         />
       </div>
       <h1 className="mt-5 text-[length:var(--text-title)] leading-tight font-bold text-ink">{title}</h1>

@@ -296,9 +296,7 @@ function ItemRow({
           </p>
           <p className="tnum mt-0.5 text-[13px] text-label">
             {item.quantity > 1 && `${num(item.unitPrice)} × ${item.quantity} · `}
-            <span className={item.category === "alcohol" && kind === "item" ? "text-brand" : ""}>
-              {tag}
-            </span>
+            {tag}
           </p>
         </div>
         <span className="amount text-[16px]">{won(item.totalPrice)}</span>
