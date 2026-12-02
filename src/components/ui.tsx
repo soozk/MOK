@@ -53,6 +53,10 @@ const STEP_COUNT = 3; // 항목 확인 → 참석자·예외 조건 → 결과
 
 // 페이지가 바뀌어도 진행바가 이전 단계에서 이어서 차오르도록 마지막 단계를 기억
 let lastStep = 0;
+/** 첫 페이지에서 호출: 다음 단계 진입 시 진행바가 0에서 차오르게 함 */
+export function resetStepProgress() {
+  lastStep = 0;
+}
 
 export function StepHeader({
   step,
@@ -66,7 +70,7 @@ export function StepHeader({
   backHref?: string;
 }) {
   const router = useRouter();
-  const [shown, setShown] = useState(lastStep || step);
+  const [shown, setShown] = useState(lastStep);
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(step));
     lastStep = step;

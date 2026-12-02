@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { useReceiptUpload } from "@/components/ReceiptUpload";
-import { BottomCTA, Button } from "@/components/ui";
+import { BottomCTA, Button, resetStepProgress } from "@/components/ui";
 import { receiptToItems, resetDraft } from "@/lib/draft-store";
 import { SAMPLE_PEOPLE, SAMPLE_RECEIPT } from "@/lib/sample";
 import { newId } from "@/lib/format";
@@ -11,6 +11,7 @@ import { EVENT, track } from "@/lib/analytics";
 
 export default function Home() {
   const router = useRouter();
+  resetStepProgress();
   const upload = useReceiptUpload({
     onRecognized: (receipt) => {
       resetDraft({
