@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { ImageError, prepareReceiptImage } from "@/lib/image";
-import { track } from "@/lib/analytics";
+import { EVENT, toFailReason, track } from "@/lib/analytics";
 import type { RecognizedReceipt } from "@/lib/types";
 import { Alert, Button, CameraIcon, ImageIcon, XIcon } from "./ui";
 
@@ -32,13 +32,18 @@ const ERRORS: Record<string, { message: string; retryable: boolean }> = {
  * capture 속성이 있으면 앨범 선택이 막히므로 input을 둘로 나눈다 (PRD 5.1).
  */
 export function useReceiptUpload(opts: {
+  /** 1차/2차 영수증 구분 (이벤트 속성용) */
+  round?: 1 | 2;
   onRecognized: (receipt: RecognizedReceipt) => void;
   onManual: () => void;
 }) {
+  const round = opts.round ?? 1;
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const cameraRef = useRef<HTMLInputElement>(null);
   const albumRef = useRef<HTMLInputElement>(null);
   const lastFile = useRef<File | null>(null);
+  const lastSource = useRef<"camera" | "album">("album");
+  const startedAt = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
   const open = () => {
@@ -49,16 +54,22 @@ export function useReceiptUpload(opts: {
   };
 
   const fail = (code: string) => {
-    track("recognize_failed", { reason: code });
+    track(EVENT.receiptParseFailed, {
+      receipt_round: round,
+      reason: toFailReason(code === "default" ? "unknown" : code),
+      duration_ms: Math.round(performance.now() - startedAt.current),
+    });
     const e = ERRORS[code] ?? ERRORS.default;
     // 같은 사진으로 다시 시도할 수 있는 경우에만 버튼을 보여준다.
     setPhase({ kind: "error", message: e.message, retryable: e.retryable && !!lastFile.current });
   };
 
-  async function run(file: File) {
+  async function run(file: File, source: "camera" | "album") {
     lastFile.current = file;
+    lastSource.current = source;
+    startedAt.current = performance.now();
     setPhase({ kind: "loading", step: "prepare" });
-    track("receipt_uploaded", { sample: false });
+    track(EVENT.receiptUploadStarted, { source, receipt_round: round });
     try {
       const { base64, bytes } = await prepareReceiptImage(file);
       setPhase({ kind: "loading", step: "read" });
@@ -82,6 +93,11 @@ export function useReceiptUpload(opts: {
         fail(data.error ?? (res.status === 413 ? "too_large" : "default"));
         return;
       }
+      track(EVENT.receiptParseSucceeded, {
+        receipt_round: round,
+        item_count: Array.isArray(data.items) ? data.items.length : 0,
+        duration_ms: Math.round(performance.now() - startedAt.current),
+      });
       setPhase({ kind: "idle" });
       opts.onRecognized(data as RecognizedReceipt);
     } catch (e) {
@@ -93,12 +109,14 @@ export function useReceiptUpload(opts: {
     }
   }
 
-  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+  function pick(e: React.ChangeEvent<HTMLInputElement>, source: "camera" | "album") {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (file) void run(file);
+    if (file) void run(file, source);
     else if (phase.kind === "sheet") setPhase({ kind: "idle" });
-  };
+  }
+  const onPickCamera = (e: React.ChangeEvent<HTMLInputElement>) => pick(e, "camera");
+  const onPickAlbum = (e: React.ChangeEvent<HTMLInputElement>) => pick(e, "album");
 
   const element = (
     <>
@@ -110,7 +128,7 @@ export function useReceiptUpload(opts: {
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
-        onChange={onPick}
+        onChange={onPickCamera}
       />
       <input
         ref={albumRef}
@@ -119,7 +137,7 @@ export function useReceiptUpload(opts: {
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
-        onChange={onPick}
+        onChange={onPickAlbum}
       />
 
       {phase.kind === "sheet" && (
@@ -196,7 +214,7 @@ export function useReceiptUpload(opts: {
                     다시 찍기
                   </Button>
                   {phase.retryable && (
-                    <Button variant="ghost" onClick={() => run(lastFile.current!)}>
+                    <Button variant="ghost" onClick={() => run(lastFile.current!, lastSource.current)}>
                       같은 사진으로 다시 시도
                     </Button>
                   )}
@@ -204,7 +222,7 @@ export function useReceiptUpload(opts: {
                     variant="secondary"
                     onClick={() => {
                       setPhase({ kind: "idle" });
-                      track("manual_entry", {});
+                      track(EVENT.manualEntry, {});
                       opts.onManual();
                     }}
                   >

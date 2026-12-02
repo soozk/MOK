@@ -9,7 +9,7 @@ import { useToast } from "@/components/Toast";
 import { copyText } from "@/lib/clipboard";
 import { won } from "@/lib/format";
 import { roundsOf } from "@/lib/calc";
-import { track } from "@/lib/analytics";
+import { EVENT, track } from "@/lib/analytics";
 
 export function ShareView({ settlement: s }: { settlement: Settlement }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -18,8 +18,8 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
   useEffect(() => {
     if (tracked.current) return;
     tracked.current = true;
-    track("share_viewed", { sample: s.isSample }); // 공유 링크 열람 수 (보조 지표)
-  }, [s.isSample]);
+    track(EVENT.shareLinkOpened, { participant_count: s.participants.length, is_sample: s.isSample });
+  }, [s.isSample, s.participants.length]);
   const me = s.result.people.find((p) => p.participantId === selected) ?? null;
   const organizer = s.result.people.find((p) => p.isOrganizer);
   const showRounds = roundsOf(s.items).includes(2);

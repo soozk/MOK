@@ -16,6 +16,12 @@ npm test                     # 계산 로직 단위 테스트 (Vitest)
 - `ANTHROPIC_API_KEY`가 없어도 **샘플 영수증으로 체험하기**는 AI 호출 없이 끝까지 동작합니다.
 - 공유 링크는 DB 없이 정산 데이터를 압축해 URL에 담습니다. 서버에 저장하지 않아요.
 
+## 분석 (Amplitude)
+
+- 이벤트 이름·속성은 `src/lib/analytics.ts` 한 파일에서만 정의합니다. 개인정보(이름, 계좌, 항목명, 말로 설명한 원문)는 보내지 않아요.
+- 운영(production)에서만 전송하고, 로컬에서는 콘솔(`[analytics] ...`)에만 찍어요. 로컬에서도 보내 보려면 `NEXT_PUBLIC_AMPLITUDE_DEV=true`.
+- 키는 `NEXT_PUBLIC_AMPLITUDE_API_KEY`. Vercel 환경변수에도 넣고 **재배포**해야 적용돼요 (`NEXT_PUBLIC_*`는 빌드 때 들어가요).
+
 ## 폴더 구조
 
 ```
@@ -28,7 +34,6 @@ src/
 │  ├─ s/[id]/                   /s/[데이터]  공유 링크 열람 (로그인 없음, 30일 만료) + OG 이미지
 │  ├─ api/recognize             영수증 이미지 → 항목 JSON (Claude Vision)
 │  ├─ api/parse-rules           자연어 → 규칙 JSON (AI 출력은 서버에서 다시 검증)
-│  ├─ api/events                지표 이벤트 (샘플 세션은 sample=true로 분리)
 │  ├─ opengraph-image.tsx, icon.svg
 │  └─ globals.css               디자인 토큰 (인디고/핑크), 영수증 톱니·점선, 스켈레톤
 ├─ components/                  Logo(코인 O), ui(버튼·칩·알림), PersonCard, ReceiptUpload, Toast
@@ -38,7 +43,7 @@ src/
    ├─ share.ts                  정산 데이터 ↔ URL 문자열 (fflate 압축, 30일 만료)
    ├─ draft-store.ts            작성 중 상태 (localStorage)
    ├─ image.ts                  클라이언트 전처리 (HEIC→JPEG, EXIF 회전, 1600px·1MB 이하)
-   └─ format.ts, clipboard.ts, share-image.ts, og.tsx, sample.ts, analytics.ts
+   └─ analytics.ts (Amplitude 이벤트), format.ts, clipboard.ts, share-image.ts, sample.ts, site.ts
 ```
 
 ## 계산 규칙 (`src/lib/calc.ts`)

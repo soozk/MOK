@@ -7,7 +7,7 @@ import { BottomCTA, Button } from "@/components/ui";
 import { receiptToItems, resetDraft } from "@/lib/draft-store";
 import { SAMPLE_PEOPLE, SAMPLE_RECEIPT } from "@/lib/sample";
 import { newId } from "@/lib/format";
-import { track } from "@/lib/analytics";
+import { EVENT, track } from "@/lib/analytics";
 
 export default function Home() {
   const router = useRouter();
@@ -28,7 +28,7 @@ export default function Home() {
   });
 
   const startSample = () => {
-    track("receipt_uploaded", { sample: true });
+    track(EVENT.sampleStarted, {});
     resetDraft({
       isSample: true,
       title: "동아리 회식",

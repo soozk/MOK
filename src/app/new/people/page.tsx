@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { EVENT, conditionKind, toFailReason, track } from "@/lib/analytics";
 import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
@@ -50,10 +51,15 @@ export default function PeoplePage() {
 
   const setRules = (fn: (rules: Rule[]) => Rule[]) => update((d) => ({ ...d, rules: fn(d.rules) }));
   const has = (rule: Rule) => draft.rules.some((r) => sameRule(r, rule));
-  const toggle = (rule: Rule) =>
+  const toggle = (rule: Rule) => {
+    // 조건을 새로 켤 때만 기록 (끄는 건 기록하지 않음)
+    if (!has(rule)) {
+      track(EVENT.conditionApplied, { method: "chip", rule_count: 1, condition_types: [conditionKind(rule)] });
+    }
     setRules((rules) =>
       rules.some((r) => sameRule(r, rule)) ? rules.filter((r) => !sameRule(r, rule)) : addRule(rules, rule),
     );
+  };
 
   /* ---------- 참석자 ---------- */
 
@@ -70,13 +76,16 @@ export default function PeoplePage() {
       setNameError(`'${dup}'은(는) 이미 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: ${dup}A)`);
       return;
     }
+    const added = incoming.slice(0, 50);
     update((d) => ({
       ...d,
-      participants: [
-        ...d.participants,
-        ...incoming.slice(0, 50).map((n) => ({ id: newId(), name: n.slice(0, 20) })),
-      ],
+      participants: [...d.participants, ...added.map((n) => ({ id: newId(), name: n.slice(0, 20) }))],
     }));
+    // 이름은 보내지 않고 인원 수만 보낸다.
+    track(EVENT.participantsAdded, {
+      added_count: added.length,
+      participant_count: draft!.participants.length + added.length,
+    });
     setName("");
     setNameError(null);
     inputRef.current?.focus();
@@ -121,9 +130,10 @@ export default function PeoplePage() {
       } | null;
       if (!res.ok || !data?.rules) {
         console.error("[parse-rules] 실패", res.status, data);
-        throw new Error(data?.error ?? String(res.status));
+        throw new Error(data?.error ?? "request_failed");
       }
       if (data.rules.length === 0) {
+        track(EVENT.naturalLanguageFailed, { reason: "no_rules" });
         setNlError("아래 조건 버튼으로 직접 선택해 주세요");
         setApplied({ summary: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
         return;
@@ -131,13 +141,23 @@ export default function PeoplePage() {
       // 이해한 내용을 바로 반영하고, 맞게 이해했는지 한 줄로 보여준다.
       const previous = draft.rules;
       setRules((rules) => data.rules!.reduce(addRule, rules));
+      track(EVENT.conditionApplied, {
+        method: "natural_language",
+        rule_count: data.rules.length,
+        condition_types: [...new Set(data.rules.map(conditionKind))],
+      });
       setApplied({
         summary: summarizeRules(data.rules, draft.participants, draft.items),
         notUnderstood: data.notUnderstood ?? [],
         previous,
       });
       setText("");
-    } catch {
+    } catch (e) {
+      // 원문은 보내지 않고 실패 원인만 보낸다. (no_rules는 위에서 이미 기록)
+      const code = e instanceof Error ? e.message : "";
+      if (code !== "no_rules") {
+        track(EVENT.naturalLanguageFailed, { reason: code === "request_failed" ? "request_failed" : toFailReason(code) });
+      }
       setNlError("아래 조건 버튼으로 직접 선택해 주세요");
     } finally {
       setLoading(false);

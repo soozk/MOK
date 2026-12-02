@@ -11,7 +11,7 @@ import { won } from "@/lib/format";
 import { copyText, shareNative } from "@/lib/clipboard";
 import { renderResultImage } from "@/lib/share-image";
 import { MAX_LINK_CHARS, encodeShare } from "@/lib/share";
-import { track } from "@/lib/analytics";
+import { EVENT, totalRange, track } from "@/lib/analytics";
 import type { Draft, RoundingUnit } from "@/lib/types";
 
 const ROUNDING_OPTIONS: { label: string; unit: RoundingUnit }[] = [
@@ -29,7 +29,11 @@ export default function ResultPage() {
   useEffect(() => {
     if (draft && !viewed.current) {
       viewed.current = true;
-      track("result_viewed", { sample: draft.isSample });
+      track(EVENT.resultViewed, {
+        participant_count: draft.participants.length,
+        total_range: totalRange(draft.items.reduce((sum, i) => sum + i.totalPrice, 0)),
+        is_sample: draft.isSample,
+      });
     }
   }, [draft]);
 
@@ -60,7 +64,10 @@ export default function ResultPage() {
   }
 
   async function onShare() {
-    track("share_clicked", { sample: draft!.isSample });
+    track(EVENT.shareClicked, {
+      method: typeof navigator.share === "function" ? "web_share" : "link_copy",
+      is_sample: draft!.isSample,
+    });
     const url = buildLink(draft!);
     if (!url) {
       toast("항목이 너무 많아 링크를 만들 수 없어요");
@@ -74,7 +81,7 @@ export default function ResultPage() {
   }
 
   async function onSaveImage() {
-    track("image_saved", { sample: draft!.isSample });
+    track(EVENT.imageSaved, { is_sample: draft!.isSample });
     try {
       const blob = await renderResultImage({ title, result, account: accountLine });
       const file = new File([blob], `mok-${title}.png`, { type: "image/png" });
@@ -158,7 +165,10 @@ export default function ResultPage() {
                 type="button"
                 role="radio"
                 aria-checked={on}
-                onClick={() => update((d) => ({ ...d, rounding: { unit: o.unit } }))}
+                onClick={() => {
+                  if (!on) track(EVENT.roundingChanged, { unit: o.unit });
+                  update((d) => ({ ...d, rounding: { unit: o.unit } }));
+                }}
                 className={`min-h-11 rounded-xl text-[14px] font-semibold transition-colors ${
                   on ? "bg-white text-brand-strong shadow-sm" : "text-label"
                 }`}

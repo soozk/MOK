@@ -20,7 +20,7 @@ import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { receiptToItems, useDraft } from "@/lib/draft-store";
 import { classifyItem, itemsTotal, roundsOf } from "@/lib/calc";
 import { CATEGORY_LABEL, newId, num, won } from "@/lib/format";
-import { track } from "@/lib/analytics";
+import { EVENT, track } from "@/lib/analytics";
 import type { Category, Item, Round } from "@/lib/types";
 
 export default function ItemsPage() {
@@ -33,7 +33,9 @@ export default function ItemsPage() {
   const edited = useRef(new Set<string>());
 
   const upload2 = useReceiptUpload({
+    round: 2,
     onRecognized: (receipt) => {
+      track(EVENT.secondReceiptAdded, { method: "photo" });
       update((d) => ({
         ...d,
         items: [...d.items.map((i) => ({ ...i, round: i.round })), ...receiptToItems(receipt, 2)],
@@ -43,6 +45,7 @@ export default function ItemsPage() {
       setAdd2Open(false);
     },
     onManual: () => {
+      track(EVENT.secondReceiptAdded, { method: "manual" });
       addItem(2);
       setTab(2);
       setAdd2Open(false);
@@ -70,7 +73,7 @@ export default function ItemsPage() {
   function patchItem(id: string, patch: Partial<Item>) {
     if (!edited.current.has(id)) {
       edited.current.add(id);
-      track("item_edited", { sample: draft!.isSample });
+      track(EVENT.itemEdited, { is_sample: draft!.isSample });
     }
     update((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? { ...i, ...patch } : i)) }));
   }
@@ -169,6 +172,7 @@ export default function ItemsPage() {
                 variant="ghost"
                 className="min-h-11 text-[14px]"
                 onClick={() => {
+                  track(EVENT.secondReceiptAdded, { method: "manual" });
                   addItem(2);
                   setTab(2);
                   setAdd2Open(false);

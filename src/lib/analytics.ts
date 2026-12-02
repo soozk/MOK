@@ -1,27 +1,181 @@
 /**
- * 성공 지표 이벤트 (PRD 3장). 샘플 세션은 sample=true로 분리 집계한다.
- * /api/events 가 받아 서버 로그에 남긴다. 분석 도구를 붙이면 이 함수만 바꾸면 된다.
+ * Amplitude 이벤트 정의 + 전송 (브라우저 전용).
+ *
+ * - 이벤트 이름과 속성은 이 파일에서만 정의한다. 화면을 고쳐도 이름이 바뀌지 않게, 호출하는 쪽은 EVENT 상수만 쓴다.
+ * - 속성 타입이 정해져 있어서 자유 문자열을 실수로 보내기 어렵다.
+ * - 개인정보는 보내지 않는다: 참석자 이름, 계좌번호·예금주, 영수증 항목명, 말로 설명하기 원문은 어떤 속성에도 넣지 않는다.
+ * - 개발 환경(localhost)에서는 전송하지 않고 콘솔에만 찍는다. (NEXT_PUBLIC_AMPLITUDE_DEV=true 면 개발에서도 전송)
+ * - 배포 환경은 모든 이벤트에 app_env 속성(production / preview / development)으로 구분한다.
  */
-export type EventName =
-  | "receipt_uploaded"
-  | "recognize_failed"
-  | "manual_entry"
-  | "result_viewed"
-  | "share_clicked"
-  | "share_viewed"
-  | "image_saved"
-  | "item_edited";
+import type * as AmplitudeSdk from "@amplitude/analytics-browser";
+import type { Rule } from "./types";
 
-export function track(name: EventName, props: Record<string, unknown> = {}) {
-  if (typeof window === "undefined") return;
-  const body = JSON.stringify({ name, props, at: Date.now() });
-  try {
-    if (navigator.sendBeacon) {
-      navigator.sendBeacon("/api/events", new Blob([body], { type: "application/json" }));
-      return;
-    }
-  } catch {
-    // ignore
+/* ------------------------------------------------------------------ */
+/* 이벤트 이름 (한 곳에서만 관리)                                        */
+/* ------------------------------------------------------------------ */
+
+export const EVENT = {
+  receiptUploadStarted: "receipt_upload_started",
+  receiptParseSucceeded: "receipt_parse_succeeded",
+  receiptParseFailed: "receipt_parse_failed",
+  secondReceiptAdded: "second_receipt_added",
+  participantsAdded: "participants_added",
+  conditionApplied: "condition_applied",
+  naturalLanguageFailed: "natural_language_failed",
+  resultViewed: "result_viewed",
+  roundingChanged: "rounding_changed",
+  shareClicked: "share_clicked",
+  shareLinkOpened: "share_link_opened",
+  // PRD 보조 지표 (위 목록 외 추가)
+  sampleStarted: "sample_started",
+  manualEntry: "manual_entry",
+  itemEdited: "item_edited",
+  imageSaved: "image_saved",
+} as const;
+
+/* ------------------------------------------------------------------ */
+/* 속성 타입                                                            */
+/* ------------------------------------------------------------------ */
+
+/** 영수증 인식·말로 설명하기 실패 원인 (서버 오류 종류와 같은 값) */
+export type FailReason =
+  | "config"
+  | "unsupported"
+  | "unreadable"
+  | "too_large"
+  | "refusal"
+  | "timeout"
+  | "busy"
+  | "parse"
+  | "upstream"
+  | "network"
+  | "unknown";
+
+const FAIL_REASONS: readonly FailReason[] = [
+  "config", "unsupported", "unreadable", "too_large", "refusal", "timeout", "busy", "parse", "upstream", "network", "unknown",
+];
+
+/** 서버·브라우저에서 온 오류 문자열을 허용된 원인 값으로 바꾼다. (알 수 없는 값은 unknown) */
+export function toFailReason(code: string | undefined | null): FailReason {
+  return FAIL_REASONS.includes(code as FailReason) ? (code as FailReason) : "unknown";
+}
+
+type TotalRange = "under_30k" | "30k_50k" | "50k_100k" | "100k_200k" | "200k_500k" | "over_500k";
+
+/** 총액을 구간으로 바꾼다. 정확한 금액은 보내지 않는다. */
+export function totalRange(total: number): TotalRange {
+  if (total < 30_000) return "under_30k";
+  if (total < 50_000) return "30k_50k";
+  if (total < 100_000) return "50k_100k";
+  if (total < 200_000) return "100k_200k";
+  if (total < 500_000) return "200k_500k";
+  return "over_500k";
+}
+
+/** 조건 종류만 (항목 이름·사람 이름은 포함하지 않는다) */
+export function conditionKind(rule: Rule): string {
+  switch (rule.type) {
+    case "exclude_category":
+      return `exclude_${rule.value}`; // exclude_alcohol, exclude_food, ...
+    case "only_round":
+      return `only_round_${rule.value}`;
+    case "exempt":
+      return "exempt";
+    case "exclude_item":
+      return "exclude_item";
   }
-  fetch("/api/events", { method: "POST", body, keepalive: true }).catch(() => {});
+}
+
+type Round = 1 | 2;
+
+interface EventMap {
+  receipt_upload_started: { source: "camera" | "album"; receipt_round: Round };
+  receipt_parse_succeeded: { receipt_round: Round; item_count: number; duration_ms: number };
+  receipt_parse_failed: { receipt_round: Round; reason: FailReason; duration_ms: number };
+  second_receipt_added: { method: "photo" | "manual" };
+  participants_added: { added_count: number; participant_count: number };
+  condition_applied: {
+    method: "chip" | "natural_language";
+    rule_count: number;
+    condition_types: string[];
+  };
+  natural_language_failed: { reason: FailReason | "no_rules" | "request_failed" };
+  result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
+  rounding_changed: { unit: 1 | 10 | 100 };
+  share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };
+  share_link_opened: { participant_count: number; is_sample: boolean };
+  sample_started: Record<string, never>;
+  manual_entry: Record<string, never>;
+  item_edited: { is_sample: boolean };
+  image_saved: { is_sample: boolean };
+}
+
+/* ------------------------------------------------------------------ */
+/* Amplitude 초기화·전송                                                */
+/* ------------------------------------------------------------------ */
+
+type Sdk = typeof AmplitudeSdk;
+
+const API_KEY = process.env.NEXT_PUBLIC_AMPLITUDE_API_KEY;
+const APP_ENV = process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.NODE_ENV ?? "development";
+const ENABLED =
+  Boolean(API_KEY) && (process.env.NODE_ENV === "production" || process.env.NEXT_PUBLIC_AMPLITUDE_DEV === "true");
+
+// 공유 링크 주소(/s/...)에는 정산 데이터가 담겨 있어서 Amplitude로 보내지 않는다.
+const SHARE_URL = /\/s\/[A-Za-z0-9_-]{8,}/g;
+const redactShareUrl = (v: unknown) => (typeof v === "string" ? v.replace(SHARE_URL, "/s/[id]") : v);
+
+let ready: Promise<Sdk> | null = null;
+
+/** 한 번만 초기화한다. (여러 번 불러도 안전. track()이 먼저 불려도 알아서 초기화) */
+export function initAnalytics(): Promise<Sdk> | null {
+  if (typeof window === "undefined" || !ENABLED || !API_KEY) return null;
+  ready ??= import("@amplitude/analytics-browser").then((amplitude) => {
+    amplitude.init(API_KEY, undefined, {
+      // 페이지뷰·세션만 자동 수집. 화면의 글자나 입력값이 섞일 수 있는 자동 수집은 모두 끈다.
+      autocapture: {
+        pageViews: { trackHistoryChanges: "pathOnly" }, // 화면 이동(경로 변경)마다 한 번
+        sessions: true,
+        attribution: false, // 유입 경로(referrer)에 공유 링크 주소가 들어갈 수 있어서 끈다
+        pageUrlEnrichment: false, // 이전 페이지 주소를 이벤트에 붙이지 않는다
+        formInteractions: false,
+        fileDownloads: false,
+        elementInteractions: false,
+        frustrationInteractions: false,
+        networkTracking: false,
+        webVitals: false,
+        performanceTracking: false,
+      },
+    });
+    amplitude.add({
+      name: "mok-privacy-and-env",
+      type: "enrichment",
+      setup: async () => undefined,
+      execute: async (event) => {
+        const props = (event.event_properties ??= {}) as Record<string, unknown>;
+        for (const key of Object.keys(props)) props[key] = redactShareUrl(props[key]);
+        // 공유 페이지의 제목에는 모임 이름이 들어 있어서 바꾼다.
+        const pagePath = props["[Amplitude] Page Path"];
+        if (typeof pagePath === "string" && pagePath.startsWith("/s/")) {
+          props["[Amplitude] Page Path"] = "/s/[id]";
+          if ("[Amplitude] Page Title" in props) props["[Amplitude] Page Title"] = "정산 공유 페이지";
+        }
+        props.app_env = APP_ENV; // production / preview / development 구분
+        return event;
+      },
+    });
+    return amplitude;
+  });
+  return ready;
+}
+
+/** 이벤트 전송. 이름과 속성은 EVENT / EventMap 에 정의된 것만 쓸 수 있다. */
+export function track<E extends keyof EventMap>(name: E, props: EventMap[E]) {
+  if (typeof window === "undefined") return;
+  if (!ENABLED) {
+    // 개발 환경: 보내지 않고 콘솔에서만 확인
+    if (process.env.NODE_ENV !== "production") console.debug(`[analytics] ${name}`, props);
+    return;
+  }
+  void initAnalytics()?.then((amplitude) => amplitude.track(name, props));
 }
