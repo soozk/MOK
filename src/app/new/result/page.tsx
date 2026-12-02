@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BottomCTA, Button, Check, Label, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { PersonCard } from "@/components/PersonCard";
@@ -23,6 +24,7 @@ const ROUNDING_OPTIONS: { label: string; unit: RoundingUnit }[] = [
 export default function ResultPage() {
   const [draft, update] = useDraft();
   const toast = useToast();
+  const router = useRouter();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const viewed = useRef(false);
 
@@ -220,7 +222,7 @@ export default function ResultPage() {
         </div>
       </section>
 
-      <BottomCTA spacer="h-48">
+      <BottomCTA spacer="h-64">
         <Button onClick={onShare} disabled={!result.balanced}>
           정산 내역 공유하기
         </Button>
@@ -232,6 +234,9 @@ export default function ResultPage() {
         >
           이미지로 저장하기
         </button>
+        <Button variant="ghost" onClick={() => router.push("/")}>
+          처음으로 돌아가기
+        </Button>
       </BottomCTA>
 
       {imageUrl && (
