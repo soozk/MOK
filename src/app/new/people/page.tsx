@@ -2,16 +2,41 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, BottomCTA, Button, StepHeader, XIcon, inputClass } from "@/components/ui";
+import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
-import { newId } from "@/lib/format";
+import { calculate, roundsOf } from "@/lib/calc";
+import { describeRule, newId, summarizeRules } from "@/lib/format";
+import type { Rule } from "@/lib/types";
+
+const sameRule = (a: Rule, b: Rule) =>
+  a.participantId === b.participantId && a.type === b.type && a.value === b.value;
+
+/** 규칙 추가. only_round는 한 사람당 하나만 유지 */
+function addRule(rules: Rule[], rule: Rule): Rule[] {
+  let next = rules;
+  if (rule.type === "only_round") {
+    next = next.filter((r) => !(r.participantId === rule.participantId && r.type === "only_round"));
+  }
+  if (next.some((r) => sameRule(r, rule))) return next;
+  return [...next, rule];
+}
+
+interface Applied {
+  summary: string[];
+  notUnderstood: string[];
+  previous: Rule[];
+}
 
 export default function PeoplePage() {
   const router = useRouter();
   const [draft, update] = useDraft();
   const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [applied, setApplied] = useState<Applied | null>(null);
+  const [nlError, setNlError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (!draft) return <DraftSkeleton />;
@@ -19,6 +44,18 @@ export default function PeoplePage() {
   const names = draft.participants.map((p) => p.name.trim());
   const duplicates = new Set(names.filter((n, i) => n && names.indexOf(n) !== i));
   const hasEmpty = names.some((n) => !n);
+  const hasRound2 = roundsOf(draft.items).includes(2);
+  const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
+  const itemWarnings = result.warnings.filter((w) => w.type === "item_without_payers");
+
+  const setRules = (fn: (rules: Rule[]) => Rule[]) => update((d) => ({ ...d, rules: fn(d.rules) }));
+  const has = (rule: Rule) => draft.rules.some((r) => sameRule(r, rule));
+  const toggle = (rule: Rule) =>
+    setRules((rules) =>
+      rules.some((r) => sameRule(r, rule)) ? rules.filter((r) => !sameRule(r, rule)) : addRule(rules, rule),
+    );
+
+  /* ---------- 참석자 ---------- */
 
   function add() {
     // "민지, 지훈 서연" 처럼 여러 명을 한 번에 넣을 수 있다.
@@ -30,15 +67,18 @@ export default function PeoplePage() {
     const existing = new Set(names);
     const dup = incoming.find((n) => existing.has(n));
     if (dup) {
-      setError(`'${dup}'은(는) 이미 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: ${dup}A)`);
+      setNameError(`'${dup}'은(는) 이미 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: ${dup}A)`);
       return;
     }
     update((d) => ({
       ...d,
-      participants: [...d.participants, ...incoming.slice(0, 50).map((n) => ({ id: newId(), name: n.slice(0, 20) }))],
+      participants: [
+        ...d.participants,
+        ...incoming.slice(0, 50).map((n) => ({ id: newId(), name: n.slice(0, 20) })),
+      ],
     }));
     setName("");
-    setError(null);
+    setNameError(null);
     inputRef.current?.focus();
   }
 
@@ -57,7 +97,54 @@ export default function PeoplePage() {
     }));
   }
 
-  const canNext = draft.participants.length >= 2 && duplicates.size === 0 && !hasEmpty;
+  /* ---------- 말로 설명하기 ---------- */
+
+  async function interpret() {
+    if (!text.trim() || !draft) return;
+    setLoading(true);
+    setNlError(null);
+    setApplied(null);
+    try {
+      const res = await fetch("/api/parse-rules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          participants: draft.participants.map(({ id, name }) => ({ id, name: name.trim() })),
+          items: draft.items.map(({ id, name, category, round }) => ({ id, name, category, round })),
+        }),
+      });
+      const data = (await res.json().catch(() => null)) as {
+        rules?: Rule[];
+        notUnderstood?: string[];
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.rules) {
+        console.error("[parse-rules] 실패", res.status, data);
+        throw new Error(data?.error ?? String(res.status));
+      }
+      if (data.rules.length === 0) {
+        setNlError("아래 조건 버튼으로 직접 선택해 주세요");
+        setApplied({ summary: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
+        return;
+      }
+      // 이해한 내용을 바로 반영하고, 맞게 이해했는지 한 줄로 보여준다.
+      const previous = draft.rules;
+      setRules((rules) => data.rules!.reduce(addRule, rules));
+      setApplied({
+        summary: summarizeRules(data.rules, draft.participants, draft.items),
+        notUnderstood: data.notUnderstood ?? [],
+        previous,
+      });
+      setText("");
+    } catch {
+      setNlError("아래 조건 버튼으로 직접 선택해 주세요");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const canNext = draft.participants.length >= 2 && duplicates.size === 0 && !hasEmpty && result.balanced;
 
   return (
     <main>
@@ -65,92 +152,233 @@ export default function PeoplePage() {
         step={2}
         backHref="/new/items"
         title="누가 함께했나요?"
-        description="맨 위에 내(총무) 이름을 넣고, 함께한 사람을 추가해 주세요"
+        description="내 이름을 맨 위에 넣고, 함께한 사람을 추가해 주세요"
       />
 
-      <form
-        className="flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <label htmlFor="name" className="sr-only">
-          참석자 이름
-        </label>
-        <input
-          id="name"
-          ref={inputRef}
-          className={inputClass}
-          placeholder="이름 입력 후 추가 (쉼표로 여러 명)"
-          value={name}
-          enterKeyHint="done"
-          autoComplete="off"
-          onChange={(e) => {
-            setName(e.target.value);
-            setError(null);
+      {/* 1. 참석자 */}
+      <section aria-labelledby="people-title">
+        <h2 id="people-title" className="sr-only">
+          참석자
+        </h2>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
           }}
-        />
-        <button
-          type="submit"
-          disabled={!name.trim()}
-          className="h-12 shrink-0 rounded-xl bg-brand px-4 text-[15px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500"
         >
-          추가
-        </button>
-      </form>
-      {error && (
-        <div className="mt-3">
-          <Alert>{error}</Alert>
-        </div>
-      )}
+          <label htmlFor="name" className="sr-only">
+            참석자 이름
+          </label>
+          <input
+            id="name"
+            ref={inputRef}
+            className={inputClass}
+            placeholder="이름 입력 후 추가 (쉼표로 여러 명)"
+            value={name}
+            enterKeyHint="done"
+            autoComplete="off"
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameError(null);
+            }}
+          />
+          <button
+            type="submit"
+            disabled={!name.trim()}
+            className="h-12 shrink-0 rounded-xl bg-brand px-4 text-[15px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500"
+          >
+            추가
+          </button>
+        </form>
+        {nameError && (
+          <div className="mt-3">
+            <Alert>{nameError}</Alert>
+          </div>
+        )}
 
-      <p className="mt-6 mb-2 text-[13px] font-medium text-label">
-        참석자 <span className="tnum text-brand">{draft.participants.length}</span>명
-      </p>
-      <ul className="flex flex-col gap-2">
-        {draft.participants.map((p, i) => {
-          const dup = duplicates.has(p.name.trim());
-          return (
-            <li
-              key={p.id}
-              className={`flex min-h-14 items-center gap-2 rounded-2xl border px-3 ${dup ? "border-pink-300 bg-warn-soft" : "border-line"}`}
+      </section>
+
+      {/* 2. 예외 조건 */}
+      <section aria-labelledby="rules-title" className="mt-6">
+        <h2 id="rules-title" className="mb-2 text-[15px] font-bold text-ink">
+          말로 설명하기 <span className="text-[13px] font-normal text-label">(선택)</span>
+        </h2>
+        <div className="rounded-2xl border border-line focus-within:border-brand focus-within:ring-2 focus-within:ring-indigo-100">
+          <label htmlFor="nl" className="sr-only">
+            예외 조건 설명
+          </label>
+          <textarea
+            id="nl"
+            rows={2}
+            maxLength={500}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={`예: ${draft.participants[2]?.name || "지훈"}이랑 ${draft.participants[3]?.name || "서연"}이만 술 마셨어`}
+            className="block w-full resize-none rounded-2xl bg-transparent px-4 pt-3 text-[16px] text-ink placeholder:text-gray-400 focus:outline-none"
+          />
+          <div className="flex justify-end p-2">
+            <button
+              type="button"
+              onClick={interpret}
+              disabled={!text.trim() || loading || hasEmpty}
+              className="min-h-11 rounded-xl bg-brand px-4 text-[14px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500"
             >
-              <span
-                aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-[13px] font-bold text-brand"
-              >
-                {p.name.trim().slice(0, 1) || "?"}
-              </span>
-              <input
-                aria-label={i === 0 ? "내 이름 (총무)" : `${i + 1}번째 참석자 이름`}
-                placeholder={i === 0 ? "내 이름을 입력해 주세요" : "이름"}
-                className="h-11 min-w-0 flex-1 bg-transparent text-[16px] text-ink placeholder:text-gray-400 focus:outline-none"
-                value={p.name}
-                onChange={(e) => rename(p.id, e.target.value)}
-              />
-              {i === 0 ? (
-                <span className="shrink-0 rounded-md bg-brand-soft px-2 py-1 text-[12px] font-semibold text-brand-strong">
-                  총무
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => remove(p.id)}
-                  className="flex size-11 shrink-0 items-center justify-center rounded-full text-label active:bg-gray-100"
-                  aria-label={`${p.name} 빼기`}
-                >
-                  <XIcon />
-                </button>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+              {loading ? "적용하는 중…" : "적용하기"}
+            </button>
+          </div>
+        </div>
+        {hasEmpty && (
+          <p className="mt-2 text-[13px] text-label">참석자 이름을 모두 넣으면 말로 설명할 수 있어요</p>
+        )}
 
-      {duplicates.size > 0 && (
-        <div className="mt-3">
-          <Alert>같은 이름이 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: 민지A, 민지B)</Alert>
+        {loading && (
+          <div className="mt-3 flex flex-col gap-2" aria-busy="true">
+            <div className="skeleton h-4 w-2/3" />
+            <div className="skeleton h-4 w-1/2" />
+          </div>
+        )}
+        {nlError && (
+          <div className="mt-3">
+            <Alert>{nlError}</Alert>
+          </div>
+        )}
+        {applied && applied.summary.length > 0 && (
+          <div className="mt-3 rounded-2xl bg-brand-soft p-4" aria-live="polite">
+            <p className="text-[14px] font-bold text-brand-strong">이렇게 반영했어요</p>
+            <ul className="mt-1.5 flex flex-col gap-1">
+              {applied.summary.map((line) => (
+                <li key={line} className="text-[15px] text-ink">
+                  {line}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => {
+                setRules(() => applied.previous);
+                setApplied(null);
+              }}
+              className="mt-2 min-h-11 text-[14px] font-medium text-brand-strong underline underline-offset-2"
+            >
+              되돌리기
+            </button>
+          </div>
+        )}
+        {applied && applied.notUnderstood.length > 0 && (
+          <div className="mt-3">
+            <Alert>
+              이해하지 못한 부분: {applied.notUnderstood.map((s) => `“${s}”`).join(", ")}
+              <br />
+              아래 조건 버튼으로 직접 선택해 주세요
+            </Alert>
+          </div>
+        )}
+
+      </section>
+
+      <section aria-label="참석자 목록">
+        <p className="mt-6 mb-3 text-[13px] text-label">
+          <span className="font-medium">
+            참석자 <span className="tnum text-brand">{draft.participants.length}</span>명
+          </span>{" "}
+          · 예외가 있으면 조건을 눌러 주세요
+        </p>
+        <ul className="flex flex-col gap-3">
+          {draft.participants.map((p, i) => {
+            const dup = duplicates.has(p.name.trim());
+            // 칩으로 표현되지 않는 조건(항목 제외)은 지울 수 있는 태그로 보여준다.
+            const extra = draft.rules.filter((r) => r.participantId === p.id && r.type === "exclude_item");
+            return (
+              <li
+                key={p.id}
+                className={`rounded-2xl border px-4 py-2.5 ${dup ? "border-pink-300 bg-warn-soft" : "border-line"}`}
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    aria-label={i === 0 ? "내 이름 (총무)" : `${i + 1}번째 참석자 이름`}
+                    placeholder={i === 0 ? "내 이름을 입력해 주세요" : "이름"}
+                    className="h-10 min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-ink placeholder:font-normal placeholder:text-gray-400 focus:outline-none"
+                    value={p.name}
+                    onChange={(e) => rename(p.id, e.target.value)}
+                  />
+                  {i === 0 ? (
+                    <OrganizerBadge />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => remove(p.id)}
+                      className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-full text-label active:bg-gray-100"
+                      aria-label={`${p.name || "참석자"} 빼기`}
+                    >
+                      <XIcon />
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Chip
+                    selected={has({ participantId: p.id, type: "exclude_category", value: "alcohol" })}
+                    onClick={() => toggle({ participantId: p.id, type: "exclude_category", value: "alcohol" })}
+                  >
+                    술 안 마심
+                  </Chip>
+                  <Chip
+                    selected={has({ participantId: p.id, type: "exempt", value: true })}
+                    onClick={() => toggle({ participantId: p.id, type: "exempt", value: true })}
+                  >
+                    빼고 나누기
+                  </Chip>
+                  {hasRound2 && (
+                    <>
+                      <Chip
+                        selected={has({ participantId: p.id, type: "only_round", value: 1 })}
+                        onClick={() => toggle({ participantId: p.id, type: "only_round", value: 1 })}
+                      >
+                        1차만
+                      </Chip>
+                      <Chip
+                        selected={has({ participantId: p.id, type: "only_round", value: 2 })}
+                        onClick={() => toggle({ participantId: p.id, type: "only_round", value: 2 })}
+                      >
+                        2차만
+                      </Chip>
+                    </>
+                  )}
+                </div>
+                {extra.length > 0 && (
+                  <ul className="mt-2.5 flex flex-wrap gap-1.5">
+                    {extra.map((r) => (
+                      <li key={`${r.type}:${r.value}`}>
+                        <button
+                          type="button"
+                          onClick={() => setRules((rules) => rules.filter((x) => !sameRule(x, r)))}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface px-3 text-[13px] text-body"
+                          aria-label={`${describeRule(r, draft.items)} 조건 지우기`}
+                        >
+                          {describeRule(r, draft.items)} <XIcon size={14} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {duplicates.size > 0 && (
+          <div className="mt-3">
+            <Alert>같은 이름이 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: 민지A, 민지B)</Alert>
+          </div>
+        )}
+      </section>
+
+      {itemWarnings.length > 0 && (
+        <div className="mt-4">
+          <Alert>
+            모든 사람이 빠진 항목이 있어요:{" "}
+            {itemWarnings.map((w) => (w.type === "item_without_payers" ? w.name : "")).join(", ")}
+            <br />이 항목을 낼 사람을 한 명 이상 남겨 주세요.
+          </Alert>
         </div>
       )}
 
@@ -164,8 +392,8 @@ export default function PeoplePage() {
             <p className="text-center text-[13px] text-label">함께한 사람을 한 명 이상 추가해 주세요</p>
           )
         )}
-        <Button disabled={!canNext} onClick={() => router.push("/new/rules")}>
-          다음: 예외 조건 넣기
+        <Button disabled={!canNext} onClick={() => router.push("/new/result")}>
+          결과 보기
         </Button>
       </BottomCTA>
     </main>

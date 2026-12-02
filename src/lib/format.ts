@@ -1,4 +1,4 @@
-import type { Category, Rule, Participant, Item, CalcResult, Account } from "./types";
+import type { Category, Rule, Participant, Item } from "./types";
 
 export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 export const num = (n: number) => Math.round(n).toLocaleString("ko-KR");
@@ -51,21 +51,24 @@ export function ruleSentence(rule: Rule, participants: Participant[], items: Ite
   }
 }
 
-export function settlementText(opts: {
-  title: string;
-  result: CalcResult;
-  account: Account | null;
-  url?: string;
-}): string {
-  const { title, result, account, url } = opts;
-  const lines = [`[MOK] ${title} 정산`, ""];
-  for (const p of result.people) {
-    lines.push(`${p.name}${p.isOrganizer ? " (총무)" : ""}: ${won(p.amount)}`);
+/** 조건을 "민지·준호: 술 제외"처럼 같은 조건끼리 묶어 한 줄씩 요약 */
+export function summarizeRules(rules: Rule[], participants: Participant[], items: Item[]): string[] {
+  const groups = new Map<string, { label: string; names: string[] }>();
+  for (const r of rules) {
+    const name = participants.find((p) => p.id === r.participantId)?.name;
+    if (!name) continue;
+    const label =
+      r.type === "exclude_category"
+        ? `${CATEGORY_LABEL[r.value]} 제외`
+        : r.type === "only_round"
+          ? `${r.value}차만`
+          : r.type === "exempt"
+            ? "빼고 나누기"
+            : `${items.find((i) => i.id === r.value)?.name ?? "항목"} 제외`;
+    const key = `${r.type}:${r.value}`;
+    const g = groups.get(key) ?? { label, names: [] };
+    g.names.push(name);
+    groups.set(key, g);
   }
-  lines.push("", `합계 ${won(result.sum)}`);
-  if (account && account.number) {
-    lines.push("", `보낼 곳: ${account.bank} ${account.number} ${account.holder}`.trim());
-  }
-  if (url) lines.push("", `내 몫 확인하기 👉 ${url}`);
-  return lines.join("\n");
+  return [...groups.values()].map((g) => `${g.names.join("·")}: ${g.label}`);
 }

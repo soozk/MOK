@@ -2,7 +2,7 @@ import type { RecognizedReceipt } from "./types";
 
 /** 샘플 체험용 영수증 (public/sample-receipt.svg 와 같은 내용). AI 호출 없이 동작한다. */
 export const SAMPLE_RECEIPT: RecognizedReceipt = {
-  storeName: "청파동 고깃집",
+  storeName: "한남동 고깃집",
   items: [
     { name: "삼겹살 (200g)", quantity: 4, unitPrice: 16000, totalPrice: 64000, category: "food" },
     { name: "목살 (200g)", quantity: 2, unitPrice: 16000, totalPrice: 32000, category: "food" },

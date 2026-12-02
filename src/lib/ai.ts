@@ -15,18 +15,57 @@ const TIMEOUT_MS = 25_000;
 
 let client: Anthropic | null = null;
 function getClient() {
-  // ANTHROPIC_API_KEY 환경변수를 자동으로 읽는다.
+  if (!process.env.ANTHROPIC_API_KEY) {
+    throw new AiError("ANTHROPIC_API_KEY 환경변수가 설정되지 않았어요", "config");
+  }
   client ??= new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
   return client;
 }
 
+/** 사용자에게 보여줄 문구를 고르기 위한 오류 종류 */
+export type AiErrorCode =
+  | "config" // API 키 없음·권한 오류 (서버 설정 문제)
+  | "unsupported" // 이미지 형식·내용을 API가 받지 못함
+  | "unreadable" // 영수증 글자를 읽지 못함 (흐림 등)
+  | "parse" // 응답이 정해진 JSON 형식이 아님
+  | "refusal"
+  | "busy" // 요청 한도·과부하
+  | "timeout"
+  | "upstream"; // 그 밖의 API 오류
+
 export class AiError extends Error {
   constructor(
     message: string,
-    public readonly code: "refusal" | "unreadable" | "upstream",
+    public readonly code: AiErrorCode,
   ) {
     super(message);
   }
+}
+
+/** SDK 오류를 AiError로 바꾸고, 원인을 서버 로그에 남긴다. */
+export function toAiError(error: unknown, where: string): AiError {
+  if (error instanceof AiError) {
+    console.error(`[${where}] ${error.code}: ${error.message}`);
+    return error;
+  }
+  let code: AiErrorCode = "upstream";
+  if (error instanceof Anthropic.APIConnectionTimeoutError) code = "timeout";
+  else if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+    code = "config";
+  } else if (error instanceof Anthropic.RateLimitError) code = "busy";
+  else if (error instanceof Anthropic.BadRequestError) {
+    code = /image|media.?type|base64/i.test(error.message) ? "unsupported" : "upstream";
+  } else if (error instanceof Anthropic.APIError && (error.status === 529 || (error.status ?? 0) >= 500)) {
+    code = "busy";
+  }
+  const detail =
+    error instanceof Anthropic.APIError
+      ? `status=${error.status} requestId=${error.requestID ?? "-"} ${error.message}`
+      : error instanceof Error
+        ? `${error.name}: ${error.message}`
+        : String(error);
+  console.error(`[${where}] ${code}: ${detail}`);
+  return new AiError(detail, code);
 }
 
 /* ---------------- 1. 영수증 인식 ---------------- */
@@ -79,9 +118,12 @@ export async function recognizeReceipt(
     ],
   });
 
-  if (response.stop_reason === "refusal") throw new AiError("refused", "refusal");
+  if (response.stop_reason === "refusal") throw new AiError("모델이 요청을 거절했어요", "refusal");
   const parsed = response.parsed_output;
-  if (!parsed || parsed.items.length === 0) throw new AiError("no items", "unreadable");
+  if (!parsed) {
+    throw new AiError(`JSON 파싱 실패 (stop_reason=${response.stop_reason})`, "parse");
+  }
+  if (parsed.items.length === 0) throw new AiError("읽은 항목이 없어요", "unreadable");
   return {
     ...parsed,
     items: parsed.items.map((i) => ({
@@ -109,28 +151,40 @@ const RulesSchema = z.object({
 });
 export type RulesOutput = z.infer<typeof RulesSchema>;
 
+const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 사용자가 쓴 문장을 아래 규칙 목록으로 바꿉니다. 금액은 계산하지 않습니다.
+
+규칙 type:
+- exclude_category: 그 사람은 해당 카테고리 항목을 내지 않음. value는 "alcohol" | "food" | "drink" | "other".
+- only_round: 그 사람은 해당 차수만 참석. value는 "1" 또는 "2".
+- exclude_item: 그 사람은 특정 항목을 내지 않음. value는 항목 id.
+- exempt: 그 사람은 아무것도 내지 않음(생일자 등). value는 "true".
+
+해석 방법:
+- 참석자 이름은 목록의 이름과 맞추고 participantId에 id를 넣습니다. 호칭·조사("민지는", "지훈이가", "서연이랑", "준호도")는 떼고 비교합니다.
+- "A랑 B만 술 마셨어"처럼 "~만 ~했다"는 문장은 언급되지 않은 나머지 참석자 모두에게 규칙을 만듭니다. (A, B 말고 전원에게 술 제외)
+- 항목은 이름이 가장 비슷한 항목 하나를 골라 id를 씁니다. 같은 이름이 여러 개면(차수만 다르면) 모두 규칙으로 만듭니다.
+- 목록에 없는 사람, 해당 항목이 없는 경우, 위 규칙으로 표현할 수 없는 내용(늦게 옴, 금액 직접 지정, 비율 등)은 규칙을 만들지 말고 notUnderstood에 원문 구절을 넣습니다.
+
+예시 (참석자: 준호, 민지, 지훈, 서연 / 항목: 삼겹살(food), 냉면(food, id n1), 소주(alcohol))
+- "지훈이랑 서연이만 술 마셨어" → 준호·민지에게 exclude_category alcohol
+- "민지는 술 안 마셨어" → 민지 exclude_category alcohol
+- "준호는 냉면 안 먹었어" → 준호 exclude_item n1
+- "서연이는 2차만 왔어" → 서연 only_round "2"
+- "지훈이는 1차 끝나고 갔어" → 지훈 only_round "1"
+- "민지 생일이라 빼고 나눠줘" → 민지 exempt "true"
+- "지훈이는 늦게 왔어" → 규칙 없음, notUnderstood ["지훈이는 늦게 왔어"]`;
+
 export async function parseRules(input: {
   text: string;
   participants: { id: string; name: string }[];
   items: { id: string; name: string; category: string; round: number }[];
 }): Promise<RulesOutput> {
-  const system = `당신은 회식 정산 앱의 조건 해석기입니다. 사용자가 쓴 문장을 아래 규칙 목록으로 바꿉니다. 금액은 계산하지 않습니다.
-
-규칙 type:
-- exclude_category: 그 사람은 해당 카테고리 항목을 내지 않음. value는 "alcohol" | "food" | "drink" | "other". "술 안 마셨어" → alcohol.
-- only_round: 그 사람은 해당 차수만 참석. value는 "1" 또는 "2". "2차만 왔어" → "2", "1차만 하고 갔어" → "1".
-- exclude_item: 그 사람은 특정 항목을 내지 않음. value는 항목 id. "냉면 안 먹었어" → 이름이 맞는 항목 id.
-- exempt: 그 사람은 아무것도 내지 않음(생일자, 쏘는 사람 제외 대상 등). value는 "true".
-
-참석자 이름은 목록의 이름과 맞추고 participantId에 id를 넣습니다. 호칭·조사("민지는", "지훈이가")는 떼고 비교합니다.
-목록에 없는 사람, 해당 항목이 없는 경우, 위 규칙으로 표현할 수 없는 내용(늦게 옴, 금액 직접 지정, 비율 등)은 규칙을 만들지 말고 notUnderstood에 원문 구절을 넣습니다.`;
-
   const response = await getClient().beta.messages.parse({
     model: MODEL,
     max_tokens: 4000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
-    system,
+    system: RULES_SYSTEM,
     output_config: { effort: "low", format: betaZodOutputFormat(RulesSchema) },
     messages: [
       {
@@ -145,7 +199,9 @@ ${input.text}
     ],
   });
 
-  if (response.stop_reason === "refusal") throw new AiError("refused", "refusal");
-  if (!response.parsed_output) throw new AiError("unparsed", "unreadable");
+  if (response.stop_reason === "refusal") throw new AiError("모델이 요청을 거절했어요", "refusal");
+  if (!response.parsed_output) {
+    throw new AiError(`JSON 파싱 실패 (stop_reason=${response.stop_reason})`, "parse");
+  }
   return response.parsed_output;
 }

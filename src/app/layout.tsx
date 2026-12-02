@@ -1,19 +1,21 @@
 import type { Metadata, Viewport } from "next";
 import { ToastProvider } from "@/components/Toast";
+import { OG_IMAGE, SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: { default: "MOK (몫) · 영수증 항목별 정산", template: "%s · MOK" },
-  description: "영수증을 찍고 예외 조건만 넣으면 각자 낼 금액을 근거와 함께 알려드려요.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: "%s · MOK" },
+  description: SITE_DESCRIPTION,
   openGraph: {
-    title: "MOK (몫) · 영수증 항목별 정산",
-    description: "술 안 마신 사람, 2차만 온 사람까지. 내 몫을 근거와 함께 확인해요.",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    siteName: "MOK(몫)",
     locale: "ko_KR",
     type: "website",
+    images: [OG_IMAGE],
   },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION, images: [OG_IMAGE.url] },
 };
 
 export const viewport: Viewport = {

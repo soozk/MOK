@@ -18,7 +18,7 @@ import type {
  * - 일반 항목: 그 항목을 부담하는 사람끼리 나눈다.
  * - 부가세·봉사료: 해당 차수 참석자끼리 균등하게 나눈다.
  * - 할인·서비스(0원 이하): 전체 인원이 나눈다.
- * - 차액: 총무 외 참석자는 반올림 규칙으로 맞추고, 남는 차액은 총무 몫에서 조정한다.
+ * - 차액: 총무 외 참석자는 항상 올림(1/10/100원 단위)하고, 남는 차액은 총무 몫에서 조정한다.
  */
 
 const FEE_PATTERN = /(부가세|부가가치세|봉사료|서비스\s*차지|service\s*charge|\bvat\b|\btax\b)/i;
@@ -69,11 +69,7 @@ export function payersFor(item: Item, participants: Participant[], rules: Rule[]
 export function applyRounding(value: number, option: RoundingOption): number {
   // 부동소수 오차 보정 (예: 3333.3333 * 3 = 9999.9999...)
   const v = Math.round(value * 1e6) / 1e6;
-  if (option.unit === 1) return Math.floor(v + EPSILON);
-  const scaled = v / option.unit;
-  const rounded =
-    option.mode === "ceil" ? Math.ceil(scaled - EPSILON) : Math.floor(scaled + EPSILON);
-  return rounded * option.unit;
+  return Math.ceil(v / option.unit - EPSILON) * option.unit + 0; // -0 방지
 }
 
 export function itemsTotal(items: Item[]): number {
@@ -84,7 +80,7 @@ export function calculate(
   items: Item[],
   participants: Participant[],
   rules: Rule[],
-  rounding: RoundingOption = { unit: 1, mode: "floor" },
+  rounding: RoundingOption = { unit: 1 },
 ): CalcResult {
   const warnings: CalcWarning[] = [];
   const total = itemsTotal(items);

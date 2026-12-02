@@ -3,11 +3,10 @@
 import { useState } from "react";
 import type { PersonResult, RoundingOption, Rule, Item } from "@/lib/types";
 import { describeRule, share, won } from "@/lib/format";
-import { ChevronDown } from "./ui";
+import { ChevronDown, OrganizerBadge } from "./ui";
 
 export function roundingLabel(r: RoundingOption) {
-  if (r.unit === 1) return "1원 단위";
-  return `${r.unit}원 단위 ${r.mode === "ceil" ? "올림" : "내림"}`;
+  return r.unit === 1 ? "1원 단위 올림" : `${r.unit}원 단위 올림`;
 }
 
 /** 사람별 금액 카드. 펼치면 어떤 항목을 몇 명이 나눴는지 근거를 보여준다. */
@@ -42,10 +41,10 @@ export function PersonCard({
         className="flex w-full items-center gap-3 text-left"
       >
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] font-semibold text-ink">
-            {person.name}
-            {person.isOrganizer && <span className="ml-1.5 text-[12px] font-medium text-label">총무</span>}
-          </p>
+          <div className="flex items-center gap-1.5 text-[16px] leading-6 font-semibold text-ink">
+            <span>{person.name}</span>
+            {person.isOrganizer && <OrganizerBadge />}
+          </div>
           {tags.length > 0 && (
             <p className="mt-0.5 truncate text-[13px] text-label">{tags.join(" · ")}</p>
           )}

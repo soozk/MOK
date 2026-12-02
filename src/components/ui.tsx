@@ -27,11 +27,20 @@ export function Button({
   );
 }
 
-/** 하단 고정 CTA 영역 */
-export function BottomCTA({ children }: { children: ReactNode }) {
+/** 총무 표시 칩 (참석자 목록·결과 카드에서 같은 모양으로 쓴다) */
+export function OrganizerBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-md bg-brand-soft px-2 py-1.5 text-[12px] leading-none font-semibold text-brand-strong">
+      총무
+    </span>
+  );
+}
+
+/** 하단 고정 CTA 영역. spacer는 버튼에 가려지지 않도록 페이지 끝에 두는 여백 높이. */
+export function BottomCTA({ children, spacer = "h-28" }: { children: ReactNode; spacer?: string }) {
   return (
     <>
-      <div className="h-28" aria-hidden="true" />
+      <div className={spacer} aria-hidden="true" />
       <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] bg-gradient-to-t from-white via-white to-white/0 px-5 pt-6 pb-[max(16px,env(safe-area-inset-bottom))]">
         <div className="flex flex-col gap-2">{children}</div>
       </div>
@@ -39,7 +48,7 @@ export function BottomCTA({ children }: { children: ReactNode }) {
   );
 }
 
-const STEPS = ["항목", "참석자", "조건", "결과"];
+const STEP_COUNT = 3; // 항목 확인 → 참석자·예외 조건 → 결과
 
 export function StepHeader({
   step,
@@ -47,7 +56,7 @@ export function StepHeader({
   description,
   backHref,
 }: {
-  step: 1 | 2 | 3 | 4;
+  step: 1 | 2 | 3;
   title: string;
   description?: ReactNode;
   backHref?: string;
@@ -55,7 +64,7 @@ export function StepHeader({
   const router = useRouter();
   return (
     <header className="pt-2 pb-5">
-      <div className="flex h-12 items-center justify-between">
+      <div className="flex h-12 items-center">
         {backHref ? (
           <Link
             href={backHref}
@@ -74,20 +83,22 @@ export function StepHeader({
             <ChevronLeft />
           </button>
         )}
-        <ol className="flex items-center gap-1.5" aria-label={`${STEPS.length}단계 중 ${step}단계`}>
-          {STEPS.map((s, i) => (
-            <li
-              key={s}
-              className={`h-1.5 rounded-full transition-all ${i + 1 === step ? "w-5 bg-brand" : i + 1 < step ? "w-1.5 bg-indigo-300" : "w-1.5 bg-gray-200"}`}
-              aria-current={i + 1 === step ? "step" : undefined}
-            >
-              <span className="sr-only">{s}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="w-9" />
       </div>
-      <h1 className="mt-3 text-[24px] leading-tight font-bold text-ink">{title}</h1>
+      <div
+        role="progressbar"
+        aria-label="진행 단계"
+        aria-valuemin={1}
+        aria-valuemax={STEP_COUNT}
+        aria-valuenow={step}
+        aria-valuetext={`${STEP_COUNT}단계 중 ${step}단계`}
+        className="-mx-5 h-1 bg-gray-100"
+      >
+        <div
+          className="h-full bg-brand transition-[width] duration-300"
+          style={{ width: `${(step / STEP_COUNT) * 100}%` }}
+        />
+      </div>
+      <h1 className="mt-5 text-[24px] leading-tight font-bold text-ink">{title}</h1>
       {description && <p className="mt-2 text-[15px] text-label">{description}</p>}
     </header>
   );
@@ -195,6 +206,15 @@ export function CheckIcon({ size = 16 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function EditIcon({ size = 18, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+      <path d="M4 20h4L19 9a2.1 2.1 0 00-3-3L5 17v3z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      <path d="M14 7l3 3" stroke="currentColor" strokeWidth="1.8" />
     </svg>
   );
 }

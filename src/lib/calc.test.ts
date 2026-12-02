@@ -35,15 +35,16 @@ describe("classifyItem", () => {
 });
 
 describe("applyRounding", () => {
-  it("1원 단위는 내림", () => {
-    expect(applyRounding(3333.3333, { unit: 1, mode: "floor" })).toBe(3333);
-    expect(applyRounding(9999.99999999, { unit: 1, mode: "floor" })).toBe(10000);
+  it("1원 단위도 올림", () => {
+    expect(applyRounding(3333.3333, { unit: 1 })).toBe(3334);
+    expect(applyRounding(3333, { unit: 1 })).toBe(3333);
+    expect(applyRounding(9999.99999999, { unit: 1 })).toBe(10000);
   });
-  it("10원/100원 단위 올림·내림", () => {
-    expect(applyRounding(3333.33, { unit: 10, mode: "ceil" })).toBe(3340);
-    expect(applyRounding(3333.33, { unit: 10, mode: "floor" })).toBe(3330);
-    expect(applyRounding(3333.33, { unit: 100, mode: "ceil" })).toBe(3400);
-    expect(applyRounding(3300, { unit: 100, mode: "ceil" })).toBe(3300);
+  it("10원/100원 단위 올림", () => {
+    expect(applyRounding(3333.33, { unit: 10 })).toBe(3340);
+    expect(applyRounding(3330, { unit: 10 })).toBe(3330);
+    expect(applyRounding(3333.33, { unit: 100 })).toBe(3400);
+    expect(applyRounding(3300, { unit: 100 })).toBe(3300);
   });
 });
 
@@ -54,11 +55,11 @@ describe("calculate", () => {
     expect(r.balanced).toBe(true);
   });
 
-  it("나누어떨어지지 않는 1원 차액은 총무 몫에서 조정", () => {
+  it("참석자는 올림, 남는 차액은 총무 몫에서 조정", () => {
     const r = calculate([item("1", "삼겹살", 10000)], people, []);
-    expect(amounts(r)).toEqual({ a: 3334, b: 3333, c: 3333 });
+    expect(amounts(r)).toEqual({ a: 3332, b: 3334, c: 3334 });
     expect(r.sum).toBe(10000);
-    expect(r.people[0].adjustment).toBe(1);
+    expect(r.people[0].adjustment).toBe(-2);
   });
 
   it("술 안 마심: 술 항목은 계산하지 않음", () => {
@@ -153,8 +154,8 @@ describe("calculate", () => {
     expect(r.balanced).toBe(false);
   });
 
-  it("100원 단위 올림이면 총무가 덜 내고 합계는 유지", () => {
-    const r = calculate([item("1", "삼겹살", 10000)], people, [], { unit: 100, mode: "ceil" });
+  it("100원 단위면 참석자는 100원 올림, 총무가 차액을 흡수하고 합계는 유지", () => {
+    const r = calculate([item("1", "삼겹살", 10000)], people, [], { unit: 100 });
     expect(amounts(r)).toEqual({ a: 3200, b: 3400, c: 3400 });
     expect(r.sum).toBe(10000);
     expect(r.people[0].adjustment).toBe(-200);

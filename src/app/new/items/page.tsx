@@ -9,9 +9,11 @@ import {
   Button,
   ChevronDown,
   Chip,
+  EditIcon,
   Label,
   PlusIcon,
   StepHeader,
+  WarnIcon,
   inputClass,
 } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
@@ -26,6 +28,8 @@ export default function ItemsPage() {
   const [draft, update] = useDraft();
   const [openId, setOpenId] = useState<string | null>(null);
   const [showSample, setShowSample] = useState(false);
+  const [tab, setTab] = useState<Round>(1);
+  const [add2Open, setAdd2Open] = useState(false);
   const edited = useRef(new Set<string>());
 
   const upload2 = useReceiptUpload({
@@ -35,15 +39,33 @@ export default function ItemsPage() {
         items: [...d.items.map((i) => ({ ...i, round: i.round })), ...receiptToItems(receipt, 2)],
         receiptTotals: { ...d.receiptTotals, 2: receipt.total || null },
       }));
+      setTab(2);
+      setAdd2Open(false);
     },
-    onManual: () => addItem(2),
+    onManual: () => {
+      addItem(2);
+      setTab(2);
+      setAdd2Open(false);
+    },
   });
 
   if (!draft) return <DraftSkeleton />;
 
   const rounds = roundsOf(draft.items);
   const hasRound2 = rounds.includes(2);
+  const activeRound: Round = hasRound2 ? tab : 1;
   const invalid = draft.items.some((i) => !i.name.trim());
+
+  // 합계는 "항목 합계" 하나. 영수증에 적힌 합계(AI가 읽은 값)는 달라질 때만 경고로 보여준다.
+  const roundSum = (r: Round) => itemsTotal(draft.items.filter((i) => i.round === r));
+  const total = itemsTotal(draft.items);
+  const mismatches = rounds.flatMap((r) => {
+    const receiptTotal = draft.receiptTotals[r];
+    const sum = roundSum(r);
+    return receiptTotal != null && receiptTotal > 0 && receiptTotal !== sum
+      ? [{ round: r, receiptTotal, sum, diff: Math.abs(receiptTotal - sum) }]
+      : [];
+  });
 
   function patchItem(id: string, patch: Partial<Item>) {
     if (!edited.current.has(id)) {
@@ -80,23 +102,83 @@ export default function ItemsPage() {
       <StepHeader
         step={1}
         title={draft.items.length ? "항목이 맞는지 확인해 주세요" : "항목을 입력해 주세요"}
-        description={
-          draft.items.length
-            ? "틀린 항목은 눌러서 바로 고칠 수 있어요"
-            : "영수증에 있는 메뉴와 금액을 넣어 주세요"
-        }
       />
 
+      {/* 합계: 박스 없이 라벨 아래에 금액 */}
       <div className="mb-6">
-        <Label htmlFor="title">모임 이름</Label>
-        <input
-          id="title"
-          className={inputClass}
-          placeholder="예: 동아리 회식"
-          maxLength={20}
-          value={draft.title}
-          onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
-        />
+        <p className="text-[14px] text-label">항목 합계</p>
+        <p className="amount mt-1 text-[30px]">{won(total)}</p>
+        {hasRound2 && (
+          <p className="tnum mt-1 text-[13px] text-label">
+            1차 {num(roundSum(1))} · 2차 {num(roundSum(2))}
+          </p>
+        )}
+        {mismatches.length > 0 && (
+          <p className="tnum mt-2 flex items-center gap-1.5 text-[13px] text-warn">
+            <WarnIcon className="shrink-0 text-warn-icon" />
+            영수증 합계와 {won(mismatches.reduce((acc, m) => acc + m.diff, 0))} 달라요
+          </p>
+        )}
+      </div>
+
+      {mismatches.map((m) => (
+        <div key={m.round} className="mb-5">
+          <Alert
+            action={
+              <button
+                type="button"
+                onClick={() =>
+                  update((d) => ({ ...d, receiptTotals: { ...d.receiptTotals, [m.round]: null } }))
+                }
+                className="min-h-11 text-[14px] font-semibold underline underline-offset-2"
+              >
+                이대로 진행할게요
+              </button>
+            }
+          >
+            {hasRound2 && `${m.round}차 `}영수증 합계는 {won(m.receiptTotal)}인데 항목 합계는 {won(m.sum)}이에요 (
+            {won(m.diff)} 차이). 빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요.
+          </Alert>
+        </div>
+      ))}
+
+      {/* 1차/2차 탭: 영수증이 길어도 스크롤 없이 바로 찾을 수 있게 위쪽에 둔다 */}
+      <div className="mb-5">
+        <div role="tablist" aria-label="차수" className="flex gap-2">
+          <TabButton selected={activeRound === 1} onClick={() => setTab(1)}>
+            1차
+          </TabButton>
+          {hasRound2 ? (
+            <TabButton selected={activeRound === 2} onClick={() => setTab(2)}>
+              2차
+            </TabButton>
+          ) : (
+            <TabButton selected={false} onClick={() => setAdd2Open((v) => !v)} aria-expanded={add2Open} plus>
+              <PlusIcon /> 2차 추가
+            </TabButton>
+          )}
+        </div>
+        {!hasRound2 && add2Open && (
+          <div className="mt-3 rounded-2xl border border-dashed border-line p-4">
+            <p className="text-[13px] text-label">2차 영수증을 추가하면 1차/2차를 나눠 계산해요</p>
+            <div className="mt-3 flex gap-2">
+              <Button variant="secondary" className="min-h-11 text-[14px]" onClick={upload2.open}>
+                2차 영수증 사진
+              </Button>
+              <Button
+                variant="ghost"
+                className="min-h-11 text-[14px]"
+                onClick={() => {
+                  addItem(2);
+                  setTab(2);
+                  setAdd2Open(false);
+                }}
+              >
+                직접 입력
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {draft.isSample && (
@@ -113,25 +195,26 @@ export default function ItemsPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src="/sample-receipt.svg"
-              alt="샘플 영수증: 청파동 고깃집, 합계 159,000원"
+              alt="샘플 영수증: 한남동 고깃집, 합계 159,000원"
               className="mt-2 w-full rounded-xl border border-line"
             />
           )}
         </div>
       )}
 
-      {([1, 2] as Round[])
-        .filter((r) => r === 1 || hasRound2)
-        .map((round) => {
+      {[activeRound].map((round) => {
           const items = draft.items.filter((i) => i.round === round);
-          const sum = itemsTotal(items);
-          const receiptTotal = draft.receiptTotals[round];
-          const mismatch = receiptTotal != null && receiptTotal > 0 && receiptTotal !== sum;
           return (
             <section key={round} className="mb-8" aria-label={hasRound2 ? `${round}차` : "항목"}>
-              {hasRound2 && (
-                <h2 className="mb-2 text-[15px] font-bold text-ink">{round}차</h2>
-              )}
+              <p className="mb-1.5 flex items-center gap-1.5 text-[13px] text-label">
+                {items.length > 0 ? (
+                  <>
+                    <EditIcon size={14} /> 항목을 누르면 고칠 수 있어요
+                  </>
+                ) : (
+                  "영수증에 있는 메뉴와 금액을 넣어 주세요"
+                )}
+              </p>
               <ul className="divide-y divide-line border-y border-line">
                 {items.map((item) => (
                   <ItemRow
@@ -153,60 +236,9 @@ export default function ItemsPage() {
                 <PlusIcon /> 항목 추가
               </button>
 
-              <div className="mt-3 rounded-2xl bg-surface px-4 py-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-[14px] text-label">항목 합계</span>
-                  <span className="amount text-[20px]">{won(sum)}</span>
-                </div>
-                <div className="mt-2 flex items-center justify-between gap-3">
-                  <label htmlFor={`total-${round}`} className="text-[14px] text-label">
-                    영수증 합계
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <input
-                      id={`total-${round}`}
-                      inputMode="numeric"
-                      className="tnum h-10 w-32 rounded-lg border border-line bg-white px-2 text-right text-[15px] text-ink focus:border-brand focus:outline-none"
-                      placeholder="선택"
-                      value={receiptTotal ? num(receiptTotal) : ""}
-                      onChange={(e) => {
-                        const v = parseInt(e.target.value.replace(/[^\d]/g, ""), 10);
-                        update((d) => ({
-                          ...d,
-                          receiptTotals: { ...d.receiptTotals, [round]: Number.isFinite(v) ? v : null },
-                        }));
-                      }}
-                    />
-                    <span className="text-[14px] text-label">원</span>
-                  </div>
-                </div>
-              </div>
-              {mismatch && (
-                <div className="mt-3">
-                  <Alert>
-                    영수증 합계 {won(receiptTotal!)}와 항목 합계 {won(sum)}가{" "}
-                    {won(Math.abs(receiptTotal! - sum))} 달라요. 빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요.
-                  </Alert>
-                </div>
-              )}
             </section>
           );
         })}
-
-      {!hasRound2 && draft.items.length > 0 && (
-        <div className="mb-4 rounded-2xl border border-dashed border-line p-4">
-          <p className="text-[15px] font-semibold text-ink">2차도 있었나요?</p>
-          <p className="mt-1 text-[13px] text-label">2차 영수증을 추가하면 1차/2차를 나눠 계산해요</p>
-          <div className="mt-3 flex gap-2">
-            <Button variant="secondary" className="min-h-11 text-[14px]" onClick={upload2.open}>
-              2차 영수증 추가
-            </Button>
-            <Button variant="ghost" className="min-h-11 text-[14px]" onClick={() => addItem(2)}>
-              직접 입력
-            </Button>
-          </div>
-        </div>
-      )}
 
       <BottomCTA>
         {invalid && <p className="text-center text-[13px] text-warn">이름이 빈 항목이 있어요</p>}
@@ -214,7 +246,7 @@ export default function ItemsPage() {
           disabled={draft.items.length === 0 || invalid}
           onClick={() => router.push("/new/people")}
         >
-          다음: 누가 왔는지 알려주세요
+          다음
         </Button>
       </BottomCTA>
       {upload2.element}
@@ -266,6 +298,7 @@ function ItemRow({
           </p>
         </div>
         <span className="amount text-[16px]">{won(item.totalPrice)}</span>
+        <EditIcon className={`shrink-0 ${open ? "text-brand" : "text-gray-400"}`} />
       </button>
 
       {open && (
@@ -354,7 +387,7 @@ function NumberInput({
     <input
       id={id}
       inputMode={allowNegative ? "text" : "numeric"}
-      className={`${inputClass} tnum text-right`}
+      className={`${inputClass} tnum`}
       placeholder="0"
       value={display}
       onFocus={() => {
@@ -370,5 +403,38 @@ function NumberInput({
         onChange(Number.isFinite(digits) ? (neg ? -digits : digits) : 0);
       }}
     />
+  );
+}
+
+function TabButton({
+  selected,
+  onClick,
+  children,
+  plus,
+  ...rest
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  plus?: boolean;
+  "aria-expanded"?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      onClick={onClick}
+      {...rest}
+      className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-full border px-5 text-[15px] font-semibold transition-colors ${
+        selected
+          ? "border-brand bg-brand text-white"
+          : plus
+            ? "border-dashed border-gray-300 bg-white text-brand active:bg-gray-50"
+            : "border-line bg-white text-body active:bg-gray-50"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

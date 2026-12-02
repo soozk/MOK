@@ -47,7 +47,7 @@ export default function Home() {
       </header>
 
       <section className="flex flex-1 flex-col justify-center pb-6">
-        <h1 className="text-[30px] leading-[1.3] font-bold tracking-tight text-ink">
+        <h1 className="text-[30px] leading-[1.3] font-extrabold tracking-tight text-ink">
           영수증 찍고,
           <br />
           <span className="text-brand">각자 몫</span>만 알려주세요

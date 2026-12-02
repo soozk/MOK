@@ -1,23 +1,31 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getSettlement, store } from "@/lib/db";
+import { readShare } from "@/lib/share-server";
 import { Logo } from "@/components/Logo";
+import { OG_IMAGE, SITE_TITLE } from "@/lib/site";
 import { ShareView } from "./ShareView";
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const s = await getSettlement(id);
-  const title = s ? `${s.title} 정산이 도착했어요` : "이미 정산이 끝났어요";
-  const description = s ? "내 이름을 누르고 내 몫과 계산 근거를 확인해요" : "MOK (몫)";
+  const r = await readShare(id);
+  // 참석자 이름·금액은 미리보기에 넣지 않는다. 모임 이름만 쓴다.
+  const title =
+    r.status === "ok"
+      ? `${r.settlement.title} · 정산 결과가 도착했어요`
+      : r.status === "expired"
+        ? "이미 정산이 끝났어요"
+        : "정산 링크를 찾을 수 없어요";
+  const description =
+    r.status === "ok" ? "내 이름을 눌러 내 몫과 계산 근거를 확인해요" : SITE_TITLE;
   return {
     title: { absolute: title },
     description,
     robots: { index: false, follow: false },
-    openGraph: { title, description, type: "website" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: { title, description, siteName: "MOK(몫)", locale: "ko_KR", type: "website", images: [OG_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
   };
 }
 
@@ -38,19 +46,32 @@ export default function SharePage({ params }: Props) {
 
 async function ShareContent({ params }: Props) {
   const { id } = await params;
-  const s = await getSettlement(id);
-  if (!s) return <Expired />;
-  // 공유 링크 열람 수 (보조 지표)
-  await store.incrViews(id).catch(() => {});
-  return <ShareView settlement={s} />;
+  const r = await readShare(id);
+  if (r.status === "expired") {
+    return (
+      <Notice
+        title="이미 정산이 끝났어요."
+        body="공유 링크는 만든 날부터 30일 동안만 열려요."
+      />
+    );
+  }
+  if (r.status === "invalid") {
+    return (
+      <Notice
+        title="정산 링크를 찾을 수 없어요."
+        body="링크가 중간에 잘렸거나 잘못 복사됐을 수 있어요. 보낸 사람에게 링크를 다시 받아 주세요."
+      />
+    );
+  }
+  return <ShareView settlement={r.settlement} />;
 }
 
-function Expired() {
+function Notice({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex flex-col items-center pt-24 text-center">
       <div className="receipt w-full rounded-sm px-6 py-4">
-        <p className="text-[22px] font-bold text-ink">이미 정산이 끝났어요.</p>
-        <p className="mt-2 text-[15px] text-label">공유 링크는 만든 날부터 30일 동안만 열려요.</p>
+        <p className="text-[22px] font-bold text-ink">{title}</p>
+        <p className="mt-2 text-[15px] text-label">{body}</p>
       </div>
       <Link
         href="/"

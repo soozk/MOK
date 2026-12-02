@@ -16,7 +16,7 @@ export function emptyDraft(): Draft {
     // 총무 본인. 공유 링크에서 받는 사람이 알아볼 수 있게 이름을 직접 입력받는다.
     participants: [{ id: newId(), name: "" }],
     rules: [],
-    rounding: { unit: 1, mode: "floor" },
+    rounding: { unit: 1 },
     account: { bank: "", number: "", holder: "" },
     isSample: false,
   };

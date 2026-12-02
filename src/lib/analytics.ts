@@ -8,7 +8,7 @@ export type EventName =
   | "manual_entry"
   | "result_viewed"
   | "share_clicked"
-  | "text_copied"
+  | "share_viewed"
   | "image_saved"
   | "item_edited";
 

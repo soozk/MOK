@@ -1,5 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { AiError, parseRules } from "@/lib/ai";
+import { parseRules, toAiError } from "@/lib/ai";
 import type { Category, Rule } from "@/lib/types";
 
 export const maxDuration = 30;
@@ -65,15 +64,8 @@ export async function POST(request: Request) {
     }
     return Response.json({ rules, notUnderstood: out.notUnderstood });
   } catch (error) {
-    if (error instanceof AiError) return Response.json({ error: error.code }, { status: 422 });
-    if (error instanceof Anthropic.APIConnectionTimeoutError) {
-      return Response.json({ error: "timeout" }, { status: 504 });
-    }
-    if (error instanceof Anthropic.APIError) {
-      console.error("[parse-rules] API error", error.status, error.message);
-      return Response.json({ error: "upstream" }, { status: 502 });
-    }
-    console.error("[parse-rules]", error);
-    return Response.json({ error: "unknown" }, { status: 500 });
+    const e = toAiError(error, "parse-rules");
+    const status = e.code === "config" ? 503 : e.code === "timeout" ? 504 : e.code === "busy" ? 503 : 502;
+    return Response.json({ error: e.code }, { status });
   }
 }

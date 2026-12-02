@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { prepareReceiptImage } from "@/lib/image";
+import { ImageError, prepareReceiptImage } from "@/lib/image";
 import { track } from "@/lib/analytics";
 import type { RecognizedReceipt } from "@/lib/types";
 import { Alert, Button, CameraIcon, ImageIcon, XIcon } from "./ui";
@@ -10,14 +10,21 @@ type Phase =
   | { kind: "idle" }
   | { kind: "sheet" }
   | { kind: "loading"; step: "prepare" | "read" }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; retryable: boolean };
 
-const ERROR_TEXT: Record<string, string> = {
-  unreadable: "영수증 글자를 읽지 못했어요. 밝은 곳에서 영수증 전체가 나오게 다시 찍어 주세요.",
-  refusal: "이 사진은 읽을 수 없어요. 다른 사진으로 해 볼까요?",
-  timeout: "읽는 데 시간이 너무 걸렸어요. 다시 시도해 주세요.",
-  busy: "지금 요청이 많아요. 잠시 뒤에 다시 시도해 주세요.",
-  default: "영수증을 읽지 못했어요. 다시 시도하거나 직접 입력해 주세요.",
+/** 서버·브라우저 오류 종류별 안내 문구. retryable이면 같은 사진으로 다시 시도할 수 있다. */
+const ERRORS: Record<string, { message: string; retryable: boolean }> = {
+  unreadable: { message: "사진이 너무 흐리거나 영수증이 안 보여요. 밝은 곳에서 영수증 전체가 나오게 다시 찍어 주세요.", retryable: false },
+  unsupported: { message: "지원하지 않는 형식이에요. 사진(JPG, PNG)으로 다시 올려 주세요.", retryable: false },
+  too_large: { message: "사진 용량이 너무 커요. 다시 찍어 주세요.", retryable: false },
+  refusal: { message: "이 사진은 읽을 수 없어요. 다른 사진으로 해 볼까요?", retryable: false },
+  config: { message: "지금은 영수증을 자동으로 읽을 수 없어요. 직접 입력해 주세요.", retryable: false },
+  timeout: { message: "읽는 데 시간이 너무 걸렸어요. 잠시 후 다시 시도해 주세요.", retryable: true },
+  busy: { message: "지금 요청이 많아요. 잠시 후 다시 시도해 주세요.", retryable: true },
+  parse: { message: "잠시 후 다시 시도해 주세요.", retryable: true },
+  upstream: { message: "잠시 후 다시 시도해 주세요.", retryable: true },
+  network: { message: "인터넷 연결을 확인하고 다시 시도해 주세요.", retryable: true },
+  default: { message: "영수증을 읽지 못했어요. 잠시 후 다시 시도하거나 직접 입력해 주세요.", retryable: true },
 };
 
 /**
@@ -41,37 +48,48 @@ export function useReceiptUpload(opts: {
     else albumRef.current?.click();
   };
 
+  const fail = (code: string) => {
+    track("recognize_failed", { reason: code });
+    const e = ERRORS[code] ?? ERRORS.default;
+    // 같은 사진으로 다시 시도할 수 있는 경우에만 버튼을 보여준다.
+    setPhase({ kind: "error", message: e.message, retryable: e.retryable && !!lastFile.current });
+  };
+
   async function run(file: File) {
     lastFile.current = file;
     setPhase({ kind: "loading", step: "prepare" });
     track("receipt_uploaded", { sample: false });
     try {
-      const { base64 } = await prepareReceiptImage(file);
+      const { base64, bytes } = await prepareReceiptImage(file);
       setPhase({ kind: "loading", step: "read" });
       abortRef.current = new AbortController();
       const timeout = setTimeout(() => abortRef.current?.abort(), 40_000);
-      const res = await fetch("/api/recognize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: base64, mediaType: "image/jpeg" }),
-        signal: abortRef.current.signal,
-      });
-      clearTimeout(timeout);
+      let res: Response;
+      try {
+        res = await fetch("/api/recognize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image: base64, mediaType: "image/jpeg" }),
+          signal: abortRef.current.signal,
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+      // 서버가 JSON이 아닌 응답(예: 413)을 줄 수도 있다.
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        track("recognize_failed", { reason: data.error ?? res.status });
-        setPhase({ kind: "error", message: ERROR_TEXT[data.error] ?? ERROR_TEXT.default });
+        console.error("[recognize] 실패", res.status, data, `${Math.round(bytes / 1024)}KB`);
+        fail(data.error ?? (res.status === 413 ? "too_large" : "default"));
         return;
       }
       setPhase({ kind: "idle" });
       opts.onRecognized(data as RecognizedReceipt);
     } catch (e) {
-      const aborted = e instanceof DOMException && e.name === "AbortError";
-      track("recognize_failed", { reason: aborted ? "client_timeout" : "client_error" });
-      setPhase({
-        kind: "error",
-        message: aborted ? ERROR_TEXT.timeout : e instanceof Error && e.message.includes("이미지") ? e.message : ERROR_TEXT.default,
-      });
+      console.error("[recognize] 오류", e);
+      if (e instanceof DOMException && e.name === "AbortError") fail("timeout");
+      else if (e instanceof ImageError) fail(e.kind === "unsupported" ? "unsupported" : "default");
+      else if (e instanceof TypeError) fail("network"); // fetch 실패
+      else fail("default");
     }
   }
 
@@ -97,7 +115,7 @@ export function useReceiptUpload(opts: {
       <input
         ref={albumRef}
         type="file"
-        accept="image/*,.heic,.heif"
+        accept="image/*"
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
@@ -174,12 +192,14 @@ export function useReceiptUpload(opts: {
                   <Alert>{phase.message}</Alert>
                 </div>
                 <div className="mt-8 flex flex-col gap-2">
-                  <Button onClick={() => (lastFile.current ? run(lastFile.current) : open())}>
-                    다시 시도하기
+                  <Button onClick={() => { setPhase({ kind: "idle" }); open(); }}>
+                    다시 찍기
                   </Button>
-                  <Button variant="ghost" onClick={() => { setPhase({ kind: "idle" }); open(); }}>
-                    다른 사진 고르기
-                  </Button>
+                  {phase.retryable && (
+                    <Button variant="ghost" onClick={() => run(lastFile.current!)}>
+                      같은 사진으로 다시 시도
+                    </Button>
+                  )}
                   <Button
                     variant="secondary"
                     onClick={() => {

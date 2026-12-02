@@ -1,5 +1,6 @@
 import type { CalcResult } from "./types";
 import { won } from "./format";
+import { BRAND, COIN } from "./logo";
 
 const FONT = `-apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif`;
 
@@ -57,23 +58,30 @@ export async function renderResultImage(opts: {
   };
 
   let y = y0 + 120;
-  // 로고 (MOK, 코인 O)
-  ctx.fillStyle = "#111827";
+  // 로고 (MOK, 코인 O): 모두 포인트 컬러
+  ctx.fillStyle = BRAND;
   ctx.font = `800 44px ${FONT}`;
   ctx.textBaseline = "middle";
   ctx.fillText("M", x0 + PAD - 36, y);
   const mW = ctx.measureText("M").width;
   const cx = x0 + PAD - 36 + mW + 26;
-  ctx.strokeStyle = "#4F46E5";
-  ctx.lineWidth = 7;
+  // 코인 O: 32x32 도형을 확대해서 그린다
+  const k = 1.4;
+  ctx.save();
+  ctx.translate(cx - 16 * k, y - 16 * k);
+  ctx.scale(k, k);
+  ctx.strokeStyle = BRAND;
+  ctx.lineWidth = COIN.ring.width;
   ctx.beginPath();
-  ctx.arc(cx, y, 18, 0, Math.PI * 2);
+  ctx.arc(16, 16, COIN.ring.r, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = COIN.inner.width;
   ctx.beginPath();
-  ctx.arc(cx, y, 9, 0, Math.PI * 2);
+  ctx.arc(16, 16, COIN.inner.r, 0, Math.PI * 2);
   ctx.stroke();
-  ctx.fillText("K", cx + 26, y);
+  ctx.restore();
+  ctx.fillStyle = BRAND;
+  ctx.fillText("K", cx + 32, y);
 
   y += 90;
   ctx.fillStyle = "#111827";

@@ -38,12 +38,9 @@ export type Rule =
   | { participantId: string; type: "exempt"; value: true };
 
 export type RoundingUnit = 1 | 10 | 100;
-export type RoundingMode = "floor" | "ceil";
-
+/** 참석자 금액은 항상 올림. 차액은 총무 몫에서 조정한다. */
 export interface RoundingOption {
   unit: RoundingUnit;
-  /** unit이 1이면 무시된다. */
-  mode: RoundingMode;
 }
 
 export interface Account {
@@ -104,11 +101,9 @@ export interface CalcResult {
   warnings: CalcWarning[];
 }
 
-/** 공유 링크로 저장되는 데이터 (영수증 이미지는 저장하지 않음) */
+/** 공유 링크(URL)에 담겨 전달되는 데이터. 금액은 열 때 항목·규칙으로 다시 계산한다. */
 export interface Settlement {
-  id: string;
   title: string;
-  storeName: string;
   createdAt: string;
   expiresAt: string;
   items: Item[];

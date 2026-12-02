@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Settlement } from "@/lib/types";
 import { PersonCard } from "@/components/PersonCard";
@@ -9,10 +9,17 @@ import { useToast } from "@/components/Toast";
 import { copyText } from "@/lib/clipboard";
 import { won } from "@/lib/format";
 import { roundsOf } from "@/lib/calc";
+import { track } from "@/lib/analytics";
 
 export function ShareView({ settlement: s }: { settlement: Settlement }) {
   const [selected, setSelected] = useState<string | null>(null);
   const toast = useToast();
+  const tracked = useRef(false);
+  useEffect(() => {
+    if (tracked.current) return;
+    tracked.current = true;
+    track("share_viewed", { sample: s.isSample }); // 공유 링크 열람 수 (보조 지표)
+  }, [s.isSample]);
   const me = s.result.people.find((p) => p.participantId === selected) ?? null;
   const organizer = s.result.people.find((p) => p.isOrganizer);
   const showRounds = roundsOf(s.items).includes(2);
