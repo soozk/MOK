@@ -13,7 +13,7 @@ export const OG_IMAGE = {
   width: 1200,
   height: 630,
   type: "image/png",
-  alt: "MOK(몫) · 영수증 찍고 각자 몫만 알려드릴게요",
+  alt: "MOK(몫) · 영수증을 찍으면 각자 몫만 알려드릴게요",
 };
 
 // 우선순위: NEXT_PUBLIC_SITE_URL → Vercel 배포 주소 → 운영 기본 주소 → 로컬
