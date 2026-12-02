@@ -358,7 +358,7 @@ function ItemRow({
             </div>
           )}
           <div className="flex gap-2 pt-1">
-            <Button variant="ghost" className="min-h-11 text-[14px] text-warn" onClick={onRemove}>
+            <Button variant="ghost" className="min-h-11 text-[14px] text-label" onClick={onRemove}>
               삭제
             </Button>
             <Button variant="secondary" className="min-h-11 text-[14px]" onClick={onToggle}>
