@@ -170,7 +170,10 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - "민지는 술 안 마셨어" → 민지 exclude_category alcohol
 - "준호는 냉면 안 먹었어" → 준호 exclude_item n1
 - "서연이는 2차만 왔어" → 서연 only_round "2"
+- "민지는 2차만 왔어" → 민지 only_round "2"
 - "지훈이는 1차 끝나고 갔어" → 지훈 only_round "1"
+- "지훈이는 1차만 있다 갔어" → 지훈 only_round "1"
+- "민지는 2차만 왔고 술은 안 마셨어" → 민지 only_round "2" + 민지 exclude_category alcohol
 - "민지 생일이라 빼고 나눠줘" → 민지 exempt "true"
 - "지훈이는 늦게 왔어" → 규칙 없음, notUnderstood ["지훈이는 늦게 왔어"]`;
 

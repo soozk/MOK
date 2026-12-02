@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { Draft, Item, RecognizedReceipt, Round } from "./types";
 import { newId } from "./format";
+import { roundsOf } from "./calc";
 
 /** 작성 중 상태는 클라이언트(localStorage)에만 보관한다. */
 const KEY = "mok:draft:v1";
@@ -51,8 +52,18 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
+/**
+ * 영수증이 바뀐 뒤에도 앞뒤가 맞게 정리한다.
+ * 2차 영수증이 없어지면 "1차만/2차만" 조건을 모두 해제한다. (남겨 두면 1차 항목을 낼 사람이 없어질 수 있다)
+ */
+export function pruneRules(d: Draft): Draft {
+  if (roundsOf(d.items).length >= 2) return d;
+  if (!d.rules.some((r) => r.type === "only_round")) return d;
+  return { ...d, rules: d.rules.filter((r) => r.type !== "only_round") };
+}
+
 export function setDraft(updater: (d: Draft) => Draft) {
-  write(updater(read()));
+  write(pruneRules(updater(read())));
 }
 
 export function resetDraft(partial: Partial<Draft> = {}) {

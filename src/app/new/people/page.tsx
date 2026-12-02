@@ -13,10 +13,13 @@ import type { Rule } from "@/lib/types";
 const sameRule = (a: Rule, b: Rule) =>
   a.participantId === b.participantId && a.type === b.type && a.value === b.value;
 
-/** 규칙 추가. only_round는 한 사람당 하나만 유지 */
+/** 규칙 추가. only_round는 한 사람당 하나만 유지(1차만·2차만은 동시에 못 고름), 빼고 나누기를 켜면 차수 조건은 해제 */
 function addRule(rules: Rule[], rule: Rule): Rule[] {
   let next = rules;
   if (rule.type === "only_round") {
+    next = next.filter((r) => !(r.participantId === rule.participantId && r.type === "only_round"));
+  }
+  if (rule.type === "exempt") {
     next = next.filter((r) => !(r.participantId === rule.participantId && r.type === "only_round"));
   }
   if (next.some((r) => sameRule(r, rule))) return next;
@@ -48,6 +51,7 @@ export default function PeoplePage() {
   const hasRound2 = roundsOf(draft.items).includes(2);
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
   const itemWarnings = result.warnings.filter((w) => w.type === "item_without_payers");
+  const emptyRounds = result.warnings.flatMap((w) => (w.type === "round_without_attendees" ? [w.round] : []));
 
   const setRules = (fn: (rules: Rule[]) => Rule[]) => update((d) => ({ ...d, rules: fn(d.rules) }));
   const has = (rule: Rule) => draft.rules.some((r) => sameRule(r, rule));
@@ -138,6 +142,17 @@ export default function PeoplePage() {
         setApplied({ summary: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
         return;
       }
+      // 2차 영수증이 없으면 "1차만/2차만"은 반영할 수 없다.
+      const notUnderstood = data.notUnderstood ?? [];
+      const usable = data.rules.filter((r) => hasRound2 || r.type !== "only_round");
+      if (usable.length < data.rules.length) notUnderstood.push("1차·2차 조건 (2차 영수증이 없어요)");
+      if (usable.length === 0) {
+        track(EVENT.naturalLanguageFailed, { reason: "no_rules" });
+        setNlError("아래 조건 버튼으로 직접 선택해 주세요");
+        setApplied({ summary: [], notUnderstood, previous: draft.rules });
+        return;
+      }
+      data.rules = usable;
       // 이해한 내용을 바로 반영하고, 맞게 이해했는지 한 줄로 보여준다.
       const previous = draft.rules;
       setRules((rules) => data.rules!.reduce(addRule, rules));
@@ -148,7 +163,7 @@ export default function PeoplePage() {
       });
       setApplied({
         summary: summarizeRules(data.rules, draft.participants, draft.items),
-        notUnderstood: data.notUnderstood ?? [],
+        notUnderstood,
         previous,
       });
       setText("");
@@ -342,12 +357,6 @@ export default function PeoplePage() {
                   >
                     술 안 마심
                   </Chip>
-                  <Chip
-                    selected={has({ participantId: p.id, type: "exempt", value: true })}
-                    onClick={() => toggle({ participantId: p.id, type: "exempt", value: true })}
-                  >
-                    빼고 나누기
-                  </Chip>
                   {hasRound2 && (
                     <>
                       <Chip
@@ -364,6 +373,12 @@ export default function PeoplePage() {
                       </Chip>
                     </>
                   )}
+                  <Chip
+                    selected={has({ participantId: p.id, type: "exempt", value: true })}
+                    onClick={() => toggle({ participantId: p.id, type: "exempt", value: true })}
+                  >
+                    빼고 나누기
+                  </Chip>
                 </div>
                 {extra.length > 0 && (
                   <ul className="mt-2.5 flex flex-wrap gap-1.5">
@@ -392,7 +407,17 @@ export default function PeoplePage() {
         )}
       </section>
 
-      {itemWarnings.length > 0 && (
+      {emptyRounds.length > 0 && (
+        <div className="mt-4">
+          <Alert>
+            {emptyRounds.map((r) => `${r}차에 참석한 사람이 없어요`).join(", ")}
+            <br />
+            {emptyRounds.map((r) => `${r}차`).join("·")}에 함께한 사람을 한 명 이상 남겨 주세요.
+          </Alert>
+        </div>
+      )}
+
+      {itemWarnings.length > 0 && !emptyRounds.length && (
         <div className="mt-4">
           <Alert>
             모든 사람이 빠진 항목이 있어요:{" "}

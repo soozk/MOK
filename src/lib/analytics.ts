@@ -78,7 +78,7 @@ export function conditionKind(rule: Rule): string {
     case "exclude_category":
       return `exclude_${rule.value}`; // exclude_alcohol, exclude_food, ...
     case "only_round":
-      return `only_round_${rule.value}`;
+      return rule.value === 1 ? "first_round_only" : "second_round_only";
     case "exempt":
       return "exempt";
     case "exclude_item":

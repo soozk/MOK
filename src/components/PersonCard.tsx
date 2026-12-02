@@ -29,6 +29,9 @@ export function PersonCard({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const tags = rules.filter((r) => r.participantId === person.participantId).map((r) => describeRule(r, items));
+  const roundNotes = rules
+    .filter((r) => r.participantId === person.participantId && r.type === "only_round")
+    .map((r) => `${r.value}차만 참석 · ${r.value === 1 ? 2 : 1}차 항목 제외`);
   const rounded = person.amount - person.adjustment;
   const roundingDiff = rounded - person.rawAmount;
 
@@ -58,6 +61,11 @@ export function PersonCard({
       {open && (
         <div className="mt-3">
           <div className="dashed mb-3" />
+          {roundNotes.map((note) => (
+            <p key={note} className="mb-2 text-[13px] font-medium text-body">
+              {note}
+            </p>
+          ))}
           {person.lines.length === 0 ? (
             <p className="text-[14px] text-label">나눠 낸 항목이 없어요</p>
           ) : (

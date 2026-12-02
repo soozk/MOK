@@ -43,7 +43,7 @@ export function ruleSentence(rule: Rule, participants: Participant[], items: Ite
         ? `${name}: 술 항목은 계산하지 않아요`
         : `${name}: ${CATEGORY_LABEL[rule.value]} 항목은 계산하지 않아요`;
     case "only_round":
-      return `${name}: ${rule.value}차 항목만 계산해요`;
+      return `${name}: ${rule.value}차만 참석 · ${rule.value === 1 ? 2 : 1}차 항목 제외`;
     case "exempt":
       return `${name}: 이번엔 내지 않아요 (0원)`;
     case "exclude_item":
