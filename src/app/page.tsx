@@ -50,7 +50,7 @@ export default function Home() {
         <h1 className="text-[30px] leading-[1.3] font-extrabold tracking-tight text-ink">
           영수증 찍고,
           <br />
-          <span className="text-brand">각자 몫</span>만 알려주세요
+          <span className="text-brand">각자 몫</span>만 알려드릴게요
         </h1>
         <p className="mt-4 text-[16px] leading-relaxed text-body">
           술 안 마신 사람, 2차만 온 사람까지.
