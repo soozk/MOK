@@ -65,7 +65,7 @@ export function ruleLabel(r: Rule, items: Item[]): string {
   }
 }
 
-/** 조건을 "민지·준호: 술 안 마심"처럼 같은 조건끼리 묶어 한 줄씩 요약 */
+/** 조건을 "서정·수진: 술 안 마심"처럼 같은 조건끼리 묶어 한 줄씩 요약 */
 export function summarizeRules(rules: Rule[], participants: Participant[], items: Item[]): string[] {
   const groups = new Map<string, { label: string; names: string[] }>();
   for (const r of rules) {

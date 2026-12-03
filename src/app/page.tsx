@@ -82,8 +82,8 @@ export default function Home() {
 /** 첫 화면 일러스트: 결과 카드 미리보기 (이미지 없이 그려 LCP를 가볍게) */
 function ReceiptPreview() {
   const rows = [
-    { name: "민지", note: "술 안 마심", amount: "28,250원" },
-    { name: "지훈", note: "2차만", amount: "14,000원" },
+    { name: "서정", note: "술 안 마심", amount: "28,250원" },
+    { name: "예은", note: "2차만", amount: "14,000원" },
     { name: "나", note: "총무", amount: "47,751원" },
   ];
   return (

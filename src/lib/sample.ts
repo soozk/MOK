@@ -17,4 +17,4 @@ export const SAMPLE_RECEIPT: RecognizedReceipt = {
   total: 159000,
 };
 
-export const SAMPLE_PEOPLE = ["준호", "민지", "지훈", "서연"];
+export const SAMPLE_PEOPLE = ["수진", "서정", "예은", "소정"];

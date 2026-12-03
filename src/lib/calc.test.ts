@@ -4,8 +4,8 @@ import type { Item, Participant, Rule } from "./types";
 
 const people: Participant[] = [
   { id: "a", name: "총무" },
-  { id: "b", name: "민지" },
-  { id: "c", name: "지훈" },
+  { id: "b", name: "서정" },
+  { id: "c", name: "예은" },
 ];
 
 function item(id: string, name: string, totalPrice: number, extra: Partial<Item> = {}): Item {

@@ -14,7 +14,7 @@ import type { Rule } from "@/lib/types";
 /** 말로 설명하기 응답을 기다리는 최대 시간. 넘으면 멈추고 다시 시도 버튼을 보여준다. */
 const NL_TIMEOUT_MS = 10_000;
 const NOT_UNDERSTOOD_MESSAGE =
-  "이 문장은 이해하지 못했어요. '지훈이랑 서연이만 술 마셨어'처럼 써 보거나 아래 버튼으로 선택해 주세요";
+  "이 문장은 이해하지 못했어요. '예은이랑 소정이만 술 마셨어'처럼 써 보거나 아래 버튼으로 선택해 주세요";
 
 const sameRule = (a: Rule, b: Rule) =>
   a.participantId === b.participantId && a.type === b.type && a.value === b.value;
@@ -78,7 +78,7 @@ export default function PeoplePage() {
   /* ---------- 참석자 ---------- */
 
   function add() {
-    // "민지, 지훈 서연" 처럼 여러 명을 한 번에 넣을 수 있다.
+    // "서정, 예은 소정" 처럼 여러 명을 한 번에 넣을 수 있다.
     const incoming = name
       .split(/[,\s]+/)
       .map((n) => n.trim())
@@ -284,7 +284,7 @@ export default function PeoplePage() {
             maxLength={500}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={`예: ${draft.participants[2]?.name || "지훈"}이랑 ${draft.participants[3]?.name || "서연"}이만 술 마셨어`}
+            placeholder={`예: ${draft.participants[2]?.name || "예은"}이랑 ${draft.participants[3]?.name || "소정"}이만 술 마셨어`}
             className="block w-full resize-none rounded-2xl bg-transparent px-4 pt-3 text-[16px] text-ink placeholder:text-gray-400 focus:outline-none"
           />
           <div className="flex justify-end p-2">
@@ -447,7 +447,7 @@ export default function PeoplePage() {
         </ul>
         {duplicates.size > 0 && (
           <div className="mt-3">
-            <Alert>같은 이름이 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: 민지A, 민지B)</Alert>
+            <Alert>같은 이름이 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: 서정A, 서정B)</Alert>
           </div>
         )}
       </section>

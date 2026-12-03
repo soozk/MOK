@@ -5,7 +5,7 @@ import { SAMPLE_RECEIPT } from "./sample";
 import type { Item, Rule } from "./types";
 
 const items: Item[] = SAMPLE_RECEIPT.items.map((i, n) => ({ ...i, id: `x${n}`, round: n > 5 ? 2 : 1 }));
-const participants = ["준호", "민지", "지훈", "서연"].map((name, n) => ({ id: `q${n}`, name }));
+const participants = ["수진", "서정", "예은", "소정"].map((name, n) => ({ id: `q${n}`, name }));
 const rules: Rule[] = [
   { participantId: "q1", type: "exclude_category", value: "alcohol" },
   { participantId: "q2", type: "only_round", value: 2 },
@@ -18,7 +18,7 @@ const input: ShareInput = {
   participants,
   rules,
   rounding: { unit: 100 },
-  account: { bank: "토스뱅크", number: "1000-1234-5678", holder: "김준호" },
+  account: { bank: "토스뱅크", number: "1000-1234-5678", holder: "김수진" },
   isSample: false,
 };
 const NOW = Date.UTC(2026, 11, 3);
