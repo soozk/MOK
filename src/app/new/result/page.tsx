@@ -22,7 +22,13 @@ const ROUNDING_OPTIONS: { label: string; unit: RoundingUnit }[] = [
   { label: "100원 단위", unit: 100 },
 ];
 
+/** 정산을 새로 시작하면(sessionId가 바뀌면) 화면 안의 임시 상태까지 새로 시작한다. */
 export default function ResultPage() {
+  const [draft] = useDraft();
+  return <ResultScreen key={draft?.sessionId ?? "loading"} />;
+}
+
+function ResultScreen() {
   const [draft, update] = useDraft();
   const toast = useToast();
   const router = useRouter();

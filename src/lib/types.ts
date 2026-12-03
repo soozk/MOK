@@ -55,6 +55,8 @@ export interface Account {
 
 /** 작성 중 상태 (클라이언트 보관) */
 export interface Draft {
+  /** 정산을 새로 시작할 때마다 바뀌는 값. 화면이 이 값으로 다시 마운트되어 화면 안의 임시 상태(입력·요약·답변)도 함께 초기화된다. */
+  sessionId: string;
   title: string;
   storeName: string;
   /** 첫 영수증의 가게 종류. 직접 입력·샘플이면 없음 */

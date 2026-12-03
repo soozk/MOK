@@ -33,12 +33,19 @@ function addRule(rules: Rule[], rule: Rule): Rule[] {
 }
 
 interface Applied {
-  summary: string[];
+  /** 말로 설명하기로 적용한 규칙. 요약 문구는 현재 참석자 기준으로 화면에서 매번 만든다. */
+  rules: Rule[];
   notUnderstood: string[];
   previous: Rule[];
 }
 
+/** 정산을 새로 시작하면(sessionId가 바뀌면) 화면 안의 입력·요약 상태까지 새로 시작한다. */
 export default function PeoplePage() {
+  const [draft] = useDraft();
+  return <PeopleScreen key={draft?.sessionId ?? "loading"} />;
+}
+
+function PeopleScreen() {
   const router = useRouter();
   const [draft, update] = useDraft();
   const [name, setName] = useState("");
@@ -63,6 +70,9 @@ export default function PeoplePage() {
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
   const itemWarnings = result.warnings.filter((w) => w.type === "item_without_payers");
   const emptyRounds = result.warnings.flatMap((w) => (w.type === "round_without_attendees" ? [w.round] : []));
+
+  // 요약은 현재 참석자 기준으로 만든다. 없는 사람의 이름은 나오지 않는다.
+  const appliedSummary = applied ? summarizeRules(applied.rules, draft.participants, draft.items) : [];
 
   const setRules = (fn: (rules: Rule[]) => Rule[]) => update((d) => ({ ...d, rules: fn(d.rules) }));
   const has = (rule: Rule) => draft.rules.some((r) => sameRule(r, rule));
@@ -107,6 +117,15 @@ export default function PeoplePage() {
   }
 
   function remove(id: string) {
+    const removedName = draft!.participants.find((p) => p.id === id)?.name.trim();
+    // 방금 반영한 요약에서도 이 사람을 뺀다. (되돌리기가 삭제된 사람의 조건을 되살리지 않게 previous도 정리)
+    setApplied((a) =>
+      a && {
+        rules: a.rules.filter((r) => r.participantId !== id),
+        previous: a.previous.filter((r) => r.participantId !== id),
+        notUnderstood: removedName ? a.notUnderstood.filter((s) => !s.includes(removedName)) : a.notUnderstood,
+      },
+    );
     update((d) => ({
       ...d,
       participants: d.participants.filter((p) => p.id !== id),
@@ -166,7 +185,7 @@ export default function PeoplePage() {
       if (data.rules.length === 0) {
         reportFailure("no_rules");
         setNlError(NOT_UNDERSTOOD_MESSAGE);
-        setApplied({ summary: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
+        setApplied({ rules: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
         return;
       }
       // 2차 영수증이 없으면 "1차만/2차만"은 반영할 수 없다.
@@ -177,7 +196,7 @@ export default function PeoplePage() {
       if (usable.length === 0) {
         reportFailure("round_unavailable");
         setNlError("2차 영수증이 없어서 1차·2차 조건은 쓸 수 없어요. 아래 버튼으로 선택해 주세요");
-        setApplied({ summary: [], notUnderstood, previous: draft.rules });
+        setApplied({ rules: [], notUnderstood, previous: draft.rules });
         return;
       }
       data.rules = usable;
@@ -192,11 +211,7 @@ export default function PeoplePage() {
       });
       // 일부만 이해했을 때도 "이해하지 못한 부분" 안내가 뜨므로 실패로 기록한다. (적용된 부분은 위 condition_applied)
       if (notUnderstood.length > 0) reportFailure(serverUnderstoodAll ? "round_unavailable" : "not_understood");
-      setApplied({
-        summary: summarizeRules(data.rules, draft.participants, draft.items),
-        notUnderstood,
-        previous,
-      });
+      setApplied({ rules: data.rules, notUnderstood, previous });
       setText("");
     } catch (e) {
       // 원문은 보내지 않고 실패 원인만 보낸다. (no_rules는 위에서 이미 기록)
@@ -334,11 +349,11 @@ export default function PeoplePage() {
             </Alert>
           </div>
         )}
-        {applied && applied.summary.length > 0 && (
+        {appliedSummary.length > 0 && applied && (
           <div className="mt-3 rounded-2xl bg-brand-soft p-4" aria-live="polite">
             <p className="text-[14px] font-bold text-brand-strong">이렇게 반영했어요</p>
             <ul className="mt-1.5 flex flex-col gap-1">
-              {applied.summary.map((line) => (
+              {appliedSummary.map((line) => (
                 <li key={line} className="text-[15px] text-ink">
                   {line}
                 </li>

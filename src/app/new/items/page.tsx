@@ -24,7 +24,13 @@ import { EVENT, track } from "@/lib/analytics";
 import { CONTROL_CLASS } from "@/lib/design";
 import type { Category, Item, Round } from "@/lib/types";
 
+/** 정산을 새로 시작하면(sessionId가 바뀌면) 화면 안의 임시 상태까지 새로 시작한다. */
 export default function ItemsPage() {
+  const [draft] = useDraft();
+  return <ItemsScreen key={draft?.sessionId ?? "loading"} />;
+}
+
+function ItemsScreen() {
   const router = useRouter();
   const [draft, update] = useDraft();
   const [openId, setOpenId] = useState<string | null>(null);

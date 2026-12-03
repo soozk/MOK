@@ -10,6 +10,7 @@ const KEY = "mok:draft:v1";
 
 export function emptyDraft(): Draft {
   return {
+    sessionId: newId(),
     title: "",
     storeName: "",
     receiptTotals: {},
@@ -66,6 +67,7 @@ export function setDraft(updater: (d: Draft) => Draft) {
   write(pruneRules(updater(read())));
 }
 
+/** 정산을 새로 시작한다. 이전 정산의 참석자·조건·2차 영수증·원 단위·계좌와 화면 임시 상태(sessionId)를 모두 비운다. */
 export function resetDraft(partial: Partial<Draft> = {}) {
   write({ ...emptyDraft(), ...partial });
 }
