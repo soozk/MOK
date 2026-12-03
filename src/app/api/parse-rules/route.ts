@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   } catch (error) {
     const e = toAiError(error, "parse-rules");
     const status =
-      e.code === "missing_key" ? 503 : e.code === "rate_limited" ? 429 : e.code === "timeout" ? 504 : e.code === "busy" ? 503 : 502;
+      e.code === "missing_key" ? 503 : e.code === "rate_limited" || e.code === "overloaded" ? 429 : e.code === "timeout" ? 504 : e.code === "busy" ? 503 : 502;
     return Response.json({ error: e.code }, { status });
   }
 }

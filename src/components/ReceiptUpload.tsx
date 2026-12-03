@@ -19,6 +19,7 @@ const ERRORS: Record<string, { message: string; retryable: boolean }> = {
   too_large: { message: "사진 용량이 너무 커요. 다시 찍어 주세요.", retryable: false },
   refusal: { message: "이 사진은 읽을 수 없어요. 다른 사진으로 해 볼까요?", retryable: false },
   missing_key: { message: "지금은 영수증을 읽을 수 없어요", retryable: false },
+  overloaded: { message: "사용자가 많아요. 잠시 후 다시 시도해 주세요", retryable: true },
   rate_limited: { message: "사용자가 많아요. 잠시 후 다시 시도해 주세요", retryable: true },
   timeout: { message: "읽는 데 시간이 너무 걸렸어요. 잠시 후 다시 시도해 주세요.", retryable: true },
   busy: { message: "지금 요청이 많아요. 잠시 후 다시 시도해 주세요.", retryable: true },

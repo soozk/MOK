@@ -12,6 +12,8 @@ import { z } from "zod";
 // 무료 등급에서 이미지 입력과 JSON 응답 모드를 쓸 수 있는 가벼운 모델. GEMINI_MODEL로 바꿀 수 있다.
 const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.1-flash-lite";
 const TIMEOUT_MS = 25_000;
+const TOTAL_BUDGET_MS = 27_000; // 재시도 포함 전체 제한 (maxDuration 30초보다 짧게)
+const RETRY_CUTOFF_MS = 12_000; // 첫 시도가 이보다 오래 걸렸으면 재시도하지 않는다
 
 let client: GoogleGenAI | null = null;
 function getClient() {
@@ -29,7 +31,8 @@ export type AiErrorCode =
   | "unreadable" // 영수증 글자를 읽지 못함 (흐림 등)
   | "parse" // 응답이 정해진 JSON 형식이 아님
   | "refusal"
-  | "busy" // 서버 과부하 (5xx)
+  | "overloaded" // 모델 과부하 (503). 한 번 재시도한 뒤에도 실패한 경우
+  | "busy" // 그 밖의 서버 오류 (5xx)
   | "timeout"
   | "upstream"; // 그 밖의 API 오류
 
@@ -58,7 +61,8 @@ export function toAiError(error: unknown, where: string): AiError {
     code = "missing_key";
   } else if (status === 400) {
     code = /image|mime|inline.?data|base64/i.test(message) ? "unsupported" : "upstream";
-  } else if (status !== undefined && status >= 500) code = "busy";
+  } else if (status === 503) code = "overloaded";
+  else if (status !== undefined && status >= 500) code = "busy";
   const detail = error instanceof ApiError ? `status=${status} ${message}` : error instanceof Error ? `${error.name}: ${message}` : message;
   console.error(`[${where}] ${code}: ${detail}`);
   return new AiError(detail, code);
@@ -70,11 +74,29 @@ async function generateJson<T>(
   config: { responseSchema: object; systemInstruction?: string },
   parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[],
 ): Promise<T> {
-  const response = await getClient().models.generateContent({
-    model: MODEL,
-    contents: [{ role: "user", parts }],
-    config: { ...config, responseMimeType: "application/json", temperature: 0 },
-  });
+  const startedAt = Date.now();
+  const call = () =>
+    getClient().models.generateContent({
+      model: MODEL,
+      contents: [{ role: "user", parts }],
+      config: {
+        ...config,
+        responseMimeType: "application/json",
+        temperature: 0,
+        // 재시도까지 합쳐서 라우트의 maxDuration(30초) 안에 끝나게 한다.
+        abortSignal: AbortSignal.timeout(Math.max(1_000, TOTAL_BUDGET_MS - (Date.now() - startedAt))),
+      },
+    });
+  let response;
+  try {
+    response = await call();
+  } catch (error) {
+    // 503(과부하)은 잠깐 뒤 한 번만 다시 시도한다. 시간이 충분히 남았을 때만.
+    if (!(error instanceof ApiError && error.status === 503) || Date.now() - startedAt > RETRY_CUTOFF_MS) throw error;
+    console.warn("[ai] 503 과부하, 1회 재시도");
+    await new Promise((r) => setTimeout(r, 1_000));
+    response = await call();
+  }
   if (response.promptFeedback?.blockReason) {
     throw new AiError(`요청이 차단됐어요 (${response.promptFeedback.blockReason})`, "refusal");
   }

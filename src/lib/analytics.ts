@@ -3,6 +3,7 @@
  *
  * - 이벤트 이름과 속성은 이 파일에서만 정의한다. 화면을 고쳐도 이름이 바뀌지 않게, 호출하는 쪽은 EVENT 상수만 쓴다.
  * - 속성 타입이 정해져 있어서 자유 문자열을 실수로 보내기 어렵다.
+ * - 클릭 자동 수집(elementInteractions)은 끈다. aria-label(참석자 이름 등)이 전송되지 않게 하기 위함.
  * - 개인정보는 보내지 않는다: 참석자 이름, 계좌번호·예금주, 영수증 항목명, 말로 설명하기 원문은 어떤 속성에도 넣지 않는다.
  * - 개발 환경(localhost)에서는 전송하지 않고 콘솔에만 찍는다. (NEXT_PUBLIC_AMPLITUDE_DEV=true 면 개발에서도 전송)
  * - 배포 환경은 모든 이벤트에 app_env 속성(production / preview / development)으로 구분한다.
@@ -47,13 +48,14 @@ export type FailReason =
   | "refusal"
   | "timeout"
   | "busy"
+  | "overloaded"
   | "parse"
   | "upstream"
   | "network"
   | "unknown";
 
 const FAIL_REASONS: readonly FailReason[] = [
-  "missing_key", "rate_limited", "unsupported", "unreadable", "too_large", "refusal", "timeout", "busy", "parse", "upstream", "network", "unknown",
+  "missing_key", "rate_limited", "unsupported", "unreadable", "too_large", "refusal", "timeout", "busy", "overloaded", "parse", "upstream", "network", "unknown",
 ];
 
 /** 서버·브라우저에서 온 오류 문자열을 허용된 원인 값으로 바꾼다. (알 수 없는 값은 unknown) */
@@ -133,7 +135,7 @@ export function initAnalytics(): Promise<Sdk> | null {
   if (typeof window === "undefined" || !ENABLED || !API_KEY) return null;
   ready ??= import("@amplitude/analytics-browser").then((amplitude) => {
     amplitude.init(API_KEY, undefined, {
-      // 페이지뷰·세션·클릭·폼 입력을 자동 수집. 나머지는 끈다.
+      // 페이지뷰·세션·폼 입력(시작·제출 여부만, 입력값 없음)을 자동 수집. 클릭 자동 수집은 끄고, 버튼 행동은 위에서 정의한 이벤트로만 기록한다.
       autocapture: {
         pageViews: { trackHistoryChanges: "pathOnly" }, // 화면 이동(경로 변경)마다 한 번
         sessions: true,
@@ -141,7 +143,7 @@ export function initAnalytics(): Promise<Sdk> | null {
         pageUrlEnrichment: false, // 이전 페이지 주소를 이벤트에 붙이지 않는다
         formInteractions: true,
         fileDownloads: false,
-        elementInteractions: true,
+        elementInteractions: false,
         frustrationInteractions: false,
         networkTracking: false,
         webVitals: false,

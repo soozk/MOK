@@ -10,6 +10,7 @@ const MAX_BASE64 = 2_700_000;
 const STATUS: Record<AiErrorCode, number> = {
   missing_key: 503,
   rate_limited: 429,
+  overloaded: 429,
   unsupported: 415,
   unreadable: 422,
   parse: 502,
