@@ -10,6 +10,11 @@ import { calculate, roundsOf } from "@/lib/calc";
 import { describeRule, newId, summarizeRules } from "@/lib/format";
 import type { Rule } from "@/lib/types";
 
+/** 말로 설명하기 응답을 기다리는 최대 시간. 넘으면 멈추고 다시 시도 버튼을 보여준다. */
+const NL_TIMEOUT_MS = 10_000;
+const NOT_UNDERSTOOD_MESSAGE =
+  "이 문장은 이해하지 못했어요. '지훈이랑 서연이만 술 마셨어'처럼 써 보거나 아래 버튼으로 선택해 주세요";
+
 const sameRule = (a: Rule, b: Rule) =>
   a.participantId === b.participantId && a.type === b.type && a.value === b.value;
 
@@ -41,6 +46,8 @@ export default function PeoplePage() {
   const [loading, setLoading] = useState(false);
   const [applied, setApplied] = useState<Applied | null>(null);
   const [nlError, setNlError] = useState<string | null>(null);
+  /** 응답이 늦어 멈춘 경우: 다시 시도 버튼을 보여준다 */
+  const [nlTimedOut, setNlTimedOut] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   /** 말로 설명하기 요청이 진행 중인지. 연속으로 눌러도 한 번만 실행되고 이벤트도 한 번만 기록된다. */
   const interpreting = useRef(false);
@@ -119,6 +126,7 @@ export default function PeoplePage() {
     interpreting.current = true;
     setLoading(true);
     setNlError(null);
+    setNlTimedOut(false);
     setApplied(null);
     // 실패 안내가 뜨는 모든 경로에서 natural_language_parse_failed를 시도당 한 번만 기록한다.
     let failureReported = false;
@@ -127,9 +135,12 @@ export default function PeoplePage() {
       failureReported = true;
       track(EVENT.naturalLanguageParseFailed, { reason });
     };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), NL_TIMEOUT_MS);
     try {
       const res = await fetch("/api/parse-rules", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text,
@@ -148,7 +159,7 @@ export default function PeoplePage() {
       }
       if (data.rules.length === 0) {
         reportFailure("no_rules");
-        setNlError("아래 조건 버튼으로 직접 선택해 주세요");
+        setNlError(NOT_UNDERSTOOD_MESSAGE);
         setApplied({ summary: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
         return;
       }
@@ -159,7 +170,7 @@ export default function PeoplePage() {
       if (usable.length < data.rules.length) notUnderstood.push("1차·2차 조건 (2차 영수증이 없어요)");
       if (usable.length === 0) {
         reportFailure("round_unavailable");
-        setNlError("아래 조건 버튼으로 직접 선택해 주세요");
+        setNlError("2차 영수증이 없어서 1차·2차 조건은 쓸 수 없어요. 아래 버튼으로 선택해 주세요");
         setApplied({ summary: [], notUnderstood, previous: draft.rules });
         return;
       }
@@ -182,16 +193,21 @@ export default function PeoplePage() {
       setText("");
     } catch (e) {
       // 원문은 보내지 않고 실패 원인만 보낸다. (no_rules는 위에서 이미 기록)
-      const code = e instanceof Error ? e.message : "";
+      const timedOut = e instanceof DOMException && e.name === "AbortError";
+      const code = timedOut ? "timeout" : e instanceof Error ? e.message : "";
+      if (timedOut) setNlTimedOut(true);
       reportFailure(code === "request_failed" ? "request_failed" : toFailReason(code));
       setNlError(
-        code === "rate_limited" || code === "overloaded"
+        timedOut
+          ? "지금 응답이 늦어요. 다시 시도하거나 아래 버튼으로 선택해 주세요"
+          : code === "rate_limited" || code === "overloaded"
           ? "사용자가 많아요. 잠시 후 다시 시도해 주세요"
           : code === "missing_key"
             ? "지금은 말로 설명하기를 쓸 수 없어요. 아래 조건 버튼으로 직접 선택해 주세요"
             : "아래 조건 버튼으로 직접 선택해 주세요",
       );
     } finally {
+      clearTimeout(timer);
       interpreting.current = false;
       setLoading(false);
     }
@@ -293,7 +309,22 @@ export default function PeoplePage() {
         )}
         {nlError && (
           <div className="mt-3">
-            <Alert>{nlError}</Alert>
+            <Alert
+              action={
+                nlTimedOut ? (
+                  <button
+                    type="button"
+                    onClick={interpret}
+                    disabled={loading}
+                    className="min-h-11 text-[14px] font-semibold underline underline-offset-2 disabled:opacity-50"
+                  >
+                    다시 시도
+                  </button>
+                ) : undefined
+              }
+            >
+              {nlError}
+            </Alert>
           </div>
         )}
         {applied && applied.summary.length > 0 && (

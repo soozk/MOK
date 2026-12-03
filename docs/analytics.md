@@ -66,6 +66,7 @@
 | 날짜 | 변경 |
 | --- | --- |
 | 2026-12-03 | `manual_entry` → `manual_entry_selected`, `natural_language_failed` → `natural_language_parse_failed` (테스트 데이터뿐일 때 변경). `share_completed` 추가 |
+| 2026-12-03 | 말로 설명하기 응답이 10초를 넘으면 `natural_language_parse_failed`(reason: `timeout`)를 기록하고 다시 시도 버튼을 보여줌 |
 | 2026-12-03 | `natural_language_parse_failed`의 reason에 `not_understood`, `round_unavailable` 추가, 실패 안내가 뜨는 모든 경로에서 기록 |
 | 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
 
