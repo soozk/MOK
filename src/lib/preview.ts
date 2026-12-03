@@ -4,11 +4,10 @@
  * 조건 태그(note)가 없으면 태그를 그리지 않는다.
  */
 export const PREVIEW_CARD = {
-  title: "동아리 회식 · 4명",
+  title: "동아리 회식 · 3명",
   rows: [
-    { name: "유진", note: "총무", amount: "36,510원" },
-    { name: "민정", note: "술 안 마심", amount: "26,250원" },
+    { name: "유진", note: "총무", amount: "36,500원" },
+    { name: "재은", note: "술 안 마심", amount: "26,250원" },
     { name: "석영", note: "2차만", amount: "14,000원" },
-    { name: "재은", note: "", amount: "36,500원" },
   ],
 } as const;
