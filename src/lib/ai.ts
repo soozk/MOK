@@ -1,6 +1,7 @@
 import "server-only";
 import { ApiError, GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
+import { AI_TOTAL_BUDGET_MS } from "./ai-limits";
 
 /**
  * AI 역할은 두 가지뿐이다 (PRD 5.2).
@@ -10,16 +11,23 @@ import { z } from "zod";
  */
 
 // 무료 등급에서 이미지 입력과 JSON 응답 모드를 쓸 수 있는 가벼운 모델. GEMINI_MODEL로 바꿀 수 있다.
+// 영수증 인식과 말로 설명하기가 같은 모델을 쓴다.
 const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.1-flash-lite";
-const TIMEOUT_MS = 25_000;
-const TOTAL_BUDGET_MS = 27_000; // 재시도 포함 전체 제한 (maxDuration 30초보다 짧게)
-const RETRY_CUTOFF_MS = 12_000; // 첫 시도가 이보다 오래 걸렸으면 재시도하지 않는다
+// 기본 모델이 계속 과부하(503/504)일 때 마지막으로 한 번 써 보는 다른 무료 모델. 지금 쓰지 않는 쪽을 고른다.
+const FALLBACK_MODEL = MODEL === "gemini-3.5-flash-lite" ? "gemini-3.1-flash-lite" : "gemini-3.5-flash-lite";
+
+/** 재시도·모델 전환을 모두 합친 전체 대기 시간 (maxDuration 30초 안, 화면 제한과 같은 기준) */
+const TOTAL_BUDGET_MS = AI_TOTAL_BUDGET_MS;
+const FIRST_ATTEMPT_CAP_MS = 12_000; // 첫 시도가 이보다 오래 걸리면 끊고 다른 모델로 넘어간다
+const RETRY_DELAYS_MS = [1_000, 2_000]; // 같은 모델 재시도(최대 2번) 전 대기
+const MIN_ATTEMPT_MS = 2_500; // 남은 시간이 이보다 적으면 새 시도를 하지 않는다
+const FALLBACK_RESERVE_MS = 5_000; // 다른 모델 시도를 위해 기본 모델 시도가 쓰지 못하게 남겨 두는 시간
 
 let client: GoogleGenAI | null = null;
 function getClient() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new AiError("GEMINI_API_KEY 환경변수가 설정되지 않았어요", "missing_key");
-  client ??= new GoogleGenAI({ apiKey, httpOptions: { timeout: TIMEOUT_MS } });
+  client ??= new GoogleGenAI({ apiKey, httpOptions: { timeout: TOTAL_BUDGET_MS } });
   return client;
 }
 
@@ -40,9 +48,17 @@ export class AiError extends Error {
   constructor(
     message: string,
     public readonly code: AiErrorCode,
+    /** 실패하기까지 다시 시도한 횟수 (모델 전환 포함) */
+    public readonly retries = 0,
   ) {
     super(message);
   }
+}
+
+/** 성공했을 때 함께 돌려주는 정보 (분석 이벤트용) */
+export interface AiMeta {
+  retries: number; // 성공하기까지 다시 시도한 횟수 (모델 전환 포함)
+  model: string; // 실제로 응답한 모델
 }
 
 /** SDK 오류를 AiError로 바꾸고, 원인을 서버 로그에 남긴다. */
@@ -68,45 +84,83 @@ export function toAiError(error: unknown, where: string): AiError {
   return new AiError(detail, code);
 }
 
-/** JSON 응답 모드로 호출하고 zod로 한 번 더 검증한다. */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const isTimeout = (e: unknown) =>
+  e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError" || /timed? ?out|deadline/i.test(e.message));
+/** 잠깐 뒤 다시 하면 풀릴 수 있는 오류: 503(과부하)·504(시간 초과) */
+const isOverload = (e: unknown) => e instanceof ApiError && (e.status === 503 || e.status === 504);
+
+/**
+ * JSON 응답 모드로 호출하고 zod로 한 번 더 검증한다.
+ * 503/504면 1~2초 쉬고 같은 모델로 최대 2번 다시 시도하고, 그래도 안 되면 다른 무료 모델로 한 번 더 시도한다.
+ * 전체 대기 시간은 TOTAL_BUDGET_MS 안이다. 모두 실패하면 overloaded 오류를 던진다.
+ */
 async function generateJson<T>(
   schema: z.ZodType<T>,
   config: { responseSchema: object; systemInstruction?: string },
   parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[],
-): Promise<T> {
+): Promise<{ value: T; meta: AiMeta }> {
   const startedAt = Date.now();
-  const call = () =>
+  const remaining = () => TOTAL_BUDGET_MS - (Date.now() - startedAt);
+  const call = (model: string, cap: number) =>
     getClient().models.generateContent({
-      model: MODEL,
+      model,
       contents: [{ role: "user", parts }],
       config: {
         ...config,
         responseMimeType: "application/json",
         temperature: 0,
-        // 재시도까지 합쳐서 라우트의 maxDuration(30초) 안에 끝나게 한다.
-        abortSignal: AbortSignal.timeout(Math.max(1_000, TOTAL_BUDGET_MS - (Date.now() - startedAt))),
+        abortSignal: AbortSignal.timeout(Math.max(1_000, Math.min(cap, remaining()))),
       },
     });
+
+  // 시도 순서: 기본 모델 최대 3번(처음 + 재시도 2번), 그다음 다른 모델 1번
+  const plan = [
+    { model: MODEL, wait: 0 },
+    ...RETRY_DELAYS_MS.map((wait) => ({ model: MODEL, wait })),
+    { model: FALLBACK_MODEL, wait: 0 },
+  ];
   let response;
-  try {
-    response = await call();
-  } catch (error) {
-    // 503(과부하)은 잠깐 뒤 한 번만 다시 시도한다. 시간이 충분히 남았을 때만.
-    if (!(error instanceof ApiError && error.status === 503) || Date.now() - startedAt > RETRY_CUTOFF_MS) throw error;
-    console.warn("[ai] 503 과부하, 1회 재시도");
-    await new Promise((r) => setTimeout(r, 1_000));
-    response = await call();
+  let usedModel = MODEL;
+  let retries = 0;
+  let lastError: unknown;
+  for (let i = 0; i < plan.length; i++) {
+    const { model, wait } = plan[i];
+    if (i > 0) {
+      if (remaining() - wait < MIN_ATTEMPT_MS) break; // 남은 시간이 부족하면 더 시도하지 않는다
+      await sleep(wait);
+      retries++;
+    }
+    usedModel = model;
+    try {
+      // 기본 모델 시도는 다른 모델 시도 시간을 남겨 두고, 마지막(다른 모델) 시도는 남은 시간을 모두 쓴다.
+      const cap = model === FALLBACK_MODEL && i === plan.length - 1 ? remaining() : Math.min(FIRST_ATTEMPT_CAP_MS, remaining() - FALLBACK_RESERVE_MS);
+      response = await call(model, cap);
+      break;
+    } catch (error) {
+      lastError = error;
+      const timedOut = isTimeout(error);
+      // 503/504·시간 초과가 아니면(키·요청 문제 등) 다시 해도 소용없다.
+      if (!timedOut && !isOverload(error)) throw error;
+      console.warn(`[ai] ${model} ${timedOut ? "시간 초과" : (error as ApiError).status}, 다음 시도`);
+      // 시간 초과는 같은 모델을 또 기다리지 않고 바로 다른 모델로 넘어간다.
+      if (timedOut && model === MODEL) i = plan.length - 2;
+    }
+  }
+  if (!response) {
+    const detail = lastError instanceof Error ? lastError.message : String(lastError);
+    throw new AiError(`모든 시도 실패 (retries=${retries}, last=${usedModel}): ${detail}`, "overloaded", retries);
   }
   if (response.promptFeedback?.blockReason) {
-    throw new AiError(`요청이 차단됐어요 (${response.promptFeedback.blockReason})`, "refusal");
+    throw new AiError(`요청이 차단됐어요 (${response.promptFeedback.blockReason})`, "refusal", retries);
   }
   const finish = response.candidates?.[0]?.finishReason;
   const text = response.text;
-  if (!text) throw new AiError(`빈 응답 (finishReason=${finish})`, finish === "SAFETY" ? "refusal" : "parse");
+  if (!text) throw new AiError(`빈 응답 (finishReason=${finish})`, finish === "SAFETY" ? "refusal" : "parse", retries);
   try {
-    return schema.parse(JSON.parse(text));
+    return { value: schema.parse(JSON.parse(text)), meta: { retries, model: usedModel } };
   } catch {
-    throw new AiError(`JSON 파싱 실패 (finishReason=${finish})`, "parse");
+    throw new AiError(`JSON 파싱 실패 (finishReason=${finish})`, "parse", retries);
   }
 }
 
@@ -168,21 +222,24 @@ const RECEIPT_RESPONSE_SCHEMA = {
 export async function recognizeReceipt(
   base64: string,
   mediaType: "image/jpeg" | "image/png" | "image/webp",
-): Promise<ReceiptOutput> {
-  const parsed = await generateJson(ReceiptSchema, { responseSchema: RECEIPT_RESPONSE_SCHEMA }, [
+): Promise<{ receipt: ReceiptOutput; meta: AiMeta }> {
+  const { value: parsed, meta } = await generateJson(ReceiptSchema, { responseSchema: RECEIPT_RESPONSE_SCHEMA }, [
     { inlineData: { mimeType: mediaType, data: base64 } },
     { text: RECEIPT_PROMPT },
   ]);
-  if (parsed.items.length === 0) throw new AiError("읽은 항목이 없어요", "unreadable");
+  if (parsed.items.length === 0) throw new AiError("읽은 항목이 없어요", "unreadable", meta.retries);
   return {
-    ...parsed,
-    items: parsed.items.map((i) => ({
-      ...i,
-      quantity: Math.max(1, Math.round(i.quantity)),
-      unitPrice: Math.round(i.unitPrice),
-      totalPrice: Math.round(i.totalPrice),
-    })),
-    total: Math.round(parsed.total),
+    receipt: {
+      ...parsed,
+      items: parsed.items.map((i) => ({
+        ...i,
+        quantity: Math.max(1, Math.round(i.quantity)),
+        unitPrice: Math.round(i.unitPrice),
+        totalPrice: Math.round(i.totalPrice),
+      })),
+      total: Math.round(parsed.total),
+    },
+    meta,
   };
 }
 
@@ -264,8 +321,8 @@ export async function parseRules(input: {
   text: string;
   participants: { id: string; name: string }[];
   items: { id: string; name: string; category: string; round: number }[];
-}): Promise<RulesOutput> {
-  return generateJson(RulesSchema, { responseSchema: RULES_RESPONSE_SCHEMA, systemInstruction: RULES_SYSTEM }, [
+}): Promise<{ rules: RulesOutput; meta: AiMeta }> {
+  const { value, meta } = await generateJson(RulesSchema, { responseSchema: RULES_RESPONSE_SCHEMA, systemInstruction: RULES_SYSTEM }, [
     {
       text: `참석자: ${JSON.stringify(input.participants)}
 항목: ${JSON.stringify(input.items)}
@@ -275,4 +332,5 @@ ${input.text}
 </사용자_입력>`,
     },
   ]);
+  return { rules: value, meta };
 }

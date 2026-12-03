@@ -105,18 +105,35 @@ export function conditionKind(rule: Rule): string {
 
 type Round = 1 | 2;
 
+/** AI 호출 결과 정보. 재시도(모델 전환 포함) 횟수와 실제로 응답한 모델. 실패하면 모델은 없다. */
+export interface AiProps {
+  ai_retry_count?: number;
+  ai_model?: string;
+}
+
+/** 서버 응답의 ai·retries 값을 안전한 속성으로 바꾼다. (알 수 없는 값은 보내지 않음) */
+export function aiProps(ai: unknown, retries?: unknown): AiProps {
+  const a = ai as { retries?: unknown; model?: unknown } | null | undefined;
+  const count = typeof a?.retries === "number" ? a.retries : typeof retries === "number" ? retries : undefined;
+  const model = typeof a?.model === "string" && /^gemini-[a-z0-9.-]{1,40}$/.test(a.model) ? a.model : undefined;
+  return {
+    ...(count !== undefined && Number.isFinite(count) ? { ai_retry_count: Math.max(0, Math.min(10, Math.round(count))) } : {}),
+    ...(model ? { ai_model: model } : {}),
+  };
+}
+
 interface EventMap {
   receipt_upload_started: { source: "camera" | "album"; receipt_round: Round };
-  receipt_parse_succeeded: { receipt_round: Round; receipt_type: ReceiptType; item_count: number; duration_ms: number };
-  receipt_parse_failed: { receipt_round: Round; reason: FailReason; duration_ms: number };
+  receipt_parse_succeeded: { receipt_round: Round; receipt_type: ReceiptType; item_count: number; duration_ms: number } & AiProps;
+  receipt_parse_failed: { receipt_round: Round; reason: FailReason; duration_ms: number } & AiProps;
   second_receipt_added: { method: "photo" | "manual" };
   participants_added: { added_count: number; participant_count: number };
   condition_applied: {
     method: "chip" | "natural_language";
     rule_count: number;
     condition_types: string[];
-  };
-  natural_language_parse_failed: { reason: NaturalLanguageFailReason };
+  } & AiProps;
+  natural_language_parse_failed: { reason: NaturalLanguageFailReason } & AiProps;
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
   rounding_changed: { unit: 1 | 10 | 100 };
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };

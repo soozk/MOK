@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   if (!isBody(body)) return Response.json({ error: "bad_request" }, { status: 400 });
 
   try {
-    const out = await parseRules({
+    const { rules: out, meta } = await parseRules({
       text: body.text,
       participants: body.participants.map((p) => ({ id: String(p.id), name: String(p.name) })),
       items: body.items.map((i) => ({
@@ -62,11 +62,11 @@ export async function POST(request: Request) {
         rules.push({ participantId: r.participantId, type: "exempt", value: true });
       }
     }
-    return Response.json({ rules, notUnderstood: out.notUnderstood });
+    return Response.json({ rules, notUnderstood: out.notUnderstood, ai: meta });
   } catch (error) {
     const e = toAiError(error, "parse-rules");
     const status =
       e.code === "missing_key" ? 503 : e.code === "rate_limited" || e.code === "overloaded" ? 429 : e.code === "timeout" ? 504 : e.code === "busy" ? 503 : 502;
-    return Response.json({ error: e.code }, { status });
+    return Response.json({ error: e.code, retries: e.retries }, { status });
   }
 }

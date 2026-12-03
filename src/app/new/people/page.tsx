@@ -2,7 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { EVENT, conditionKind, toFailReason, track, type NaturalLanguageFailReason } from "@/lib/analytics";
+import { EVENT, aiProps, conditionKind, toFailReason, track, type AiProps, type NaturalLanguageFailReason } from "@/lib/analytics";
+import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
+import { useSlowNotice } from "@/lib/use-slow-notice";
 import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
@@ -11,8 +13,6 @@ import { describeRule, newId, summarizeRules } from "@/lib/format";
 import { CONTROL_CLASS } from "@/lib/design";
 import type { Rule } from "@/lib/types";
 
-/** 말로 설명하기 응답을 기다리는 최대 시간. 넘으면 멈추고 다시 시도 버튼을 보여준다. */
-const NL_TIMEOUT_MS = 10_000;
 const NOT_UNDERSTOOD_MESSAGE =
   "이 문장은 이해하지 못했어요. '예은이랑 소정이만 술 마셨어'처럼 써 보거나 아래 버튼으로 선택해 주세요";
 
@@ -48,10 +48,11 @@ export default function PeoplePage() {
   const [applied, setApplied] = useState<Applied | null>(null);
   const [nlError, setNlError] = useState<string | null>(null);
   /** 응답이 늦어 멈춘 경우: 다시 시도 버튼을 보여준다 */
-  const [nlTimedOut, setNlTimedOut] = useState(false);
+  const [nlRetryable, setNlRetryable] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   /** 말로 설명하기 요청이 진행 중인지. 연속으로 눌러도 한 번만 실행되고 이벤트도 한 번만 기록된다. */
   const interpreting = useRef(false);
+  const slow = useSlowNotice(loading);
 
   if (!draft) return <DraftSkeleton />;
 
@@ -127,17 +128,18 @@ export default function PeoplePage() {
     interpreting.current = true;
     setLoading(true);
     setNlError(null);
-    setNlTimedOut(false);
+    setNlRetryable(false);
     setApplied(null);
     // 실패 안내가 뜨는 모든 경로에서 natural_language_parse_failed를 시도당 한 번만 기록한다.
     let failureReported = false;
+    let ai: AiProps = {}; // 서버가 알려 준 재시도 횟수·응답 모델 (최종 결과에만 붙인다)
     const reportFailure = (reason: NaturalLanguageFailReason) => {
       if (failureReported) return;
       failureReported = true;
-      track(EVENT.naturalLanguageParseFailed, { reason });
+      track(EVENT.naturalLanguageParseFailed, { reason, ...ai });
     };
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), NL_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), AI_CLIENT_TIMEOUT_MS);
     try {
       const res = await fetch("/api/parse-rules", {
         method: "POST",
@@ -153,7 +155,10 @@ export default function PeoplePage() {
         rules?: Rule[];
         notUnderstood?: string[];
         error?: string;
+        retries?: number;
+        ai?: { retries?: number; model?: string };
       } | null;
+      ai = aiProps(data?.ai, data?.retries);
       if (!res.ok || !data?.rules) {
         console.error("[parse-rules] 실패", res.status, data);
         throw new Error(data?.error ?? "request_failed");
@@ -183,6 +188,7 @@ export default function PeoplePage() {
         method: "natural_language",
         rule_count: data.rules.length,
         condition_types: [...new Set(data.rules.map(conditionKind))],
+        ...ai,
       });
       // 일부만 이해했을 때도 "이해하지 못한 부분" 안내가 뜨므로 실패로 기록한다. (적용된 부분은 위 condition_applied)
       if (notUnderstood.length > 0) reportFailure(serverUnderstoodAll ? "round_unavailable" : "not_understood");
@@ -194,15 +200,15 @@ export default function PeoplePage() {
       setText("");
     } catch (e) {
       // 원문은 보내지 않고 실패 원인만 보낸다. (no_rules는 위에서 이미 기록)
-      const timedOut = e instanceof DOMException && e.name === "AbortError";
-      const code = timedOut ? "timeout" : e instanceof Error ? e.message : "";
-      if (timedOut) setNlTimedOut(true);
+      const aborted = e instanceof DOMException && e.name === "AbortError";
+      const code = aborted ? "timeout" : e instanceof Error ? e.message : "";
+      // 모든 시도가 실패한 경우(과부하·시간 초과·사용량 초과)는 같은 문구와 다시 시도 버튼을 보여준다.
+      const busy = aborted || code === "timeout" || code === "rate_limited" || code === "overloaded";
+      if (busy) setNlRetryable(true);
       reportFailure(code === "request_failed" ? "request_failed" : toFailReason(code));
       setNlError(
-        timedOut
-          ? "지금 응답이 늦어요. 다시 시도하거나 아래 버튼으로 선택해 주세요"
-          : code === "rate_limited" || code === "overloaded"
-          ? "사용자가 많아요. 잠시 후 다시 시도해 주세요"
+        busy
+          ? AI_BUSY_MESSAGE
           : code === "missing_key"
             ? "지금은 말로 설명하기를 쓸 수 없어요. 아래 조건 버튼으로 직접 선택해 주세요"
             : "아래 조건 버튼으로 직접 선택해 주세요",
@@ -301,13 +307,18 @@ export default function PeoplePage() {
           <div className="mt-3 flex flex-col gap-2" aria-busy="true">
             <div className="skeleton h-4 w-2/3" />
             <div className="skeleton h-4 w-1/2" />
+            {slow && (
+              <p className="text-[14px] text-label" aria-live="polite">
+                {AI_SLOW_NOTICE}
+              </p>
+            )}
           </div>
         )}
         {nlError && (
           <div className="mt-3">
             <Alert
               action={
-                nlTimedOut ? (
+                nlRetryable ? (
                   <button
                     type="button"
                     onClick={interpret}

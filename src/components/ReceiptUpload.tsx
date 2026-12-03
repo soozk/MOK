@@ -2,7 +2,9 @@
 
 import { useRef, useState } from "react";
 import { ImageError, prepareReceiptImage } from "@/lib/image";
-import { EVENT, toFailReason, track } from "@/lib/analytics";
+import { EVENT, aiProps, toFailReason, track } from "@/lib/analytics";
+import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
+import { useSlowNotice } from "@/lib/use-slow-notice";
 import { RECEIPT_TYPES, type RecognizedReceipt } from "@/lib/types";
 import { Alert, Button, CameraIcon, ImageIcon, XIcon } from "./ui";
 
@@ -19,9 +21,10 @@ const ERRORS: Record<string, { message: string; retryable: boolean }> = {
   too_large: { message: "사진 용량이 너무 커요. 다시 찍어 주세요.", retryable: false },
   refusal: { message: "이 사진은 읽을 수 없어요. 다른 사진으로 해 볼까요?", retryable: false },
   missing_key: { message: "지금은 영수증을 읽을 수 없어요", retryable: false },
-  overloaded: { message: "사용자가 많아요. 잠시 후 다시 시도해 주세요", retryable: true },
-  rate_limited: { message: "사용자가 많아요. 잠시 후 다시 시도해 주세요", retryable: true },
-  timeout: { message: "읽는 데 시간이 너무 걸렸어요. 잠시 후 다시 시도해 주세요.", retryable: true },
+  overloaded: { message: AI_BUSY_MESSAGE, retryable: true },
+  rate_limited: { message: AI_BUSY_MESSAGE, retryable: true },
+  // 서버가 재시도·다른 모델까지 해 본 뒤에도 안 될 때(과부하·시간 초과)는 같은 안내를 보여준다.
+  timeout: { message: AI_BUSY_MESSAGE, retryable: true },
   busy: { message: "지금 요청이 많아요. 잠시 후 다시 시도해 주세요.", retryable: true },
   parse: { message: "잠시 후 다시 시도해 주세요.", retryable: true },
   upstream: { message: "잠시 후 다시 시도해 주세요.", retryable: true },
@@ -47,6 +50,7 @@ export function useReceiptUpload(opts: {
   const lastSource = useRef<"camera" | "album">("album");
   const startedAt = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
+  const slow = useSlowNotice(phase.kind === "loading" && phase.step === "read");
 
   const open = () => {
     // 모바일(터치)만 촬영/앨범 시트, PC는 이미지 업로드만
@@ -55,11 +59,12 @@ export function useReceiptUpload(opts: {
     else albumRef.current?.click();
   };
 
-  const fail = (code: string) => {
+  const fail = (code: string, retries?: unknown) => {
     track(EVENT.receiptParseFailed, {
       receipt_round: round,
       reason: toFailReason(code === "default" ? "unknown" : code),
       duration_ms: Math.round(performance.now() - startedAt.current),
+      ...aiProps(null, retries),
     });
     const e = ERRORS[code] ?? ERRORS.default;
     // 같은 사진으로 다시 시도할 수 있는 경우에만 버튼을 보여준다.
@@ -76,7 +81,8 @@ export function useReceiptUpload(opts: {
       const { base64, bytes } = await prepareReceiptImage(file);
       setPhase({ kind: "loading", step: "read" });
       abortRef.current = new AbortController();
-      const timeout = setTimeout(() => abortRef.current?.abort(), 40_000);
+      // 서버가 재시도까지 합쳐 20초 안에 끝내므로, 응답이 안 오면 조금 더 기다렸다가 끊는다.
+      const timeout = setTimeout(() => abortRef.current?.abort(), AI_CLIENT_TIMEOUT_MS);
       let res: Response;
       try {
         res = await fetch("/api/recognize", {
@@ -92,7 +98,7 @@ export function useReceiptUpload(opts: {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         console.error("[recognize] 실패", res.status, data, `${Math.round(bytes / 1024)}KB`);
-        fail(data.error ?? (res.status === 413 ? "too_large" : "default"));
+        fail(data.error ?? (res.status === 413 ? "too_large" : "default"), data.retries);
         return;
       }
       track(EVENT.receiptParseSucceeded, {
@@ -100,10 +106,13 @@ export function useReceiptUpload(opts: {
         receipt_type: RECEIPT_TYPES.includes(data.receipt_type) ? data.receipt_type : "other",
         item_count: Array.isArray(data.items) ? data.items.length : 0,
         duration_ms: Math.round(performance.now() - startedAt.current),
+        ...aiProps(data.ai),
       });
       setPhase({ kind: "idle" });
+      const receipt = { ...data };
+      delete receipt.ai; // 분석용 정보는 영수증 데이터에 넣지 않는다
       opts.onRecognized({
-        ...data,
+        ...receipt,
         receipt_type: RECEIPT_TYPES.includes(data.receipt_type) ? data.receipt_type : "other",
       } as RecognizedReceipt);
     } catch (e) {
@@ -177,7 +186,7 @@ export function useReceiptUpload(opts: {
                 <p className="text-[22px] leading-snug font-bold text-ink">
                   {phase.step === "prepare" ? "사진을 준비하고 있어요" : "영수증을 읽고 있어요"}
                 </p>
-                <p className="mt-2 text-[15px] text-label">보통 10초 안에 끝나요</p>
+                <p className="mt-2 text-[15px] text-label">{slow ? AI_SLOW_NOTICE : "보통 10초 안에 끝나요"}</p>
                 <div className="receipt mt-8 flex flex-col gap-4 rounded-sm px-5">
                   <div className="skeleton h-5 w-1/2" />
                   <div className="dashed" />
