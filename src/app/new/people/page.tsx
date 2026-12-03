@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { EVENT, conditionKind, toFailReason, track } from "@/lib/analytics";
+import { EVENT, conditionKind, toFailReason, track, type NaturalLanguageFailReason } from "@/lib/analytics";
 import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
@@ -120,6 +120,13 @@ export default function PeoplePage() {
     setLoading(true);
     setNlError(null);
     setApplied(null);
+    // 실패 안내가 뜨는 모든 경로에서 natural_language_parse_failed를 시도당 한 번만 기록한다.
+    let failureReported = false;
+    const reportFailure = (reason: NaturalLanguageFailReason) => {
+      if (failureReported) return;
+      failureReported = true;
+      track(EVENT.naturalLanguageParseFailed, { reason });
+    };
     try {
       const res = await fetch("/api/parse-rules", {
         method: "POST",
@@ -140,17 +147,18 @@ export default function PeoplePage() {
         throw new Error(data?.error ?? "request_failed");
       }
       if (data.rules.length === 0) {
-        track(EVENT.naturalLanguageParseFailed, { reason: "no_rules" });
+        reportFailure("no_rules");
         setNlError("아래 조건 버튼으로 직접 선택해 주세요");
         setApplied({ summary: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
         return;
       }
       // 2차 영수증이 없으면 "1차만/2차만"은 반영할 수 없다.
       const notUnderstood = data.notUnderstood ?? [];
+      const serverUnderstoodAll = notUnderstood.length === 0; // 서버가 모두 이해했는데 2차 조건만 못 쓴 경우를 구분
       const usable = data.rules.filter((r) => hasRound2 || r.type !== "only_round");
       if (usable.length < data.rules.length) notUnderstood.push("1차·2차 조건 (2차 영수증이 없어요)");
       if (usable.length === 0) {
-        track(EVENT.naturalLanguageParseFailed, { reason: "no_rules" });
+        reportFailure("round_unavailable");
         setNlError("아래 조건 버튼으로 직접 선택해 주세요");
         setApplied({ summary: [], notUnderstood, previous: draft.rules });
         return;
@@ -164,6 +172,8 @@ export default function PeoplePage() {
         rule_count: data.rules.length,
         condition_types: [...new Set(data.rules.map(conditionKind))],
       });
+      // 일부만 이해했을 때도 "이해하지 못한 부분" 안내가 뜨므로 실패로 기록한다. (적용된 부분은 위 condition_applied)
+      if (notUnderstood.length > 0) reportFailure(serverUnderstoodAll ? "round_unavailable" : "not_understood");
       setApplied({
         summary: summarizeRules(data.rules, draft.participants, draft.items),
         notUnderstood,
@@ -173,9 +183,7 @@ export default function PeoplePage() {
     } catch (e) {
       // 원문은 보내지 않고 실패 원인만 보낸다. (no_rules는 위에서 이미 기록)
       const code = e instanceof Error ? e.message : "";
-      if (code !== "no_rules") {
-        track(EVENT.naturalLanguageParseFailed, { reason: code === "request_failed" ? "request_failed" : toFailReason(code) });
-      }
+      reportFailure(code === "request_failed" ? "request_failed" : toFailReason(code));
       setNlError(
         code === "rate_limited" || code === "overloaded"
           ? "사용자가 많아요. 잠시 후 다시 시도해 주세요"

@@ -65,6 +65,13 @@ export function toFailReason(code: string | undefined | null): FailReason {
   return FAIL_REASONS.includes(code as FailReason) ? (code as FailReason) : "unknown";
 }
 
+/**
+ * 말로 설명하기 실패 원인.
+ * no_rules: 규칙을 하나도 못 만듦 / not_understood: 일부만 이해(적용된 부분은 condition_applied) /
+ * round_unavailable: 1차·2차 조건인데 2차 영수증이 없어 쓸 수 없음 / request_failed: 요청 실패 / 나머지: 서버 오류 종류
+ */
+export type NaturalLanguageFailReason = FailReason | "no_rules" | "not_understood" | "round_unavailable" | "request_failed";
+
 type TotalRange = "under_30k" | "30k_50k" | "50k_100k" | "100k_200k" | "200k_500k" | "over_500k";
 
 /** 총액을 구간으로 바꾼다. 정확한 금액은 보내지 않는다. */
@@ -104,7 +111,7 @@ interface EventMap {
     rule_count: number;
     condition_types: string[];
   };
-  natural_language_parse_failed: { reason: FailReason | "no_rules" | "request_failed" };
+  natural_language_parse_failed: { reason: NaturalLanguageFailReason };
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
   rounding_changed: { unit: 1 | 10 | 100 };
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };
