@@ -21,6 +21,7 @@ import { receiptToItems, useDraft } from "@/lib/draft-store";
 import { classifyItem, itemsTotal, roundsOf } from "@/lib/calc";
 import { CATEGORY_LABEL, newId, num, won } from "@/lib/format";
 import { EVENT, track } from "@/lib/analytics";
+import { CONTROL_CLASS } from "@/lib/design";
 import type { Category, Item, Round } from "@/lib/types";
 
 export default function ItemsPage() {
@@ -171,12 +172,13 @@ export default function ItemsPage() {
           <div className="mt-3 rounded-2xl border border-dashed border-line p-4">
             <p className="text-[13px] text-label">2차 영수증을 추가하면 1차/2차를 나눠 계산해요</p>
             <div className="mt-3 flex gap-2">
-              <Button variant="secondary" className="min-h-11 text-[14px]" onClick={upload2.open}>
+              <Button variant="secondary" size="action" className="flex-1" onClick={upload2.open}>
                 2차 영수증 사진
               </Button>
               <Button
                 variant="ghost"
-                className="min-h-11 text-[14px]"
+                size="action"
+                className="flex-1"
                 onClick={() => {
                   track(EVENT.secondReceiptAdded, { method: "manual" });
                   addItem(2);
@@ -364,10 +366,10 @@ function ItemRow({
             </div>
           )}
           <div className="flex gap-2 pt-1">
-            <Button variant="ghost" className="min-h-11 text-[14px] text-label" onClick={onRemove}>
+            <Button variant="ghost" size="action" className="flex-1 text-label" onClick={onRemove}>
               삭제
             </Button>
-            <Button variant="secondary" className="min-h-11 text-[14px]" onClick={onToggle}>
+            <Button variant="secondary" size="action" className="flex-1" onClick={onToggle}>
               완료
             </Button>
           </div>
@@ -434,7 +436,7 @@ function TabButton({
       aria-selected={selected}
       onClick={onClick}
       {...rest}
-      className={`inline-flex min-h-11 items-center justify-center gap-1 rounded-full border px-5 text-[15px] font-semibold transition-colors ${
+      className={`${CONTROL_CLASS.chip} border px-4 font-semibold transition-colors ${
         selected
           ? "border-brand bg-brand text-white"
           : plus

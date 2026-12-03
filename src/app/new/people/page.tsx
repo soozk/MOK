@@ -8,6 +8,7 @@ import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
 import { calculate, roundsOf } from "@/lib/calc";
 import { describeRule, newId, summarizeRules } from "@/lib/format";
+import { CONTROL_CLASS } from "@/lib/design";
 import type { Rule } from "@/lib/types";
 
 /** 말로 설명하기 응답을 기다리는 최대 시간. 넘으면 멈추고 다시 시도 버튼을 보여준다. */
@@ -255,7 +256,7 @@ export default function PeoplePage() {
           <button
             type="submit"
             disabled={!name.trim()}
-            className="h-12 shrink-0 rounded-xl bg-brand px-4 text-[15px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500"
+            className={`${CONTROL_CLASS.inputButton} shrink-0 rounded-xl bg-brand px-4 text-[15px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500`}
           >
             추가
           </button>
@@ -287,14 +288,9 @@ export default function PeoplePage() {
             className="block w-full resize-none rounded-2xl bg-transparent px-4 pt-3 text-[16px] text-ink placeholder:text-gray-400 focus:outline-none"
           />
           <div className="flex justify-end p-2">
-            <button
-              type="button"
-              onClick={interpret}
-              disabled={!text.trim() || loading || hasEmpty}
-              className="min-h-11 rounded-xl bg-brand px-4 text-[14px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500"
-            >
+            <Button size="action" onClick={interpret} disabled={!text.trim() || loading || hasEmpty}>
               {loading ? "적용하는 중…" : "적용하기"}
-            </button>
+            </Button>
           </div>
         </div>
         {hasEmpty && (
@@ -392,7 +388,7 @@ export default function PeoplePage() {
                     <button
                       type="button"
                       onClick={() => remove(p.id)}
-                      className="-mr-2 flex size-10 shrink-0 items-center justify-center rounded-full text-label active:bg-gray-100"
+                      className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-gray-100`}
                       aria-label={`${p.name || "참석자"} 빼기`}
                     >
                       <XIcon />
@@ -436,7 +432,7 @@ export default function PeoplePage() {
                         <button
                           type="button"
                           onClick={() => setRules((rules) => rules.filter((x) => !sameRule(x, r)))}
-                          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface px-3 text-[13px] text-body"
+                          className={`${CONTROL_CLASS.chip} bg-surface px-3 text-body`}
                           aria-label={`${describeRule(r, draft.items)} 조건 지우기`}
                         >
                           {describeRule(r, draft.items)} <XIcon size={14} />

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { CONTROL_CLASS } from "@/lib/design";
 
 type Variant = "primary" | "secondary" | "ghost";
 
@@ -15,9 +16,10 @@ const VARIANT: Record<Variant, string> = {
 };
 
 const SIZE = {
+  /** 메인 버튼: 화면 폭을 꽉 채운다 */
   md: "min-h-12 w-full gap-2 rounded-2xl px-4 text-[16px]",
-  // 인라인에 놓는 작은 버튼. 터치 영역(44px)은 유지한다.
-  sm: "min-h-11 shrink-0 gap-1 rounded-xl px-3.5 text-[14px]",
+  /** 독립된 보조 버튼(40px, 누르는 영역 44px). 폭은 내용만큼이고, 나란히 놓을 땐 flex-1을 준다. */
+  action: CONTROL_CLASS.action,
 } as const;
 
 export function Button({
@@ -39,11 +41,17 @@ export function Button({
  * 눈에 덜 띄는 텍스트 버튼 (회색 글자 + 밑줄). 글자는 작아도 누르는 영역은 44px 이상.
  * "이미지로 저장하기", 신뢰 질문의 답 버튼처럼 보조 동작에 쓴다.
  */
-export function TextButton({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+export function TextButton({
+  align = "center",
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { align?: "center" | "start" }) {
   return (
     <button
       type="button"
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-center text-[14px] text-label underline underline-offset-2 disabled:opacity-40 ${className}`}
+      className={`inline-flex min-h-11 min-w-11 items-center px-2 text-[14px] text-label underline underline-offset-2 disabled:opacity-40 ${
+        align === "start" ? "justify-start" : "justify-center text-center"
+      } ${className}`}
       {...props}
     />
   );
@@ -58,12 +66,29 @@ export function OrganizerBadge() {
   );
 }
 
-/** 하단 고정 CTA 영역. spacer는 버튼에 가려지지 않도록 페이지 끝에 두는 여백 높이. */
-export function BottomCTA({ children, spacer = "h-28" }: { children: ReactNode; spacer?: string }) {
+/**
+ * 하단 고정 CTA 영역. 본문 맨 아래에 이 영역의 실제 높이만큼 여백을 둬서, 끝까지 스크롤하면
+ * 모든 내용이 고정 버튼 위에 보인다. (버튼 개수·경고 문구·기기 하단 안전 영역에 따라 높이가 달라져도 따라간다)
+ */
+export function BottomCTA({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(176); // 측정 전 기본값 (버튼 3개 정도)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => setHeight(el.offsetHeight);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   return (
     <>
-      <div className={spacer} aria-hidden="true" />
-      <div className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] bg-gradient-to-t from-white via-white to-white/0 px-5 pt-6 pb-[max(16px,env(safe-area-inset-bottom))]">
+      <div style={{ height: height + 8 }} aria-hidden="true" />
+      <div
+        ref={ref}
+        className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] bg-gradient-to-t from-white via-white to-white/0 px-5 pt-6 pb-[max(16px,env(safe-area-inset-bottom))]"
+      >
         <div className="flex flex-col gap-2">{children}</div>
       </div>
     </>
@@ -179,7 +204,7 @@ export function Chip({
       aria-pressed={selected}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3.5 text-[14px] font-medium transition-colors disabled:opacity-40 ${
+      className={`${CONTROL_CLASS.chip} border px-3.5 font-medium transition-colors disabled:opacity-40 ${
         selected
           ? "border-brand bg-brand-soft text-brand-strong"
           : "border-line bg-white text-body active:bg-gray-50"
@@ -200,7 +225,7 @@ export function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: st
 }
 
 export const inputClass =
-  "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-[16px] text-ink placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-indigo-100";
+  `${CONTROL_CLASS.input} w-full rounded-xl border border-line bg-white px-3.5 text-[16px] text-ink placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-indigo-100`;
 
 /* ---------- icons ---------- */
 

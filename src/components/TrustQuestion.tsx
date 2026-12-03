@@ -23,15 +23,15 @@ export function TrustQuestion() {
     setPhase("done");
   };
 
-  // 세 단계(질문 → 이유 선택 → 감사)가 같은 자리에서 바뀌고, 가장 큰 단계(이유 선택, 모바일에서 2줄)에 높이를 맞춰
-  // 고정한다. 높이가 달라져 아래 요소가 들썩이지 않게 하기 위함. 줄마다 누르는 영역(44px) 높이.
+  // 세 단계(질문 → 이유 선택 → 감사)가 같은 자리에서 바뀌고, 가장 큰 단계(이유 선택, 모바일에서 버튼 2줄)에 높이를 맞춰
+  // 고정한다. 높이가 달라져 아래 요소가 들썩이지 않게 하기 위함. 모두 왼쪽 정렬(버튼 안쪽 여백만큼 -ml-2로 글자 맞춤).
   return (
     <div className="h-22" aria-live="polite">
       {phase === "done" ? (
-        <p className="flex min-h-11 items-center text-[14px] text-label">답해 주셔서 고마워요</p>
+        <p className="mt-9 flex min-h-11 items-center text-[14px] text-label">답해 주셔서 고마워요</p>
       ) : phase === "reason" ? (
-        <div className="flex flex-wrap items-center">
-          <p className="mr-1 text-[14px] text-label">어떤 부분이 헷갈렸나요?</p>
+        <div className="-ml-2 flex flex-wrap items-center">
+          <p className="pr-1 pl-2 text-[14px] text-label">어떤 부분이 헷갈렸나요?</p>
           {REASONS.map((r) => (
             <TextButton key={r.value} onClick={() => rate("unsure", r.value)}>
               {r.label}
@@ -39,14 +39,22 @@ export function TrustQuestion() {
           ))}
         </div>
       ) : (
-        <div className="flex min-h-11 items-center">
-          <p className="mr-1 text-[14px] text-label">이 계산, 믿을 만한가요?</p>
-          <TextButton onClick={() => rate("yes")}>네</TextButton>
-          <span className="-ml-1 mr-1 text-[14px] text-label" aria-hidden="true">
-            ·
-          </span>
-          <TextButton onClick={() => setPhase("reason")}>잘 모르겠어요</TextButton>
-        </div>
+        <>
+          <p className="flex h-9 items-end text-[14px] text-label">이 계산, 믿을 만한가요?</p>
+          <div className="relative -ml-2 flex items-center">
+            <TextButton align="start" onClick={() => rate("yes")}>
+              네
+            </TextButton>
+            {/* 가운데 점: 밑줄이 따라붙지 않게 버튼 밖에 겹쳐 두고, 두 버튼의 누르는 영역(44px 폭)은 겹치지 않게 한다. */}
+            <span
+              className="pointer-events-none absolute top-1/2 left-9 -translate-y-1/2 text-[14px] text-label"
+              aria-hidden="true"
+            >
+              ·
+            </span>
+            <TextButton onClick={() => setPhase("reason")}>잘 모르겠어요</TextButton>
+          </div>
+        </>
       )}
     </div>
   );

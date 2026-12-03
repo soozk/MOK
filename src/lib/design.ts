@@ -6,6 +6,44 @@
  * 그래서 화면 디자인을 고치면 이미지도 같이 바뀐다.
  */
 
+/**
+ * 버튼·칩·입력창 높이 기준 (CSS px). 모든 화면이 이 값을 쓴다.
+ *
+ * 보이는 크기는 종류별로 정하고, 누르는 영역은 어떤 경우에도 HIT(44px) 이상으로 맞춘다.
+ * 보이는 높이가 44보다 작은 컨트롤은 투명한 확장 영역(::after)으로 위아래를 넓혀 44px를 채운다.
+ * (칩 사이 세로 간격은 8px 이상이라 확장 영역끼리 겹치지 않는다.)
+ */
+export const CONTROL = {
+  /** 누르는 영역 최소 높이 */
+  hit: 44,
+  /** 입력창, 그리고 입력창 바로 옆에 붙는 버튼("추가") */
+  input: 48,
+  /** 메인 버튼("다음", "결과 보기", "정산 내역 공유하기") */
+  main: 48,
+  /** 독립된 보조 버튼("적용하기", 항목 편집의 "삭제·완료") */
+  action: 40,
+  /** 선택용 칩·탭(조건 칩, 1차/2차 탭, 항목 종류). 글자는 14px */
+  chip: 36,
+  chipText: 14,
+} as const;
+
+/**
+ * 위 기준의 Tailwind 클래스. Tailwind가 소스에서 클래스 이름을 그대로 찾기 때문에 값을 조합하지 않고 전부 적는다.
+ * CONTROL 값을 바꾸면 여기도 같이 바꾼다. (h-9 = 36px, h-10 = 40px, h-12 = 48px, -inset-y-1 = 위아래 4px)
+ */
+export const CONTROL_CLASS = {
+  input: "h-12",
+  inputButton: "h-12",
+  /** 칩·탭: 36px + 위아래 4px 확장 = 44px. 가로 패딩은 쓰는 곳에서 정한다. */
+  chip:
+    "relative inline-flex h-9 items-center justify-center gap-1 rounded-full text-[14px] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
+  /** 보조 버튼: 40px + 위아래 2px 확장 = 44px */
+  action:
+    "relative inline-flex h-10 items-center justify-center gap-1 rounded-xl px-4 text-[14px] font-semibold after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-['']",
+  /** 동그란 아이콘 버튼(40px): 사방 2px 확장 = 44px */
+  icon: "relative flex size-10 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-0.5 after:content-['']",
+} as const;
+
 export interface DesignTokens {
   color: {
     brand: string;

@@ -238,7 +238,7 @@ export default function ResultPage() {
         </div>
       </section>
 
-      <BottomCTA spacer="h-56">
+      <BottomCTA>
         <Button onClick={onShare} disabled={!result.balanced}>
           정산 내역 공유하기
         </Button>
