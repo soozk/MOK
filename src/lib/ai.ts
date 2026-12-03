@@ -93,6 +93,7 @@ const isOverload = (e: unknown) => e instanceof ApiError && (e.status === 503 ||
 /**
  * JSON 응답 모드로 호출하고 zod로 한 번 더 검증한다.
  * 503/504면 1~2초 쉬고 같은 모델로 최대 2번 다시 시도하고, 그래도 안 되면 다른 무료 모델로 한 번 더 시도한다.
+ * 429(사용량 한도)·시간 초과는 재시도 없이 바로 다른 모델로 넘어간다.
  * 전체 대기 시간은 TOTAL_BUDGET_MS 안이다. 모두 실패하면 overloaded 오류를 던진다.
  */
 async function generateJson<T>(
@@ -140,11 +141,13 @@ async function generateJson<T>(
     } catch (error) {
       lastError = error;
       const timedOut = isTimeout(error);
-      // 503/504·시간 초과가 아니면(키·요청 문제 등) 다시 해도 소용없다.
-      if (!timedOut && !isOverload(error)) throw error;
+      // 429는 무료 사용량 한도라 같은 모델을 다시 해도 소용없지만, 한도는 모델마다 따로라 다른 모델은 될 수 있다.
+      const quota = error instanceof ApiError && error.status === 429;
+      // 503/504·429·시간 초과가 아니면(키·요청 문제 등) 다시 해도 소용없다.
+      if (!timedOut && !quota && !isOverload(error)) throw error;
       console.warn(`[ai] ${model} ${timedOut ? "시간 초과" : (error as ApiError).status}, 다음 시도`);
-      // 시간 초과는 같은 모델을 또 기다리지 않고 바로 다른 모델로 넘어간다.
-      if (timedOut && model === MODEL) i = plan.length - 2;
+      // 시간 초과·429는 같은 모델을 또 시도하지 않고 바로 다른 모델로 넘어간다.
+      if ((timedOut || quota) && model === MODEL) i = plan.length - 2;
     }
   }
   if (!response) {

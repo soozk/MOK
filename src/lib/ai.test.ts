@@ -19,6 +19,7 @@ const ok = (rules: unknown[] = []) => ({ text: JSON.stringify({ rules, notUnders
 const input = { text: "민정이는 술 안 마셔", participants: [{ id: "p1", name: "민정" }], items: [] };
 
 beforeEach(() => {
+  vi.resetModules(); // 모델 이름은 모듈을 처음 읽을 때 정해지므로 테스트마다 새로 읽는다
   vi.useFakeTimers();
   vi.stubEnv("GEMINI_API_KEY", "test");
   generateContent.mockReset();
@@ -79,10 +80,33 @@ describe("AI 호출 재시도", () => {
     expect(r).toMatchObject({ v: { meta: { retries: 1, model: "gemini-3.5-flash-lite" } } });
   });
 
-  it("키·요청 오류(400, 429)는 재시도하지 않는다", async () => {
-    generateContent.mockRejectedValue(apiError(429));
+  it("400 같은 요청 오류는 재시도하지 않는다", async () => {
+    generateContent.mockRejectedValue(apiError(400));
     const r = await run();
     expect(generateContent).toHaveBeenCalledTimes(1);
     expect(r).toHaveProperty("e");
+  });
+
+  it("429는 재시도 없이 바로 다른 모델로 한 번 넘어간다", async () => {
+    generateContent.mockRejectedValueOnce(apiError(429)).mockResolvedValueOnce(ok());
+    const r = await run();
+    expect(models()).toEqual(["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]);
+    expect(r).toMatchObject({ v: { meta: { retries: 1, model: "gemini-3.5-flash-lite" } } });
+  });
+
+  it("두 모델 모두 429면 overloaded(사용자가 많아요)", async () => {
+    generateContent.mockRejectedValue(apiError(429));
+    const r = await run();
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    expect(r).toMatchObject({ e: { code: "overloaded", retries: 1 } });
+  });
+
+  it("GEMINI_MODEL=gemini-3.5-flash-lite면 기본이 3.5, 대체가 3.1", async () => {
+    vi.stubEnv("GEMINI_MODEL", "gemini-3.5-flash-lite");
+    vi.resetModules();
+    generateContent.mockRejectedValueOnce(apiError(503)).mockRejectedValueOnce(apiError(503)).mockRejectedValueOnce(apiError(503)).mockResolvedValueOnce(ok());
+    const r = await run();
+    expect(models()).toEqual(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
+    expect(r).toMatchObject({ v: { meta: { model: "gemini-3.1-flash-lite" } } });
   });
 });
