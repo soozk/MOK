@@ -14,15 +14,22 @@ const VARIANT: Record<Variant, string> = {
   ghost: "bg-white text-body border border-line active:bg-gray-50 disabled:opacity-50",
 };
 
+const SIZE = {
+  md: "min-h-12 w-full gap-2 rounded-2xl px-4 text-[16px]",
+  // 인라인에 놓는 작은 버튼. 터치 영역(44px)은 유지한다.
+  sm: "min-h-11 shrink-0 gap-1 rounded-xl px-3.5 text-[14px]",
+} as const;
+
 export function Button({
   variant = "primary",
+  size = "md",
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: keyof typeof SIZE }) {
   return (
     <button
       type="button"
-      className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-4 text-[16px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${VARIANT[variant]} ${className}`}
+      className={`inline-flex items-center justify-center font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${SIZE[size]} ${VARIANT[variant]} ${className}`}
       {...props}
     />
   );

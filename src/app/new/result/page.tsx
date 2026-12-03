@@ -168,7 +168,11 @@ export default function ResultPage() {
         ))}
       </ul>
 
-      <section className="mt-8" aria-labelledby="rounding-title">
+      <div className="mt-4">
+        <TrustQuestion />
+      </div>
+
+      <section className="mt-10" aria-labelledby="rounding-title">
         <h2 id="rounding-title" className="mb-3 text-[15px] font-bold text-ink">
           원 단위 처리
         </h2>
@@ -234,8 +238,7 @@ export default function ResultPage() {
         </div>
       </section>
 
-      <BottomCTA spacer="h-80">
-        <TrustQuestion />
+      <BottomCTA spacer="h-56">
         <Button onClick={onShare} disabled={!result.balanced}>
           정산 내역 공유하기
         </Button>
