@@ -9,6 +9,7 @@
 - 숫자는 개수·구간으로만 보냅니다. (예: 인원수, 항목 수, `total_range`)
 - 문자열은 정해진 값만 보냅니다. (예: `reason`, `method`, `condition_types`)
 - 클릭 자동 수집(`elementInteractions`)은 꺼 둡니다. 버튼 이름표(`aria-label`)에 참석자 이름이 들어 있기 때문입니다. 버튼 행동은 아래 직접 정의한 이벤트로만 기록합니다.
+- 폼 자동 수집(`formInteractions`)도 꺼 둡니다. 참석자 이름·계좌 입력란이 있어서 입력 시작·제출 신호도 수집하지 않습니다. 자동 수집은 페이지뷰와 세션만 켭니다.
 - 공유 링크(`/s/…`)의 주소에는 정산 데이터가 들어 있어서, 모든 속성에서 `/s/[id]`로 바꾸고 공유 페이지 제목도 고정 문구로 바꿉니다.
 - 유입 경로(referrer)와 이전 페이지 주소 수집은 꺼 둡니다.
 
@@ -47,9 +48,8 @@
 | --- | --- | --- |
 | `[Amplitude] Page Viewed` | 페이지 진입과 경로 변경 때마다 (`pathOnly`) | 단계별 화면 도달·이탈 (홈 → 항목 → 참석자 → 결과 → 공유 페이지). `/s/…`는 `/s/[id]`로 묶여 들어온다 |
 | `session_start` / `session_end` | 세션 시작·종료 | 세션 수, 체류 시간 |
-| `[Amplitude] Form Started` / `[Amplitude] Form Submitted` | 참석자 이름 입력 폼을 건드렸을 때·제출했을 때 (입력값은 보내지 않음) | 참석자 입력 시작 대비 제출 비율 |
 
-그 밖의 자동 수집(클릭, 파일 다운로드, 답답함 클릭, 네트워크, 웹 바이탈, 성능, 유입 경로)은 모두 꺼져 있습니다.
+그 밖의 자동 수집(폼 입력·제출, 클릭, 파일 다운로드, 답답함 클릭, 네트워크, 웹 바이탈, 성능, 유입 경로)은 모두 꺼져 있습니다.
 
 ## 주요 퍼널
 
@@ -72,6 +72,7 @@
 | 2026-12-03 | `natural_language_parse_failed`의 reason에 `not_understood`, `round_unavailable` 추가, 실패 안내가 뜨는 모든 경로에서 기록 |
 | 2026-12-03 | `breakdown_opened`, `result_trust_rated` 추가 |
 | 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
+| 2026-12-04 | `formInteractions` 자동 수집을 꺼서 `[Amplitude] Form Started` / `Form Submitted`가 더 이상 들어오지 않음 (`[Amplitude] Element Changed`·`Element Clicked`는 `elementInteractions`가 꺼져 있으므로 새로 들어오지 않아야 함) |
 
 ## 읽을 때 주의할 점
 
