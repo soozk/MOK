@@ -18,6 +18,7 @@ export function PersonCard({
   showRounds,
   defaultOpen = false,
   highlight = false,
+  onOpen,
 }: {
   person: PersonResult;
   rules: Rule[];
@@ -26,6 +27,8 @@ export function PersonCard({
   showRounds: boolean;
   defaultOpen?: boolean;
   highlight?: boolean;
+  /** 근거를 펼칠 때(닫을 때는 아님) 호출 */
+  onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const tags = rules.filter((r) => r.participantId === person.participantId).map((r) => describeRule(r, items));
@@ -39,7 +42,10 @@ export function PersonCard({
     <li className={`receipt rounded-sm px-5 ${highlight ? "ring-0" : ""}`}>
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen((v) => !v);
+        }}
         aria-expanded={open}
         className="flex w-full items-center gap-3 text-left"
       >

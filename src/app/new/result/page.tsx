@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BottomCTA, Button, Check, Label, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { PersonCard } from "@/components/PersonCard";
+import { TrustQuestion } from "@/components/TrustQuestion";
 import { useToast } from "@/components/Toast";
 import { useDraft } from "@/lib/draft-store";
 import { calculate, roundsOf } from "@/lib/calc";
@@ -157,6 +158,12 @@ export default function ResultPage() {
             items={draft.items}
             rounding={draft.rounding}
             showRounds={showRounds}
+            onOpen={() =>
+              track(EVENT.breakdownOpened, {
+                is_payer: p.isOrganizer,
+                has_condition: draft.rules.some((r) => r.participantId === p.participantId),
+              })
+            }
           />
         ))}
       </ul>
@@ -227,7 +234,8 @@ export default function ResultPage() {
         </div>
       </section>
 
-      <BottomCTA spacer="h-64">
+      <BottomCTA spacer="h-80">
+        <TrustQuestion />
         <Button onClick={onShare} disabled={!result.balanced}>
           정산 내역 공유하기
         </Button>

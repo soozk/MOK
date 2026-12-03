@@ -38,6 +38,8 @@
 | `image_saved` | "이미지로 저장하기"를 눌렀을 때 (이미지 생성 전) | `is_sample` | 이미지 저장 수요 |
 | `share_link_opened` | 공유 링크 페이지를 열었을 때 (화면당 한 번) | `participant_count`<br>`is_sample` | 공유받은 사람이 실제로 여는 수. `share_clicked` 대비 열람 수가 공유 효과. 바이럴(받는 사람이 다시 시작)은 이후 `sample_started`·`receipt_upload_started`로 본다 |
 | `share_page_cta_clicked` | 공유 페이지(`/s/…`) 맨 아래 "MOK으로 나도 정산하기" 버튼을 눌렀을 때 (홈으로 이동하기 직전) | `is_sample` | 공유받은 사람이 MOK을 직접 써 보려는 전환. `share_link_opened` 대비 비율이 바이럴 효과. 이후 `sample_started`·`receipt_upload_started`로 실제 사용까지 이어지는지 본다 |
+| `breakdown_opened` | 결과 화면에서 참석자 이름 카드를 눌러 계산 근거를 펼칠 때 (닫을 때는 보내지 않음. 공유 페이지에서는 보내지 않음) | `is_payer`: 총무인지<br>`has_condition`: 그 사람에게 조건이 적용돼 있는지 | 계산 근거를 실제로 열어 보는 비율(결과 화면 `result_viewed` 대비). 조건이 있는 사람(`has_condition`=true)의 근거를 더 많이 여는지 보면, 조건 정산의 결과를 검증하려는 수요를 알 수 있다 |
+| `result_trust_rated` | 결과 화면의 "이 계산, 믿을 만한가요?"에 답했을 때 (화면당 한 번). "잘 모르겠어요"는 이유까지 고른 뒤에 기록 | `answer`: yes / unsure<br>`reason`(unsure일 때만): amount_off(금액이 이상해요) / condition_missing(조건이 반영 안 됐어요) / basis_not_found(근거를 못 찾겠어요) | `yes` 비율이 "믿을 만하다고 느끼는" 정도. `unsure`의 reason 분포로 개선 방향을 정한다: amount_off는 계산·반올림 설명, condition_missing은 말로 설명하기·칩 확인, basis_not_found는 근거 펼치기 발견성. 답하지 않은 사람은 기록되지 않으므로 `result_viewed` 대비 응답률도 같이 본다 |
 
 ## 자동 수집 이벤트 (Amplitude SDK)
 
@@ -54,7 +56,7 @@
 1. 시작: `sample_started` 또는 `receipt_upload_started`
 2. 인식: `receipt_parse_succeeded` (실패 시 `receipt_parse_failed` → `manual_entry_selected`)
 3. 조건: `condition_applied`
-4. 완료: `result_viewed`
+4. 완료: `result_viewed` → `breakdown_opened`, `result_trust_rated`
 5. 공유: `share_clicked` → `share_completed` → `share_link_opened` → `share_page_cta_clicked`
 
 ## 이름 규칙
@@ -68,6 +70,7 @@
 | 2026-12-03 | `manual_entry` → `manual_entry_selected`, `natural_language_failed` → `natural_language_parse_failed` (테스트 데이터뿐일 때 변경). `share_completed` 추가 |
 | 2026-12-03 | 말로 설명하기 응답이 10초를 넘으면 `natural_language_parse_failed`(reason: `timeout`)를 기록하고 다시 시도 버튼을 보여줌 |
 | 2026-12-03 | `natural_language_parse_failed`의 reason에 `not_understood`, `round_unavailable` 추가, 실패 안내가 뜨는 모든 경로에서 기록 |
+| 2026-12-03 | `breakdown_opened`, `result_trust_rated` 추가 |
 | 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
 
 ## 읽을 때 주의할 점

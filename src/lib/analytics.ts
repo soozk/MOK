@@ -29,6 +29,8 @@ export const EVENT = {
   shareCompleted: "share_completed",
   shareLinkOpened: "share_link_opened",
   sharePageCtaClicked: "share_page_cta_clicked",
+  breakdownOpened: "breakdown_opened",
+  resultTrustRated: "result_trust_rated",
   // PRD 보조 지표 (위 목록 외 추가)
   sampleStarted: "sample_started",
   manualEntrySelected: "manual_entry_selected",
@@ -71,6 +73,9 @@ export function toFailReason(code: string | undefined | null): FailReason {
  * round_unavailable: 1차·2차 조건인데 2차 영수증이 없어 쓸 수 없음 / request_failed: 요청 실패 / 나머지: 서버 오류 종류
  */
 export type NaturalLanguageFailReason = FailReason | "no_rules" | "not_understood" | "round_unavailable" | "request_failed";
+
+/** "잘 모르겠어요"를 고른 이유 (자유 입력 없음) */
+export type TrustReason = "amount_off" | "condition_missing" | "basis_not_found";
 
 type TotalRange = "under_30k" | "30k_50k" | "50k_100k" | "100k_200k" | "200k_500k" | "over_500k";
 
@@ -118,6 +123,8 @@ interface EventMap {
   share_completed: { method: "web_share" | "link_copy"; is_sample: boolean };
   share_link_opened: { participant_count: number; is_sample: boolean };
   share_page_cta_clicked: { is_sample: boolean };
+  breakdown_opened: { is_payer: boolean; has_condition: boolean };
+  result_trust_rated: { answer: "yes" } | { answer: "unsure"; reason: TrustReason };
   sample_started: Record<string, never>;
   manual_entry_selected: Record<string, never>;
   item_edited: { is_sample: boolean };
