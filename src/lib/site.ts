@@ -4,18 +4,6 @@ export const SITE_HOST = "mok-split.vercel.app"; // 정산 이미지 하단 표�
 export const SITE_TITLE = "MOK(몫) · AI 영수증 정산 도우미";
 export const SITE_DESCRIPTION = "술 안 마신 사람, 2차만 온 사람까지 각자 몫을 계산해요";
 
-/**
- * 미리보기(OG) 이미지. 카카오톡은 SVG를 미리보기 이미지로 못 쓰므로 1200x630 PNG를 쓴다.
- * metadataBase 기준 절대 주소(https://.../og.png)로 출력된다.
- */
-export const OG_IMAGE = {
-  url: "/og.png",
-  width: 1200,
-  height: 630,
-  type: "image/png",
-  alt: "MOK(몫) · 영수증을 찍으면 각자 몫만 알려드릴게요",
-};
-
 /** 정산 공유 링크(/s/[id])용 미리보기 이미지: 연보라 편지봉투 + MOK 로고. scripts/make-og-share.mjs로 만든다. */
 export const OG_SHARE_IMAGE = {
   url: "/og-share.png",

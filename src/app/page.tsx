@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { useReceiptUpload } from "@/components/ReceiptUpload";
 import { BottomCTA, Button, resetStepProgress } from "@/components/ui";
+import { PREVIEW_CARD } from "@/lib/preview";
 import { receiptToItems, resetDraft } from "@/lib/draft-store";
 import { SAMPLE_PEOPLE, SAMPLE_RECEIPT } from "@/lib/sample";
 import { newId } from "@/lib/format";
@@ -79,25 +80,20 @@ export default function Home() {
   );
 }
 
-/** 첫 화면 일러스트: 결과 카드 미리보기 (이미지 없이 그려 LCP를 가볍게) */
+/** 첫 화면 일러스트: 결과 카드 미리보기 (이미지 없이 그려 LCP를 가볍게). 내용은 lib/preview.ts */
 function ReceiptPreview() {
-  const rows = [
-    { name: "서정", note: "술 안 마심", amount: "28,250원" },
-    { name: "예은", note: "2차만", amount: "14,000원" },
-    { name: "나", note: "총무", amount: "47,751원" },
-  ];
   return (
     <div className="receipt mt-10 rounded-sm px-5" aria-hidden="true">
-      <p className="text-[13px] font-medium text-label">동아리 회식 · 3명</p>
+      <p className="text-[13px] font-medium text-label">{PREVIEW_CARD.title}</p>
       <div className="dashed my-3" />
       <ul className="flex flex-col gap-3">
-        {rows.map((r) => (
+        {PREVIEW_CARD.rows.map((r) => (
           <li key={r.name} className="flex items-center justify-between">
             <span className="text-[15px] text-ink">
               {r.name}
-              <span className="ml-2 rounded-md bg-white px-1.5 py-0.5 text-[12px] text-label">
-                {r.note}
-              </span>
+              {r.note && (
+                <span className="ml-2 rounded-md bg-white px-1.5 py-0.5 text-[12px] text-label">{r.note}</span>
+              )}
             </span>
             <span className="amount text-[17px]">{r.amount}</span>
           </li>
