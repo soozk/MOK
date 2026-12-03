@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BottomCTA, Button, Check, Label, StepHeader, XIcon, inputClass } from "@/components/ui";
+import { BottomCTA, Button, Check, Label, StepHeader, TextButton, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { PersonCard } from "@/components/PersonCard";
 import { TrustQuestion } from "@/components/TrustQuestion";
@@ -172,7 +172,7 @@ export default function ResultPage() {
         <TrustQuestion />
       </div>
 
-      <section className="mt-10" aria-labelledby="rounding-title">
+      <section className="mt-6" aria-labelledby="rounding-title">
         <h2 id="rounding-title" className="mb-3 text-[15px] font-bold text-ink">
           원 단위 처리
         </h2>
@@ -245,14 +245,9 @@ export default function ResultPage() {
         <Button variant="ghost" onClick={() => router.push("/")}>
           처음으로 돌아가기
         </Button>
-        <button
-          type="button"
-          onClick={onSaveImage}
-          disabled={!result.balanced}
-          className="min-h-11 text-center text-[14px] text-label underline underline-offset-2 disabled:opacity-40"
-        >
+        <TextButton onClick={onSaveImage} disabled={!result.balanced}>
           이미지로 저장하기
-        </button>
+        </TextButton>
       </BottomCTA>
 
       {imageUrl && (

@@ -16,6 +16,15 @@ export const OG_IMAGE = {
   alt: "MOK(몫) · 영수증을 찍으면 각자 몫만 알려드릴게요",
 };
 
+/** 정산 공유 링크(/s/[id])용 미리보기 이미지: 연보라 편지봉투 + MOK 로고. scripts/make-og-share.mjs로 만든다. */
+export const OG_SHARE_IMAGE = {
+  url: "/og-share.png",
+  width: 1200,
+  height: 630,
+  type: "image/png",
+  alt: "MOK(몫) 정산 결과가 담긴 편지봉투",
+};
+
 // 우선순위: NEXT_PUBLIC_SITE_URL → Vercel 배포 주소 → 운영 기본 주소 → 로컬
 export const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ??

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { readShare } from "@/lib/share-server";
 import { Logo } from "@/components/Logo";
-import { OG_IMAGE, SITE_TITLE } from "@/lib/site";
+import { OG_SHARE_IMAGE, SITE_TITLE } from "@/lib/site";
 import { ShareView } from "./ShareView";
 
 type Props = { params: Promise<{ id: string }> };
@@ -19,13 +19,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         ? "이미 정산이 끝났어요"
         : "정산 링크를 찾을 수 없어요";
   const description =
-    r.status === "ok" ? "내 이름을 눌러 내 몫과 계산 근거를 확인해요" : SITE_TITLE;
+    r.status === "ok" ? "내 몫을 확인해 보세요" : SITE_TITLE;
   return {
     title: { absolute: title },
     description,
     robots: { index: false, follow: false },
-    openGraph: { title, description, siteName: "MOK(몫)", locale: "ko_KR", type: "website", images: [OG_IMAGE] },
-    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
+    openGraph: { title, description, siteName: "MOK(몫)", locale: "ko_KR", type: "website", images: [OG_SHARE_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [OG_SHARE_IMAGE.url] },
   };
 }
 

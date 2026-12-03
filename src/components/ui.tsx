@@ -35,6 +35,20 @@ export function Button({
   );
 }
 
+/**
+ * 눈에 덜 띄는 텍스트 버튼 (회색 글자 + 밑줄). 글자는 작아도 누르는 영역은 44px 이상.
+ * "이미지로 저장하기", 신뢰 질문의 답 버튼처럼 보조 동작에 쓴다.
+ */
+export function TextButton({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-center text-[14px] text-label underline underline-offset-2 disabled:opacity-40 ${className}`}
+      {...props}
+    />
+  );
+}
+
 /** 총무 표시 칩 (참석자 목록·결과 카드에서 같은 모양으로 쓴다) */
 export function OrganizerBadge() {
   return (

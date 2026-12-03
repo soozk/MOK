@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { EVENT, track, type TrustReason } from "@/lib/analytics";
-import { Button } from "@/components/ui";
+import { TextButton } from "@/components/ui";
 
 const REASONS: { value: TrustReason; label: string }[] = [
   { value: "amount_off", label: "금액이 이상해요" },
@@ -23,32 +23,29 @@ export function TrustQuestion() {
     setPhase("done");
   };
 
-  // 세 단계(질문 → 이유 선택 → 감사)가 같은 자리에서 바뀌고, 가장 큰 단계(이유 선택, 모바일에서 버튼 2줄)에 높이를 맞춰
-  // 고정한다. 높이가 달라져 아래 요소가 들썩이지 않게 하기 위함.
+  // 세 단계(질문 → 이유 선택 → 감사)가 같은 자리에서 바뀌고, 가장 큰 단계(이유 선택, 모바일에서 2줄)에 높이를 맞춰
+  // 고정한다. 높이가 달라져 아래 요소가 들썩이지 않게 하기 위함. 줄마다 누르는 영역(44px) 높이.
   return (
-    <div className="h-28" aria-live="polite">
+    <div className="h-22" aria-live="polite">
       {phase === "done" ? (
         <p className="flex min-h-11 items-center text-[14px] text-label">답해 주셔서 고마워요</p>
       ) : phase === "reason" ? (
-        <div>
-          <p className="flex min-h-6 items-center text-[14px] text-label">어떤 부분이 헷갈렸나요?</p>
-          <div className="flex flex-wrap gap-x-2">
-            {REASONS.map((r) => (
-              <Button key={r.value} variant="secondary" size="sm" onClick={() => rate("unsure", r.value)}>
-                {r.label}
-              </Button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center">
+          <p className="mr-1 text-[14px] text-label">어떤 부분이 헷갈렸나요?</p>
+          {REASONS.map((r) => (
+            <TextButton key={r.value} onClick={() => rate("unsure", r.value)}>
+              {r.label}
+            </TextButton>
+          ))}
         </div>
       ) : (
-        <div className="flex min-h-11 items-center gap-2">
+        <div className="flex min-h-11 items-center">
           <p className="mr-1 text-[14px] text-label">이 계산, 믿을 만한가요?</p>
-          <Button variant="secondary" size="sm" onClick={() => rate("yes")}>
-            네
-          </Button>
-          <Button variant="secondary" size="sm" onClick={() => setPhase("reason")}>
-            잘 모르겠어요
-          </Button>
+          <TextButton onClick={() => rate("yes")}>네</TextButton>
+          <span className="-ml-1 mr-1 text-[14px] text-label" aria-hidden="true">
+            ·
+          </span>
+          <TextButton onClick={() => setPhase("reason")}>잘 모르겠어요</TextButton>
         </div>
       )}
     </div>
