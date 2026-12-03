@@ -39,7 +39,8 @@ export const EVENT = {
 
 /** 영수증 인식·말로 설명하기 실패 원인 (서버 오류 종류와 같은 값) */
 export type FailReason =
-  | "config"
+  | "missing_key"
+  | "rate_limited"
   | "unsupported"
   | "unreadable"
   | "too_large"
@@ -52,7 +53,7 @@ export type FailReason =
   | "unknown";
 
 const FAIL_REASONS: readonly FailReason[] = [
-  "config", "unsupported", "unreadable", "too_large", "refusal", "timeout", "busy", "parse", "upstream", "network", "unknown",
+  "missing_key", "rate_limited", "unsupported", "unreadable", "too_large", "refusal", "timeout", "busy", "parse", "upstream", "network", "unknown",
 ];
 
 /** 서버·브라우저에서 온 오류 문자열을 허용된 원인 값으로 바꾼다. (알 수 없는 값은 unknown) */
@@ -132,15 +133,15 @@ export function initAnalytics(): Promise<Sdk> | null {
   if (typeof window === "undefined" || !ENABLED || !API_KEY) return null;
   ready ??= import("@amplitude/analytics-browser").then((amplitude) => {
     amplitude.init(API_KEY, undefined, {
-      // 페이지뷰·세션만 자동 수집. 화면의 글자나 입력값이 섞일 수 있는 자동 수집은 모두 끈다.
+      // 페이지뷰·세션·클릭·폼 입력을 자동 수집. 나머지는 끈다.
       autocapture: {
         pageViews: { trackHistoryChanges: "pathOnly" }, // 화면 이동(경로 변경)마다 한 번
         sessions: true,
         attribution: false, // 유입 경로(referrer)에 공유 링크 주소가 들어갈 수 있어서 끈다
         pageUrlEnrichment: false, // 이전 페이지 주소를 이벤트에 붙이지 않는다
-        formInteractions: false,
+        formInteractions: true,
         fileDownloads: false,
-        elementInteractions: false,
+        elementInteractions: true,
         frustrationInteractions: false,
         networkTracking: false,
         webVitals: false,

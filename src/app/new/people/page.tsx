@@ -173,7 +173,13 @@ export default function PeoplePage() {
       if (code !== "no_rules") {
         track(EVENT.naturalLanguageFailed, { reason: code === "request_failed" ? "request_failed" : toFailReason(code) });
       }
-      setNlError("아래 조건 버튼으로 직접 선택해 주세요");
+      setNlError(
+        code === "rate_limited"
+          ? "사용자가 많아요. 잠시 후 다시 시도해 주세요"
+          : code === "missing_key"
+            ? "지금은 말로 설명하기를 쓸 수 없어요. 아래 조건 버튼으로 직접 선택해 주세요"
+            : "아래 조건 버튼으로 직접 선택해 주세요",
+      );
     } finally {
       setLoading(false);
     }

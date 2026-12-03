@@ -1,35 +1,35 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { ApiError, GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
 
 /**
  * AI 역할은 두 가지뿐이다 (PRD 5.2).
  *  1) 영수증 이미지 → 항목 JSON
  *  2) 자연어 예외 조건 → 규칙 JSON
- * 금액 계산은 하지 않는다. API 키는 서버에서만 사용한다.
+ * 금액 계산은 하지 않는다. API 키(GEMINI_API_KEY)는 서버에서만 사용한다.
  */
 
-const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5";
+// 무료 등급에서 이미지 입력과 JSON 응답 모드를 쓸 수 있는 가벼운 모델. GEMINI_MODEL로 바꿀 수 있다.
+const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.1-flash-lite";
 const TIMEOUT_MS = 25_000;
 
-let client: Anthropic | null = null;
+let client: GoogleGenAI | null = null;
 function getClient() {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    throw new AiError("ANTHROPIC_API_KEY 환경변수가 설정되지 않았어요", "config");
-  }
-  client ??= new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new AiError("GEMINI_API_KEY 환경변수가 설정되지 않았어요", "missing_key");
+  client ??= new GoogleGenAI({ apiKey, httpOptions: { timeout: TIMEOUT_MS } });
   return client;
 }
 
 /** 사용자에게 보여줄 문구를 고르기 위한 오류 종류 */
 export type AiErrorCode =
-  | "config" // API 키 없음·권한 오류 (서버 설정 문제)
+  | "missing_key" // API 키 없음·잘못됨·권한 오류 (서버 설정 문제)
+  | "rate_limited" // 무료 사용량 초과 (429)
   | "unsupported" // 이미지 형식·내용을 API가 받지 못함
   | "unreadable" // 영수증 글자를 읽지 못함 (흐림 등)
   | "parse" // 응답이 정해진 JSON 형식이 아님
   | "refusal"
-  | "busy" // 요청 한도·과부하
+  | "busy" // 서버 과부하 (5xx)
   | "timeout"
   | "upstream"; // 그 밖의 API 오류
 
@@ -49,23 +49,43 @@ export function toAiError(error: unknown, where: string): AiError {
     return error;
   }
   let code: AiErrorCode = "upstream";
-  if (error instanceof Anthropic.APIConnectionTimeoutError) code = "timeout";
-  else if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
-    code = "config";
-  } else if (error instanceof Anthropic.RateLimitError) code = "busy";
-  else if (error instanceof Anthropic.BadRequestError) {
-    code = /image|media.?type|base64/i.test(error.message) ? "unsupported" : "upstream";
-  } else if (error instanceof Anthropic.APIError && (error.status === 529 || (error.status ?? 0) >= 500)) {
-    code = "busy";
-  }
-  const detail =
-    error instanceof Anthropic.APIError
-      ? `status=${error.status} requestId=${error.requestID ?? "-"} ${error.message}`
-      : error instanceof Error
-        ? `${error.name}: ${error.message}`
-        : String(error);
+  const status = error instanceof ApiError ? error.status : undefined;
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof Error && (error.name === "AbortError" || /timed? ?out|deadline/i.test(message))) {
+    code = "timeout";
+  } else if (status === 429) code = "rate_limited";
+  else if (status === 401 || status === 403 || /API key (not valid|expired)|API_KEY_INVALID/i.test(message)) {
+    code = "missing_key";
+  } else if (status === 400) {
+    code = /image|mime|inline.?data|base64/i.test(message) ? "unsupported" : "upstream";
+  } else if (status !== undefined && status >= 500) code = "busy";
+  const detail = error instanceof ApiError ? `status=${status} ${message}` : error instanceof Error ? `${error.name}: ${message}` : message;
   console.error(`[${where}] ${code}: ${detail}`);
   return new AiError(detail, code);
+}
+
+/** JSON 응답 모드로 호출하고 zod로 한 번 더 검증한다. */
+async function generateJson<T>(
+  schema: z.ZodType<T>,
+  config: { responseSchema: object; systemInstruction?: string },
+  parts: ({ text: string } | { inlineData: { mimeType: string; data: string } })[],
+): Promise<T> {
+  const response = await getClient().models.generateContent({
+    model: MODEL,
+    contents: [{ role: "user", parts }],
+    config: { ...config, responseMimeType: "application/json", temperature: 0 },
+  });
+  if (response.promptFeedback?.blockReason) {
+    throw new AiError(`요청이 차단됐어요 (${response.promptFeedback.blockReason})`, "refusal");
+  }
+  const finish = response.candidates?.[0]?.finishReason;
+  const text = response.text;
+  if (!text) throw new AiError(`빈 응답 (finishReason=${finish})`, finish === "SAFETY" ? "refusal" : "parse");
+  try {
+    return schema.parse(JSON.parse(text));
+  } catch {
+    throw new AiError(`JSON 파싱 실패 (finishReason=${finish})`, "parse");
+  }
 }
 
 /* ---------------- 1. 영수증 인식 ---------------- */
@@ -97,32 +117,37 @@ const RECEIPT_PROMPT = `한국 음식점·술집 영수증 사진입니다. 영�
 - total: 최종 결제(청구) 금액. 안 보이면 0.
 - 읽을 수 없는 글자는 추측하지 말고 보이는 대로 적는다. 영수증이 아니거나 전혀 읽을 수 없으면 items를 빈 배열로.`;
 
+const RECEIPT_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    storeName: { type: Type.STRING },
+    items: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          name: { type: Type.STRING },
+          quantity: { type: Type.NUMBER },
+          unitPrice: { type: Type.NUMBER },
+          totalPrice: { type: Type.NUMBER },
+          category: { type: Type.STRING, enum: ["food", "alcohol", "drink", "other"] },
+        },
+        required: ["name", "quantity", "unitPrice", "totalPrice", "category"],
+      },
+    },
+    total: { type: Type.NUMBER },
+  },
+  required: ["storeName", "items", "total"],
+};
+
 export async function recognizeReceipt(
   base64: string,
   mediaType: "image/jpeg" | "image/png" | "image/webp",
 ): Promise<ReceiptOutput> {
-  const response = await getClient().beta.messages.parse({
-    model: MODEL,
-    max_tokens: 8000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "low", format: betaZodOutputFormat(ReceiptSchema) },
-    messages: [
-      {
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: mediaType, data: base64 } },
-          { type: "text", text: RECEIPT_PROMPT },
-        ],
-      },
-    ],
-  });
-
-  if (response.stop_reason === "refusal") throw new AiError("모델이 요청을 거절했어요", "refusal");
-  const parsed = response.parsed_output;
-  if (!parsed) {
-    throw new AiError(`JSON 파싱 실패 (stop_reason=${response.stop_reason})`, "parse");
-  }
+  const parsed = await generateJson(ReceiptSchema, { responseSchema: RECEIPT_RESPONSE_SCHEMA }, [
+    { inlineData: { mimeType: mediaType, data: base64 } },
+    { text: RECEIPT_PROMPT },
+  ]);
   if (parsed.items.length === 0) throw new AiError("읽은 항목이 없어요", "unreadable");
   return {
     ...parsed,
@@ -177,34 +202,39 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - "민지 생일이라 빼고 나눠줘" → 민지 exempt "true"
 - "지훈이는 늦게 왔어" → 규칙 없음, notUnderstood ["지훈이는 늦게 왔어"]`;
 
+const RULES_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    rules: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          participantId: { type: Type.STRING },
+          type: { type: Type.STRING, enum: ["exclude_category", "only_round", "exclude_item", "exempt"] },
+          value: { type: Type.STRING },
+        },
+        required: ["participantId", "type", "value"],
+      },
+    },
+    notUnderstood: { type: Type.ARRAY, items: { type: Type.STRING } },
+  },
+  required: ["rules", "notUnderstood"],
+};
+
 export async function parseRules(input: {
   text: string;
   participants: { id: string; name: string }[];
   items: { id: string; name: string; category: string; round: number }[];
 }): Promise<RulesOutput> {
-  const response = await getClient().beta.messages.parse({
-    model: MODEL,
-    max_tokens: 4000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system: RULES_SYSTEM,
-    output_config: { effort: "low", format: betaZodOutputFormat(RulesSchema) },
-    messages: [
-      {
-        role: "user",
-        content: `참석자: ${JSON.stringify(input.participants)}
+  return generateJson(RulesSchema, { responseSchema: RULES_RESPONSE_SCHEMA, systemInstruction: RULES_SYSTEM }, [
+    {
+      text: `참석자: ${JSON.stringify(input.participants)}
 항목: ${JSON.stringify(input.items)}
 
 <사용자_입력>
 ${input.text}
 </사용자_입력>`,
-      },
-    ],
-  });
-
-  if (response.stop_reason === "refusal") throw new AiError("모델이 요청을 거절했어요", "refusal");
-  if (!response.parsed_output) {
-    throw new AiError(`JSON 파싱 실패 (stop_reason=${response.stop_reason})`, "parse");
-  }
-  return response.parsed_output;
+    },
+  ]);
 }

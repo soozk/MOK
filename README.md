@@ -6,14 +6,14 @@
 ## 시작하기
 
 ```bash
-cp .env.example .env.local   # ANTHROPIC_API_KEY 입력
+cp .env.example .env.local   # GEMINI_API_KEY 입력
 npm install
 npm run dev                  # http://localhost:3000
 npm test                     # 계산 로직 단위 테스트 (Vitest)
 ```
 
-- AI 모델은 Claude Sonnet 5.5(`claude-sonnet-5-5`)가 기본이며 `ANTHROPIC_MODEL`로 바꿀 수 있습니다.
-- `ANTHROPIC_API_KEY`가 없어도 **샘플 영수증으로 체험하기**는 AI 호출 없이 끝까지 동작합니다.
+- AI 모델은 Google Gemini 무료 등급의 `gemini-3.1-flash-lite`가 기본이며 `GEMINI_MODEL`로 바꿀 수 있습니다.
+- `GEMINI_API_KEY`가 없어도 **샘플 영수증으로 체험하기**는 AI 호출 없이 끝까지 동작합니다.
 - 공유 링크는 DB 없이 정산 데이터를 압축해 URL에 담습니다. 서버에 저장하지 않아요.
 
 ## 분석 (Amplitude)
@@ -32,14 +32,14 @@ src/
 │  ├─ new/people/page.tsx       /new/people  ② 참석자 + 예외 조건 (말로 설명하기, 사람별 칩)
 │  ├─ new/result/page.tsx       /new/result  ③ 사람별 카드·근거, 원 단위, 계좌, 공유
 │  ├─ s/[id]/                   /s/[데이터]  공유 링크 열람 (로그인 없음, 30일 만료) + OG 이미지
-│  ├─ api/recognize             영수증 이미지 → 항목 JSON (Claude Vision)
+│  ├─ api/recognize             영수증 이미지 → 항목 JSON (Gemini Vision)
 │  ├─ api/parse-rules           자연어 → 규칙 JSON (AI 출력은 서버에서 다시 검증)
 │  ├─ opengraph-image.tsx, icon.svg
 │  └─ globals.css               디자인 토큰 (인디고/핑크), 영수증 톱니·점선, 스켈레톤
 ├─ components/                  Logo(코인 O), ui(버튼·칩·알림), PersonCard, ReceiptUpload, Toast
 └─ lib/
    ├─ calc.ts / calc.test.ts    ★ 결정적 정산 계산 (순수 함수) + 테스트
-   ├─ ai.ts                     Claude 호출 (서버 전용, 구조화 출력)
+   ├─ ai.ts                     Gemini 호출 (서버 전용, 구조화 출력)
    ├─ share.ts                  정산 데이터 ↔ URL 문자열 (fflate 압축, 30일 만료)
    ├─ draft-store.ts            작성 중 상태 (localStorage)
    ├─ image.ts                  클라이언트 전처리 (HEIC→JPEG, EXIF 회전, 1600px·1MB 이하)
@@ -62,7 +62,7 @@ src/
 ## 배포 (Vercel)
 
 1. Vercel에 import
-2. **Environment Variables에 `ANTHROPIC_API_KEY`를 반드시 추가** (없으면 영수증 인식·말로 설명하기가 동작하지 않아요) 후 재배포
+2. **Environment Variables에 `GEMINI_API_KEY`를 반드시 추가** (없으면 영수증 인식·말로 설명하기가 동작하지 않아요) 후 재배포
 
 ## 출시 전 확인
 

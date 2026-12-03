@@ -8,7 +8,8 @@ type MediaType = (typeof MEDIA_TYPES)[number];
 const MAX_BASE64 = 2_700_000;
 
 const STATUS: Record<AiErrorCode, number> = {
-  config: 503,
+  missing_key: 503,
+  rate_limited: 429,
   unsupported: 415,
   unreadable: 422,
   parse: 502,

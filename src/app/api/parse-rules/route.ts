@@ -65,7 +65,8 @@ export async function POST(request: Request) {
     return Response.json({ rules, notUnderstood: out.notUnderstood });
   } catch (error) {
     const e = toAiError(error, "parse-rules");
-    const status = e.code === "config" ? 503 : e.code === "timeout" ? 504 : e.code === "busy" ? 503 : 502;
+    const status =
+      e.code === "missing_key" ? 503 : e.code === "rate_limited" ? 429 : e.code === "timeout" ? 504 : e.code === "busy" ? 503 : 502;
     return Response.json({ error: e.code }, { status });
   }
 }
