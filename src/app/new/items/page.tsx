@@ -115,8 +115,10 @@ function ItemsScreen() {
       />
 
       {draft.receiptType === "cafe" && (
-        <p className="mb-5 text-[13px] leading-relaxed text-label">
-          각자 주문한 영수증이라면 각자 시킨 금액만 보내면 돼요. MOK은 술, 1차·2차처럼 조건이 있는 모임 정산에 맞춰져 있어요.
+        <p className="mb-5 text-[13px] leading-relaxed break-keep text-label">
+          각자 주문한 영수증이라면 각자 시킨 금액만 보내면 돼요.
+          <br />
+          MOK은 술, 1차·2차처럼 조건이 있는 모임 정산에 맞춰져 있어요.
         </p>
       )}
 
