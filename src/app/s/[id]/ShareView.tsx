@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { Settlement } from "@/lib/types";
 import { PersonCard } from "@/components/PersonCard";
 import { Button, Check } from "@/components/ui";
@@ -14,6 +14,7 @@ import { EVENT, track } from "@/lib/analytics";
 export function ShareView({ settlement: s }: { settlement: Settlement }) {
   const [selected, setSelected] = useState<string | null>(null);
   const toast = useToast();
+  const router = useRouter();
   const tracked = useRef(false);
   useEffect(() => {
     if (tracked.current) return;
@@ -120,9 +121,17 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
       <p className="mt-8 text-center text-[12px] text-label">
         이 링크는 {expires.getMonth() + 1}월 {expires.getDate()}일까지 열려요
       </p>
-      <Link href="/" className="mt-3 flex min-h-11 items-center justify-center text-[14px] font-medium text-brand">
-        MOK으로 나도 정산하기
-      </Link>
+      <div className="mt-6 mb-12">
+        <Button
+          variant="ghost"
+          onClick={() => {
+            track(EVENT.sharePageCtaClicked, { is_sample: s.isSample });
+            router.push("/");
+          }}
+        >
+          MOK으로 나도 정산하기
+        </Button>
+      </div>
     </div>
   );
 }

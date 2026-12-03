@@ -28,6 +28,7 @@ export const EVENT = {
   shareClicked: "share_clicked",
   shareCompleted: "share_completed",
   shareLinkOpened: "share_link_opened",
+  sharePageCtaClicked: "share_page_cta_clicked",
   // PRD 보조 지표 (위 목록 외 추가)
   sampleStarted: "sample_started",
   manualEntrySelected: "manual_entry_selected",
@@ -109,6 +110,7 @@ interface EventMap {
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };
   share_completed: { method: "web_share" | "link_copy"; is_sample: boolean };
   share_link_opened: { participant_count: number; is_sample: boolean };
+  share_page_cta_clicked: { is_sample: boolean };
   sample_started: Record<string, never>;
   manual_entry_selected: Record<string, never>;
   item_edited: { is_sample: boolean };

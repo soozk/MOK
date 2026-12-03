@@ -37,6 +37,7 @@
 | `share_completed` | 공유가 실제로 끝났을 때. Web Share가 성공으로 끝났거나 링크 복사가 성공했을 때만. 사용자가 공유 창을 닫아 취소했거나 복사에 실패하면 보내지 않는다 | `method`: web_share / link_copy<br>`is_sample` | 실제 공유 완료 수. `share_clicked` 대비 비율이 공유 이탈률(공유 창에서 취소). 공유 방식별 비중 |
 | `image_saved` | "이미지로 저장하기"를 눌렀을 때 (이미지 생성 전) | `is_sample` | 이미지 저장 수요 |
 | `share_link_opened` | 공유 링크 페이지를 열었을 때 (화면당 한 번) | `participant_count`<br>`is_sample` | 공유받은 사람이 실제로 여는 수. `share_clicked` 대비 열람 수가 공유 효과. 바이럴(받는 사람이 다시 시작)은 이후 `sample_started`·`receipt_upload_started`로 본다 |
+| `share_page_cta_clicked` | 공유 페이지(`/s/…`) 맨 아래 "MOK으로 나도 정산하기" 버튼을 눌렀을 때 (홈으로 이동하기 직전) | `is_sample` | 공유받은 사람이 MOK을 직접 써 보려는 전환. `share_link_opened` 대비 비율이 바이럴 효과. 이후 `sample_started`·`receipt_upload_started`로 실제 사용까지 이어지는지 본다 |
 
 ## 자동 수집 이벤트 (Amplitude SDK)
 
@@ -54,7 +55,7 @@
 2. 인식: `receipt_parse_succeeded` (실패 시 `receipt_parse_failed` → `manual_entry_selected`)
 3. 조건: `condition_applied`
 4. 완료: `result_viewed`
-5. 공유: `share_clicked` → `share_completed` → `share_link_opened`
+5. 공유: `share_clicked` → `share_completed` → `share_link_opened` → `share_page_cta_clicked`
 
 ## 이름 규칙
 
@@ -65,6 +66,7 @@
 | 날짜 | 변경 |
 | --- | --- |
 | 2026-12-03 | `manual_entry` → `manual_entry_selected`, `natural_language_failed` → `natural_language_parse_failed` (테스트 데이터뿐일 때 변경). `share_completed` 추가 |
+| 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
 
 ## 읽을 때 주의할 점
 
