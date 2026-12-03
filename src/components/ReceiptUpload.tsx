@@ -228,7 +228,7 @@ export function useReceiptUpload(opts: {
                     variant="secondary"
                     onClick={() => {
                       setPhase({ kind: "idle" });
-                      track(EVENT.manualEntry, {});
+                      track(EVENT.manualEntrySelected, {});
                       opts.onManual();
                     }}
                   >

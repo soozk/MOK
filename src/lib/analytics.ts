@@ -22,14 +22,15 @@ export const EVENT = {
   secondReceiptAdded: "second_receipt_added",
   participantsAdded: "participants_added",
   conditionApplied: "condition_applied",
-  naturalLanguageFailed: "natural_language_failed",
+  naturalLanguageParseFailed: "natural_language_parse_failed",
   resultViewed: "result_viewed",
   roundingChanged: "rounding_changed",
   shareClicked: "share_clicked",
+  shareCompleted: "share_completed",
   shareLinkOpened: "share_link_opened",
   // PRD 보조 지표 (위 목록 외 추가)
   sampleStarted: "sample_started",
-  manualEntry: "manual_entry",
+  manualEntrySelected: "manual_entry_selected",
   itemEdited: "item_edited",
   imageSaved: "image_saved",
 } as const;
@@ -102,13 +103,14 @@ interface EventMap {
     rule_count: number;
     condition_types: string[];
   };
-  natural_language_failed: { reason: FailReason | "no_rules" | "request_failed" };
+  natural_language_parse_failed: { reason: FailReason | "no_rules" | "request_failed" };
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
   rounding_changed: { unit: 1 | 10 | 100 };
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };
+  share_completed: { method: "web_share" | "link_copy"; is_sample: boolean };
   share_link_opened: { participant_count: number; is_sample: boolean };
   sample_started: Record<string, never>;
-  manual_entry: Record<string, never>;
+  manual_entry_selected: Record<string, never>;
   item_edited: { is_sample: boolean };
   image_saved: { is_sample: boolean };
 }

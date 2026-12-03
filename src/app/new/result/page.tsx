@@ -76,9 +76,14 @@ export default function ResultPage() {
       return;
     }
     const shared = await shareNative({ title: `${title} 정산이 도착했어요`, text: "내 몫 확인하기", url });
-    if (shared) return;
+    if (shared === "shared") {
+      track(EVENT.shareCompleted, { method: "web_share", is_sample: draft!.isSample });
+      return;
+    }
+    if (shared === "cancelled") return; // 사용자가 공유 창을 닫음: 기록하지 않고 복사로 넘어가지도 않는다
     // 공유 시트를 쓸 수 없는 환경(PC 등)에서는 링크를 복사한다.
     const ok = await copyText(url);
+    if (ok) track(EVENT.shareCompleted, { method: "link_copy", is_sample: draft!.isSample });
     toast(ok ? "링크를 복사했어요" : "복사하지 못했어요. 다시 시도해 주세요");
   }
 

@@ -137,7 +137,7 @@ export default function PeoplePage() {
         throw new Error(data?.error ?? "request_failed");
       }
       if (data.rules.length === 0) {
-        track(EVENT.naturalLanguageFailed, { reason: "no_rules" });
+        track(EVENT.naturalLanguageParseFailed, { reason: "no_rules" });
         setNlError("아래 조건 버튼으로 직접 선택해 주세요");
         setApplied({ summary: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
         return;
@@ -147,7 +147,7 @@ export default function PeoplePage() {
       const usable = data.rules.filter((r) => hasRound2 || r.type !== "only_round");
       if (usable.length < data.rules.length) notUnderstood.push("1차·2차 조건 (2차 영수증이 없어요)");
       if (usable.length === 0) {
-        track(EVENT.naturalLanguageFailed, { reason: "no_rules" });
+        track(EVENT.naturalLanguageParseFailed, { reason: "no_rules" });
         setNlError("아래 조건 버튼으로 직접 선택해 주세요");
         setApplied({ summary: [], notUnderstood, previous: draft.rules });
         return;
@@ -171,7 +171,7 @@ export default function PeoplePage() {
       // 원문은 보내지 않고 실패 원인만 보낸다. (no_rules는 위에서 이미 기록)
       const code = e instanceof Error ? e.message : "";
       if (code !== "no_rules") {
-        track(EVENT.naturalLanguageFailed, { reason: code === "request_failed" ? "request_failed" : toFailReason(code) });
+        track(EVENT.naturalLanguageParseFailed, { reason: code === "request_failed" ? "request_failed" : toFailReason(code) });
       }
       setNlError(
         code === "rate_limited" || code === "overloaded"

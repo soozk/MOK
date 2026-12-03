@@ -26,14 +26,22 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** 시스템 공유 시트. 없거나 취소되면 false */
-export async function shareNative(data: { title: string; text?: string; url: string }) {
-  if (typeof navigator === "undefined" || !navigator.share) return false;
+/**
+ * 시스템 공유 시트.
+ * - "shared": 공유가 끝났다
+ * - "cancelled": 사용자가 시트를 닫았다 (링크 복사로 넘어가지 않는다)
+ * - "unavailable": 시트를 쓸 수 없다 (복사로 대체)
+ */
+export async function shareNative(data: {
+  title: string;
+  text?: string;
+  url: string;
+}): Promise<"shared" | "cancelled" | "unavailable"> {
+  if (typeof navigator === "undefined" || !navigator.share) return "unavailable";
   try {
     await navigator.share(data);
-    return true;
+    return "shared";
   } catch (e) {
-    // 사용자가 취소한 경우도 공유 시트는 열렸으므로 true
-    return e instanceof DOMException && e.name === "AbortError";
+    return e instanceof DOMException && e.name === "AbortError" ? "cancelled" : "unavailable";
   }
 }

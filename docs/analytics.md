@@ -25,15 +25,16 @@
 | `receipt_upload_started` | 사진을 고른 직후 (인식 요청 전). "같은 사진으로 다시 시도"도 새로 센다 | `source`: camera / album<br>`receipt_round`: 1 / 2 | 촬영 vs 앨범 비율. 업로드 시작 대비 `receipt_parse_succeeded` 비율이 인식 성공률 |
 | `receipt_parse_succeeded` | 영수증 인식이 성공해 항목을 받았을 때 | `receipt_round`: 1 / 2<br>`receipt_type`: restaurant / cafe / mart / other<br>`item_count`: 항목 수<br>`duration_ms`: 걸린 시간 | 인식 성공률, 평균·p90 소요시간. `receipt_type`이 cafe·mart 비중이 크면 MOK 대상이 아닌 영수증이 많이 들어온다는 뜻 |
 | `receipt_parse_failed` | 영수증 인식이 실패했을 때 | `receipt_round`: 1 / 2<br>`reason`: missing_key / rate_limited / overloaded / unsupported / unreadable / too_large / refusal / timeout / busy / parse / upstream / network / unknown<br>`duration_ms` | 실패 원인 분포. `unreadable`이 많으면 촬영 안내 개선, `rate_limited`·`overloaded`·`timeout`이 많으면 AI 용량·모델 변경 검토, `missing_key`가 보이면 서버 설정 오류 |
-| `manual_entry` | 인식 실패 화면에서 "직접 입력하기"를 눌렀을 때 (1차·2차 모두) | 없음 | 실패했을 때 직접 입력으로 이어지는 비율(이탈 vs 폴백). 2차 영수증 실패 때는 `second_receipt_added`(manual)도 같이 기록된다 |
+| `manual_entry_selected` | 인식 실패 화면에서 "직접 입력하기"를 눌렀을 때 (1차·2차 모두) | 없음 | 실패했을 때 직접 입력으로 이어지는 비율(이탈 vs 폴백). 2차 영수증 실패 때는 `second_receipt_added`(manual)도 같이 기록된다 |
 | `second_receipt_added` | 2차 영수증을 추가했을 때. photo는 2차 사진 인식이 성공했을 때, manual은 직접 입력을 시작했을 때 | `method`: photo / manual | 1차·2차 정산 사용 비율, 2차를 사진으로 넣는지 직접 입력하는지 |
 | `item_edited` | 항목을 처음 고쳤을 때 (항목당 한 번) | `is_sample` | 인식 결과를 그대로 쓰는지 고치는지. 수정이 많으면 인식 품질 문제 |
 | `participants_added` | 참석자를 추가했을 때 (이름은 보내지 않음) | `added_count`: 이번에 추가한 수<br>`participant_count`: 추가 후 전체 인원 | 모임 규모(평균 인원), 한 번에 몇 명씩 넣는지 |
 | `condition_applied` | 조건을 적용했을 때. 칩은 켤 때만(끄는 건 기록 안 함), 말로 설명하기는 해석이 반영됐을 때 | `method`: chip / natural_language<br>`rule_count`: 이번에 적용한 규칙 수<br>`condition_types`: exclude_alcohol / exclude_food / exclude_drink / exclude_other / first_round_only / second_round_only / exempt / exclude_item | 조건 정산이 실제로 쓰이는지(핵심 가치). 어떤 조건이 많은지, 칩 vs 말로 설명하기 비율 |
-| `natural_language_failed` | 말로 설명하기가 규칙을 만들지 못했을 때 (원문은 보내지 않음) | `reason`: no_rules / request_failed / rate_limited / overloaded / timeout / … (인식 실패 원인과 같은 값) | 말로 설명하기 성공률(`condition_applied`의 natural_language 대비). `no_rules`가 많으면 프롬프트·안내 문구 개선 |
+| `natural_language_parse_failed` | 말로 설명하기가 규칙을 만들지 못했을 때 (원문은 보내지 않음) | `reason`: no_rules / request_failed / rate_limited / overloaded / timeout / … (인식 실패 원인과 같은 값) | 말로 설명하기 성공률(`condition_applied`의 natural_language 대비). `no_rules`가 많으면 프롬프트·안내 문구 개선 |
 | `result_viewed` | 결과 화면에 처음 들어왔을 때 (화면당 한 번) | `participant_count`<br>`total_range`: under_30k / 30k_50k / 50k_100k / 100k_200k / 200k_500k / over_500k<br>`is_sample` | 정산 완료까지 도달한 수(퍼널 끝). 모임 규모·금액대 분포 |
 | `rounding_changed` | 결과 화면에서 끝자리 단위를 바꿨을 때 (이미 선택된 값을 다시 누르면 기록 안 함) | `unit`: 1 / 10 / 100 | 반올림 옵션이 쓰이는지, 어떤 단위를 선호하는지 |
 | `share_clicked` | 결과 화면에서 공유 버튼을 눌렀을 때 (링크 생성 전) | `method`: web_share / link_copy<br>`is_sample` | 결과 → 공유 전환율(핵심 지표). 모바일 공유 시트 vs 링크 복사 비율 |
+| `share_completed` | 공유가 실제로 끝났을 때. Web Share가 성공으로 끝났거나 링크 복사가 성공했을 때만. 사용자가 공유 창을 닫아 취소했거나 복사에 실패하면 보내지 않는다 | `method`: web_share / link_copy<br>`is_sample` | 실제 공유 완료 수. `share_clicked` 대비 비율이 공유 이탈률(공유 창에서 취소). 공유 방식별 비중 |
 | `image_saved` | "이미지로 저장하기"를 눌렀을 때 (이미지 생성 전) | `is_sample` | 이미지 저장 수요 |
 | `share_link_opened` | 공유 링크 페이지를 열었을 때 (화면당 한 번) | `participant_count`<br>`is_sample` | 공유받은 사람이 실제로 여는 수. `share_clicked` 대비 열람 수가 공유 효과. 바이럴(받는 사람이 다시 시작)은 이후 `sample_started`·`receipt_upload_started`로 본다 |
 
@@ -50,25 +51,24 @@
 ## 주요 퍼널
 
 1. 시작: `sample_started` 또는 `receipt_upload_started`
-2. 인식: `receipt_parse_succeeded` (실패 시 `receipt_parse_failed` → `manual_entry`)
+2. 인식: `receipt_parse_succeeded` (실패 시 `receipt_parse_failed` → `manual_entry_selected`)
 3. 조건: `condition_applied`
 4. 완료: `result_viewed`
-5. 공유: `share_clicked` → `share_link_opened`
+5. 공유: `share_clicked` → `share_completed` → `share_link_opened`
 
-## 이름 규칙 점검
+## 이름 규칙
 
-규칙: 소문자_밑줄, `목적어_과거형`.
+규칙: 소문자_밑줄, `목적어_과거형`. 모든 이벤트가 이 규칙을 따릅니다.
 
-| 이벤트 | 문제 | 제안 |
-| --- | --- | --- |
-| `manual_entry` | 과거형이 아님 (`entry`는 명사) | `manual_entry_selected` |
-| `natural_language_failed` | 목적어가 모호함 (무엇이 실패했는지 이름만으로 알 수 없음) | `rules_parse_failed` 또는 `natural_language_parse_failed` (`receipt_parse_failed`와 같은 형태) |
+이름을 바꾸면 Amplitude에서 이벤트가 둘로 갈라지므로, 이미 쌓인 데이터가 있을 때는 바꾸는 날짜를 기록해 두세요.
 
-나머지 13개(`sample_started`, `receipt_upload_started`, `receipt_parse_succeeded`, `receipt_parse_failed`, `second_receipt_added`, `item_edited`, `participants_added`, `condition_applied`, `result_viewed`, `rounding_changed`, `share_clicked`, `image_saved`, `share_link_opened`)는 규칙을 따릅니다.
+| 날짜 | 변경 |
+| --- | --- |
+| 2026-12-03 | `manual_entry` → `manual_entry_selected`, `natural_language_failed` → `natural_language_parse_failed` (테스트 데이터뿐일 때 변경). `share_completed` 추가 |
 
-이름이 시점과 어긋나는 이벤트도 있습니다. 이름은 규칙에 맞지만 의미를 읽을 때 주의하세요.
+## 읽을 때 주의할 점
+
+이름은 규칙에 맞지만 기록 시점 때문에 의미를 읽을 때 주의할 이벤트입니다.
 
 - `image_saved`: 저장 버튼을 누른 시점에 기록하므로 실제 저장 성공 여부와는 다릅니다.
-- `share_clicked`: 링크 생성 전에 기록하므로 "항목이 너무 많아 링크를 만들 수 없어요"로 실패한 경우도 포함됩니다.
-
-이미 쌓인 데이터가 있는 이름을 바꾸면 Amplitude에서 이벤트가 둘로 갈라집니다. 바꾼다면 바꾸는 날짜를 기록해 두세요.
+- `share_clicked`: 링크 생성 전에 기록하므로 "항목이 너무 많아 링크를 만들 수 없어요"로 실패한 경우도 포함됩니다. 실제로 공유가 끝난 수는 `share_completed`로 봅니다.
