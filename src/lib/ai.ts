@@ -92,6 +92,7 @@ async function generateJson<T>(
 
 const ReceiptSchema = z.object({
   storeName: z.string(),
+  receipt_type: z.enum(["restaurant", "cafe", "mart", "other"]).catch("other"),
   items: z.array(
     z.object({
       name: z.string(),
@@ -108,9 +109,10 @@ export type ReceiptOutput = z.infer<typeof ReceiptSchema>;
 const RECEIPT_PROMPT = `한국 음식점·술집 영수증 사진입니다. 영수증에 적힌 내용만 읽어서 JSON으로 돌려주세요.
 
 - storeName: 상호명. 안 보이면 빈 문자열.
+- receipt_type: 가게 종류. 식당·술집·고깃집·포차 등은 "restaurant", 카페·커피전문점·디저트·베이커리는 "cafe", 마트·편의점·슈퍼·생활용품점은 "mart", 어디에도 맞지 않거나 알 수 없으면 "other".
 - items: 주문 항목을 영수증 순서대로. 금액은 원 단위 정수.
   - quantity, unitPrice, totalPrice는 영수증에 적힌 값. 단가가 없으면 totalPrice / quantity.
-  - category: 소주·맥주·막걸리·와인·하이볼·사케 등 주류는 "alcohol", 콜라·사이다·주스·커피 등 무알코올 음료는 "drink", 음식은 "food", 그 외는 "other".
+  - category: 소주·맥주·막걸리·와인·하이볼·사케 등 주류는 "alcohol", 콜라·사이다·주스·커피 등 무알코올 음료는 "drink", 음식은 "food", 음식·술·음료가 아닌 항목(생활용품, 봉투, 휴지 등)은 "other".
   - 부가세·봉사료가 합계와 별도로 더해져 있으면 각각 항목으로 넣고 category는 "other".
   - 할인·쿠폰은 음수 totalPrice로, 서비스로 나온 메뉴는 0원으로 넣는다.
   - 소계·합계·받을금액·카드승인 정보·과세물품가액처럼 합계에 이미 포함된 줄은 넣지 않는다.
@@ -121,6 +123,7 @@ const RECEIPT_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
   properties: {
     storeName: { type: Type.STRING },
+    receipt_type: { type: Type.STRING, enum: ["restaurant", "cafe", "mart", "other"] },
     items: {
       type: Type.ARRAY,
       items: {
@@ -137,7 +140,7 @@ const RECEIPT_RESPONSE_SCHEMA = {
     },
     total: { type: Type.NUMBER },
   },
-  required: ["storeName", "items", "total"],
+  required: ["storeName", "receipt_type", "items", "total"],
 };
 
 export async function recognizeReceipt(

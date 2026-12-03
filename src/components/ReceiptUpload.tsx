@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { ImageError, prepareReceiptImage } from "@/lib/image";
 import { EVENT, toFailReason, track } from "@/lib/analytics";
-import type { RecognizedReceipt } from "@/lib/types";
+import { RECEIPT_TYPES, type RecognizedReceipt } from "@/lib/types";
 import { Alert, Button, CameraIcon, ImageIcon, XIcon } from "./ui";
 
 type Phase =
@@ -96,11 +96,15 @@ export function useReceiptUpload(opts: {
       }
       track(EVENT.receiptParseSucceeded, {
         receipt_round: round,
+        receipt_type: RECEIPT_TYPES.includes(data.receipt_type) ? data.receipt_type : "other",
         item_count: Array.isArray(data.items) ? data.items.length : 0,
         duration_ms: Math.round(performance.now() - startedAt.current),
       });
       setPhase({ kind: "idle" });
-      opts.onRecognized(data as RecognizedReceipt);
+      opts.onRecognized({
+        ...data,
+        receipt_type: RECEIPT_TYPES.includes(data.receipt_type) ? data.receipt_type : "other",
+      } as RecognizedReceipt);
     } catch (e) {
       console.error("[recognize] 오류", e);
       if (e instanceof DOMException && e.name === "AbortError") fail("timeout");

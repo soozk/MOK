@@ -1,9 +1,13 @@
 export type Category = "food" | "alcohol" | "drink" | "other";
 export type Round = 1 | 2;
+/** 영수증 가게 종류 (AI가 판단). cafe일 때만 안내를 보여준다. */
+export type ReceiptType = "restaurant" | "cafe" | "mart" | "other";
+export const RECEIPT_TYPES: readonly ReceiptType[] = ["restaurant", "cafe", "mart", "other"];
 
 /** AI가 영수증에서 읽어 오는 형태 (PRD 5.1) */
 export interface RecognizedReceipt {
   storeName: string;
+  receipt_type: ReceiptType;
   items: {
     name: string;
     quantity: number;
@@ -53,6 +57,8 @@ export interface Account {
 export interface Draft {
   title: string;
   storeName: string;
+  /** 첫 영수증의 가게 종류. 직접 입력·샘플이면 없음 */
+  receiptType?: ReceiptType;
   /** 영수증에 찍힌 합계. 직접 입력이면 null */
   receiptTotals: Partial<Record<Round, number | null>>;
   items: Item[];

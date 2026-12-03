@@ -107,6 +107,12 @@ export default function ItemsPage() {
         title={draft.items.length ? "항목이 맞는지 확인해 주세요" : "항목을 입력해 주세요"}
       />
 
+      {draft.receiptType === "cafe" && (
+        <p className="mb-5 text-[13px] leading-relaxed text-label">
+          각자 주문한 영수증이라면 각자 시킨 금액만 보내면 돼요. MOK은 술, 1차·2차처럼 조건이 있는 모임 정산에 맞춰져 있어요.
+        </p>
+      )}
+
       {/* 합계: 박스 없이 라벨 아래에 금액 */}
       <div className="mb-6">
         <p className="text-[14px] text-label">항목 합계</p>

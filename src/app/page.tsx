@@ -16,6 +16,7 @@ export default function Home() {
     onRecognized: (receipt) => {
       resetDraft({
         storeName: receipt.storeName,
+        receiptType: receipt.receipt_type,
         title: receipt.storeName,
         receiptTotals: { 1: receipt.total || null },
         items: receiptToItems(receipt, 1),

@@ -8,7 +8,7 @@
  * - 배포 환경은 모든 이벤트에 app_env 속성(production / preview / development)으로 구분한다.
  */
 import type * as AmplitudeSdk from "@amplitude/analytics-browser";
-import type { Rule } from "./types";
+import type { ReceiptType, Rule } from "./types";
 
 /* ------------------------------------------------------------------ */
 /* 이벤트 이름 (한 곳에서만 관리)                                        */
@@ -91,7 +91,7 @@ type Round = 1 | 2;
 
 interface EventMap {
   receipt_upload_started: { source: "camera" | "album"; receipt_round: Round };
-  receipt_parse_succeeded: { receipt_round: Round; item_count: number; duration_ms: number };
+  receipt_parse_succeeded: { receipt_round: Round; receipt_type: ReceiptType; item_count: number; duration_ms: number };
   receipt_parse_failed: { receipt_round: Round; reason: FailReason; duration_ms: number };
   second_receipt_added: { method: "photo" | "manual" };
   participants_added: { added_count: number; participant_count: number };
