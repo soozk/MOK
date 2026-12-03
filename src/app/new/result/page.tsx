@@ -134,7 +134,7 @@ export default function ResultPage() {
         step={3}
         backHref="/new/people"
         title="각자의 몫을 계산했어요"
-        description="이름을 누르면 계산 근거를 볼 수 있어요"
+        description="이름을 누르면 내 정산 내역을 볼 수 있어요"
       />
 
       <div className="mb-4">

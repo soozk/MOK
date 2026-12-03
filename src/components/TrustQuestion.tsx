@@ -7,7 +7,7 @@ import { TextButton } from "@/components/ui";
 const REASONS: { value: TrustReason; label: string }[] = [
   { value: "amount_off", label: "금액이 이상해요" },
   { value: "condition_missing", label: "조건이 반영 안 됐어요" },
-  { value: "basis_not_found", label: "근거를 못 찾겠어요" },
+  { value: "basis_not_found", label: "정산 내역을 못 찾겠어요" },
 ];
 
 /** 결과 화면의 사람별 정산 카드 아래에 놓는 작은 질문. 답은 한 번만 기록하고, 자유 입력은 받지 않는다. */

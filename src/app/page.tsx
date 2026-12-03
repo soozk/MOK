@@ -57,7 +57,7 @@ export default function Home() {
         <p className="mt-4 text-[16px] leading-relaxed text-body">
           술 안 마신 사람, 2차만 온 사람까지.
           <br />
-          AI가 항목을 읽고 계산 근거까지 보여드려요
+          AI가 항목을 읽고 정산 내역까지 보여드려요
         </p>
 
         <ReceiptPreview />

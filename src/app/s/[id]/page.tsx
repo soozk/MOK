@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         ? "이미 정산이 끝났어요"
         : "정산 링크를 찾을 수 없어요";
   const description =
-    r.status === "ok" ? "내 몫을 확인해 보세요" : SITE_TITLE;
+    r.status === "ok" ? "내 몫과 정산 내역을 확인해요" : SITE_TITLE;
   return {
     title: { absolute: title },
     description,
