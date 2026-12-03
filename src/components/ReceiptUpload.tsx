@@ -6,7 +6,7 @@ import { EVENT, aiProps, toFailReason, track } from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
 import { RECEIPT_TYPES, type RecognizedReceipt } from "@/lib/types";
-import { Alert, Button, CameraIcon, ImageIcon, XIcon } from "./ui";
+import { Alert, Button, CameraIcon, ImageIcon, TextButton, XIcon } from "./ui";
 
 type Phase =
   | { kind: "idle" }
@@ -14,22 +14,28 @@ type Phase =
   | { kind: "loading"; step: "prepare" | "read" }
   | { kind: "error"; message: string; retryable: boolean };
 
-/** 서버·브라우저 오류 종류별 안내 문구. retryable이면 같은 사진으로 다시 시도할 수 있다. */
+/** 사진 문제로 보는 오류: 영수증이 아니거나, 흐리거나, 항목을 하나도 찾지 못한 경우 (서버가 항목 0개면 unreadable로 돌려준다) */
+const PHOTO_PROBLEM_MESSAGE = "사진에서 영수증을 읽기 어려워요. 영수증 전체가 밝게 나오도록 다시 찍어 주세요";
+
+/**
+ * 오류 종류별 안내 문구. unreadable만 사진 문제로 안내하고, 그 밖의 모든 오류는 AI_BUSY_MESSAGE를 보여준다.
+ * (이벤트의 reason 값은 이 문구와 상관없이 오류 종류 그대로 기록한다.)
+ * retryable이면 같은 사진으로 다시 시도할 수 있다.
+ */
 const ERRORS: Record<string, { message: string; retryable: boolean }> = {
-  unreadable: { message: "사진이 너무 흐리거나 영수증이 안 보여요. 밝은 곳에서 영수증 전체가 나오게 다시 찍어 주세요.", retryable: false },
-  unsupported: { message: "지원하지 않는 형식이에요. 사진(JPG, PNG)으로 다시 올려 주세요.", retryable: false },
-  too_large: { message: "사진 용량이 너무 커요. 다시 찍어 주세요.", retryable: false },
-  refusal: { message: "이 사진은 읽을 수 없어요. 다른 사진으로 해 볼까요?", retryable: false },
-  missing_key: { message: "지금은 영수증을 읽을 수 없어요", retryable: false },
+  unreadable: { message: PHOTO_PROBLEM_MESSAGE, retryable: false },
+  unsupported: { message: AI_BUSY_MESSAGE, retryable: false },
+  too_large: { message: AI_BUSY_MESSAGE, retryable: false },
+  refusal: { message: AI_BUSY_MESSAGE, retryable: false },
+  missing_key: { message: AI_BUSY_MESSAGE, retryable: false },
   overloaded: { message: AI_BUSY_MESSAGE, retryable: true },
   rate_limited: { message: AI_BUSY_MESSAGE, retryable: true },
-  // 서버가 재시도·다른 모델까지 해 본 뒤에도 안 될 때(과부하·시간 초과)는 같은 안내를 보여준다.
   timeout: { message: AI_BUSY_MESSAGE, retryable: true },
-  busy: { message: "지금 요청이 많아요. 잠시 후 다시 시도해 주세요.", retryable: true },
-  parse: { message: "잠시 후 다시 시도해 주세요.", retryable: true },
-  upstream: { message: "잠시 후 다시 시도해 주세요.", retryable: true },
-  network: { message: "인터넷 연결을 확인하고 다시 시도해 주세요.", retryable: true },
-  default: { message: "영수증을 읽지 못했어요. 잠시 후 다시 시도하거나 직접 입력해 주세요.", retryable: true },
+  busy: { message: AI_BUSY_MESSAGE, retryable: true },
+  parse: { message: AI_BUSY_MESSAGE, retryable: true },
+  upstream: { message: AI_BUSY_MESSAGE, retryable: true },
+  network: { message: AI_BUSY_MESSAGE, retryable: true },
+  default: { message: AI_BUSY_MESSAGE, retryable: true },
 };
 
 /**
@@ -233,8 +239,7 @@ export function useReceiptUpload(opts: {
                       같은 사진으로 다시 시도
                     </Button>
                   )}
-                  <Button
-                    variant="secondary"
+                  <TextButton
                     onClick={() => {
                       setPhase({ kind: "idle" });
                       track(EVENT.manualEntrySelected, {});
@@ -242,7 +247,7 @@ export function useReceiptUpload(opts: {
                     }}
                   >
                     직접 입력하기
-                  </Button>
+                  </TextButton>
                 </div>
               </div>
             )}
