@@ -42,6 +42,8 @@ export default function PeoplePage() {
   const [applied, setApplied] = useState<Applied | null>(null);
   const [nlError, setNlError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** 말로 설명하기 요청이 진행 중인지. 연속으로 눌러도 한 번만 실행되고 이벤트도 한 번만 기록된다. */
+  const interpreting = useRef(false);
 
   if (!draft) return <DraftSkeleton />;
 
@@ -113,7 +115,8 @@ export default function PeoplePage() {
   /* ---------- 말로 설명하기 ---------- */
 
   async function interpret() {
-    if (!text.trim() || !draft) return;
+    if (!text.trim() || !draft || interpreting.current) return;
+    interpreting.current = true;
     setLoading(true);
     setNlError(null);
     setApplied(null);
@@ -181,6 +184,7 @@ export default function PeoplePage() {
             : "아래 조건 버튼으로 직접 선택해 주세요",
       );
     } finally {
+      interpreting.current = false;
       setLoading(false);
     }
   }
