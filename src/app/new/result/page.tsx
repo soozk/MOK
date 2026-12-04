@@ -168,6 +168,7 @@ function ResultScreen() {
               track(EVENT.breakdownOpened, {
                 is_payer: p.isOrganizer,
                 has_condition: draft.rules.some((r) => r.participantId === p.participantId),
+                is_sample: draft.isSample,
               })
             }
           />
@@ -175,7 +176,7 @@ function ResultScreen() {
       </ul>
 
       <div className="mt-4">
-        <TrustQuestion />
+        <TrustQuestion isSample={draft.isSample} />
       </div>
 
       <section className="mt-6" aria-labelledby="rounding-title">
@@ -196,7 +197,7 @@ function ResultScreen() {
                 role="radio"
                 aria-checked={on}
                 onClick={() => {
-                  if (!on) track(EVENT.roundingChanged, { unit: o.unit });
+                  if (!on) track(EVENT.roundingChanged, { unit: o.unit, is_sample: draft.isSample });
                   update((d) => ({ ...d, rounding: { unit: o.unit } }));
                 }}
                 className={`min-h-11 rounded-xl text-[14px] font-semibold transition-colors ${

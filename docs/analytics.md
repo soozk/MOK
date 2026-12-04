@@ -33,14 +33,14 @@
 | `condition_applied` | 조건을 적용했을 때. 칩은 켤 때만(끄는 건 기록 안 함), 말로 설명하기는 해석이 반영됐을 때 | `method`: chip / natural_language<br>`rule_count`: 이번에 적용한 규칙 수<br>`condition_types`: exclude_alcohol / exclude_food / exclude_drink / exclude_other / first_round_only / second_round_only / exempt / exclude_item | 조건 정산이 실제로 쓰이는지(핵심 가치). 어떤 조건이 많은지, 칩 vs 말로 설명하기 비율 |
 | `natural_language_parse_failed` | 말로 설명하기에서 실패·이해 못 함 안내("아래 조건 버튼으로 직접 선택해 주세요")가 뜰 때마다 시도당 한 번 (원문은 보내지 않음) | `reason`: no_rules(규칙을 하나도 못 만듦) / not_understood(일부만 이해. 적용된 부분은 `condition_applied`도 기록) / round_unavailable(1차·2차 조건인데 2차 영수증이 없음) / request_failed / rate_limited / overloaded / timeout / … (인식 실패 원인과 같은 값) | 말로 설명하기 성공률(`condition_applied`의 natural_language 대비). `no_rules`·`not_understood`가 많으면 프롬프트·안내 문구 개선. `not_understood`는 참석자 이름이 목록과 달라서 못 찾은 경우가 많다 |
 | `result_viewed` | 결과 화면에 처음 들어왔을 때 (화면당 한 번) | `participant_count`<br>`total_range`: under_30k / 30k_50k / 50k_100k / 100k_200k / 200k_500k / over_500k<br>`is_sample` | 정산 완료까지 도달한 수(퍼널 끝). 모임 규모·금액대 분포 |
-| `rounding_changed` | 결과 화면에서 끝자리 단위를 바꿨을 때 (이미 선택된 값을 다시 누르면 기록 안 함) | `unit`: 1 / 10 / 100 | 반올림 옵션이 쓰이는지, 어떤 단위를 선호하는지 |
+| `rounding_changed` | 결과 화면에서 끝자리 단위를 바꿨을 때 (이미 선택된 값을 다시 누르면 기록 안 함) | `unit`: 1 / 10 / 100<br>`is_sample` | 반올림 옵션이 쓰이는지, 어떤 단위를 선호하는지 |
 | `share_clicked` | 결과 화면에서 공유 버튼을 눌렀을 때 (링크 생성 전) | `method`: web_share / link_copy<br>`is_sample` | 결과 → 공유 전환율(핵심 지표). 모바일 공유 시트 vs 링크 복사 비율 |
 | `share_completed` | 공유가 실제로 끝났을 때. Web Share가 성공으로 끝났거나 링크 복사가 성공했을 때만. 사용자가 공유 창을 닫아 취소했거나 복사에 실패하면 보내지 않는다 | `method`: web_share / link_copy<br>`is_sample` | 실제 공유 완료 수. `share_clicked` 대비 비율이 공유 이탈률(공유 창에서 취소). 공유 방식별 비중 |
 | `image_saved` | "이미지로 저장하기"를 눌렀을 때 (이미지 생성 전) | `is_sample` | 이미지 저장 수요 |
 | `share_link_opened` | 공유 링크 페이지를 열었을 때 (화면당 한 번) | `participant_count`<br>`is_sample` | 공유받은 사람이 실제로 여는 수. `share_clicked` 대비 열람 수가 공유 효과. 바이럴(받는 사람이 다시 시작)은 이후 `sample_started`·`receipt_upload_started`로 본다 |
 | `share_page_cta_clicked` | 공유 페이지(`/s/…`) 맨 아래 "MOK으로 나도 정산하기" 버튼을 눌렀을 때 (홈으로 이동하기 직전) | `is_sample` | 공유받은 사람이 MOK을 직접 써 보려는 전환. `share_link_opened` 대비 비율이 바이럴 효과. 이후 `sample_started`·`receipt_upload_started`로 실제 사용까지 이어지는지 본다 |
-| `breakdown_opened` | 결과 화면에서 참석자 이름 카드를 눌러 계산 근거를 펼칠 때 (닫을 때는 보내지 않음. 공유 페이지에서는 보내지 않음) | `is_payer`: 총무인지<br>`has_condition`: 그 사람에게 조건이 적용돼 있는지 | 계산 근거를 실제로 열어 보는 비율(결과 화면 `result_viewed` 대비). 조건이 있는 사람(`has_condition`=true)의 근거를 더 많이 여는지 보면, 조건 정산의 결과를 검증하려는 수요를 알 수 있다 |
-| `result_trust_rated` | 결과 화면의 "이 계산, 믿을 만한가요?"에 답했을 때 (화면당 한 번). "잘 모르겠어요"는 이유까지 고른 뒤에 기록 | `answer`: yes / unsure<br>`reason`(unsure일 때만): amount_off(금액이 이상해요) / condition_missing(조건이 반영 안 됐어요) / basis_not_found(정산 내역을 못 찾겠어요) | `yes` 비율이 "믿을 만하다고 느끼는" 정도. `unsure`의 reason 분포로 개선 방향을 정한다: amount_off는 계산·반올림 설명, condition_missing은 말로 설명하기·칩 확인, basis_not_found는 근거 펼치기 발견성. 답하지 않은 사람은 기록되지 않으므로 `result_viewed` 대비 응답률도 같이 본다 |
+| `breakdown_opened` | 결과 화면에서 참석자 이름 카드를 눌러 계산 근거를 펼칠 때 (닫을 때는 보내지 않음. 공유 페이지에서는 보내지 않음) | `is_payer`: 총무인지<br>`has_condition`: 그 사람에게 조건이 적용돼 있는지<br>`is_sample` | 계산 근거를 실제로 열어 보는 비율(결과 화면 `result_viewed` 대비). 조건이 있는 사람(`has_condition`=true)의 근거를 더 많이 여는지 보면, 조건 정산의 결과를 검증하려는 수요를 알 수 있다 |
+| `result_trust_rated` | 결과 화면의 "이 계산, 믿을 만한가요?"에 답했을 때 (화면당 한 번). "잘 모르겠어요"는 이유까지 고른 뒤에 기록 | `answer`: yes / unsure<br>`reason`(unsure일 때만): amount_off(금액이 이상해요) / condition_missing(조건이 반영 안 됐어요) / basis_not_found(정산 내역을 못 찾겠어요)<br>`is_sample` | `yes` 비율이 "믿을 만하다고 느끼는" 정도. `unsure`의 reason 분포로 개선 방향을 정한다: amount_off는 계산·반올림 설명, condition_missing은 말로 설명하기·칩 확인, basis_not_found는 근거 펼치기 발견성. 답하지 않은 사람은 기록되지 않으므로 `result_viewed` 대비 응답률도 같이 본다 |
 
 ## 자동 수집 이벤트 (Amplitude SDK)
 
@@ -73,6 +73,7 @@
 | 2026-12-03 | `breakdown_opened`, `result_trust_rated` 추가 |
 | 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
 | 2026-12-04 | `formInteractions` 자동 수집을 꺼서 `[Amplitude] Form Started` / `Form Submitted`가 더 이상 들어오지 않음 (`[Amplitude] Element Changed`·`Element Clicked`는 `elementInteractions`가 꺼져 있으므로 새로 들어오지 않아야 함) |
+| 2026-12-05 | `rounding_changed`, `breakdown_opened`, `result_trust_rated`에 `is_sample` 추가. 이 날짜 이전 데이터에는 이 속성이 없어 샘플/실제 구분이 안 됨 (`result_viewed`는 원래 있음) |
 
 ## 읽을 때 주의할 점
 

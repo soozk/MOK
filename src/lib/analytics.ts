@@ -135,13 +135,13 @@ interface EventMap {
   } & AiProps;
   natural_language_parse_failed: { reason: NaturalLanguageFailReason } & AiProps;
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
-  rounding_changed: { unit: 1 | 10 | 100 };
+  rounding_changed: { unit: 1 | 10 | 100; is_sample: boolean };
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };
   share_completed: { method: "web_share" | "link_copy"; is_sample: boolean };
   share_link_opened: { participant_count: number; is_sample: boolean };
   share_page_cta_clicked: { is_sample: boolean };
-  breakdown_opened: { is_payer: boolean; has_condition: boolean };
-  result_trust_rated: { answer: "yes" } | { answer: "unsure"; reason: TrustReason };
+  breakdown_opened: { is_payer: boolean; has_condition: boolean; is_sample: boolean };
+  result_trust_rated: ({ answer: "yes" } | { answer: "unsure"; reason: TrustReason }) & { is_sample: boolean };
   sample_started: Record<string, never>;
   manual_entry_selected: Record<string, never>;
   item_edited: { is_sample: boolean };

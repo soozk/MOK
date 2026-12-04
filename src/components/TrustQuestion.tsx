@@ -11,15 +11,15 @@ const REASONS: { value: TrustReason; label: string }[] = [
 ];
 
 /** 결과 화면의 사람별 정산 카드 아래에 놓는 작은 질문. 답은 한 번만 기록하고, 자유 입력은 받지 않는다. */
-export function TrustQuestion() {
+export function TrustQuestion({ isSample }: { isSample: boolean }) {
   const [phase, setPhase] = useState<"ask" | "reason" | "done">("ask");
   const sent = useRef(false);
 
   const rate = (answer: "yes" | "unsure", reason?: TrustReason) => {
     if (sent.current) return;
     sent.current = true;
-    if (answer === "yes") track(EVENT.resultTrustRated, { answer });
-    else track(EVENT.resultTrustRated, { answer, reason: reason! });
+    if (answer === "yes") track(EVENT.resultTrustRated, { answer, is_sample: isSample });
+    else track(EVENT.resultTrustRated, { answer, reason: reason!, is_sample: isSample });
     setPhase("done");
   };
 
