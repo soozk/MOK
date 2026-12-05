@@ -32,14 +32,11 @@ export async function copyText(text: string): Promise<boolean> {
  * - "cancelled": 사용자가 시트를 닫았다 (링크 복사로 넘어가지 않는다)
  * - "unavailable": 시트를 쓸 수 없다 (복사로 대체)
  */
-export async function shareNative(data: {
-  title: string;
-  text?: string;
-  url: string;
-}): Promise<"shared" | "cancelled" | "unavailable"> {
+export async function shareNative(url: string): Promise<"shared" | "cancelled" | "unavailable"> {
   if (typeof navigator === "undefined" || !navigator.share) return "unavailable";
   try {
-    await navigator.share(data);
+    // title·text를 같이 넘기면 카카오톡이 링크 말풍선 뒤에 별도 말풍선으로 보내므로 url만 넘긴다.
+    await navigator.share({ url });
     return "shared";
   } catch (e) {
     return e instanceof DOMException && e.name === "AbortError" ? "cancelled" : "unavailable";

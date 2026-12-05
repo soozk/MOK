@@ -82,7 +82,7 @@ function ResultScreen() {
       toast("항목이 너무 많아 링크를 만들 수 없어요");
       return;
     }
-    const shared = await shareNative({ title: `${title} 정산이 도착했어요`, text: "내 몫 확인하기", url });
+    const shared = await shareNative(url);
     if (shared === "shared") {
       track(EVENT.shareCompleted, { method: "web_share", is_sample: draft!.isSample });
       return;
