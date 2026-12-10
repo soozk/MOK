@@ -9,6 +9,7 @@ import { PersonCard } from "@/components/PersonCard";
 import { TrustQuestion } from "@/components/TrustQuestion";
 import { useToast } from "@/components/Toast";
 import { useDraft } from "@/lib/draft-store";
+import { resultStepRedirect } from "@/lib/flow-guard";
 import { calculate, roundsOf } from "@/lib/calc";
 import { organizerRoundingNote, won } from "@/lib/format";
 import { copyText, shareNative } from "@/lib/clipboard";
@@ -36,8 +37,14 @@ function ResultScreen() {
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const viewed = useRef(false);
 
+  // 참석자 화면의 "결과 보기"가 켜지는 조건을 채우지 못한 상태(새로고침·뒤로 가기·주소 직접 입력·저장된 상태 복원)면 돌려보낸다.
+  const redirectTo = draft ? resultStepRedirect(draft) : null;
   useEffect(() => {
-    if (draft && !viewed.current) {
+    if (redirectTo) router.replace(redirectTo);
+  }, [redirectTo, router]);
+
+  useEffect(() => {
+    if (draft && !redirectTo && !viewed.current) {
       viewed.current = true;
       track(EVENT.resultViewed, {
         participant_count: draft.participants.length,
@@ -45,9 +52,9 @@ function ResultScreen() {
         is_sample: draft.isSample,
       });
     }
-  }, [draft]);
+  }, [draft, redirectTo]);
 
-  if (!draft) return <DraftSkeleton />;
+  if (!draft || redirectTo) return <DraftSkeleton />;
 
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
   const showRounds = roundsOf(draft.items).includes(2);

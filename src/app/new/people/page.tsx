@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   EVENT,
@@ -16,6 +16,7 @@ import { useSlowNotice } from "@/lib/use-slow-notice";
 import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
+import { peopleStepRedirect } from "@/lib/flow-guard";
 import { calculate, roundsOf } from "@/lib/calc";
 import { describeRejected, describeRule, newId } from "@/lib/format";
 import type { RejectedRule } from "@/lib/sanitize-rules";
@@ -65,7 +66,13 @@ function PeopleScreen() {
   const interpreting = useRef(false);
   const slow = useSlowNotice(loading);
 
-  if (!draft) return <DraftSkeleton />;
+  // 항목 확인을 마치지 않은 상태(새로고침·뒤로 가기·주소 직접 입력)로 열리면 항목 확인으로 돌려보낸다.
+  const redirectTo = draft ? peopleStepRedirect(draft) : null;
+  useEffect(() => {
+    if (redirectTo) router.replace(redirectTo);
+  }, [redirectTo, router]);
+
+  if (!draft || redirectTo) return <DraftSkeleton />;
 
   const names = draft.participants.map((p) => p.name.trim());
   const duplicates = new Set(names.filter((n, i) => n && names.indexOf(n) !== i));

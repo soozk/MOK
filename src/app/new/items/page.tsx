@@ -18,6 +18,7 @@ import {
 } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { receiptToItems, useDraft } from "@/lib/draft-store";
+import { itemsAreReady } from "@/lib/flow-guard";
 import { classifyItem, itemsTotal, roundsOf } from "@/lib/calc";
 import { CATEGORY_LABEL, newId, num, won } from "@/lib/format";
 import { EVENT, track } from "@/lib/analytics";
@@ -262,8 +263,11 @@ function ItemsScreen() {
 
       <BottomCTA>
         {invalid && <p className="text-center text-[13px] text-warn">이름이 빈 항목이 있어요</p>}
+        {!invalid && draft.items.length > 0 && total <= 0 && (
+          <p className="text-center text-[13px] text-warn">총 금액이 0원이에요 · 항목 금액을 넣어 주세요</p>
+        )}
         <Button
-          disabled={draft.items.length === 0 || invalid}
+          disabled={!itemsAreReady(draft)}
           onClick={() => router.push("/new/people")}
         >
           다음
