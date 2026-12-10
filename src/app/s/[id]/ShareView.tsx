@@ -81,21 +81,27 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
             />
           </ul>
 
-          {s.account && !me.isOrganizer && me.amount > 0 && (
-            <div className="mt-5 rounded-2xl border border-line p-4">
-              <p className="text-[13px] text-label">보낼 곳</p>
-              <p className="tnum mt-1 text-[17px] font-semibold text-ink">
-                {s.account.bank} {s.account.number}
-              </p>
-              {s.account.holder && <p className="text-[14px] text-body">{s.account.holder}</p>}
-              <Button variant="secondary" className="mt-3" onClick={copyAccount}>
-                계좌번호 복사하기
-              </Button>
-            </div>
-          )}
           {me.isOrganizer && (
-            <p className="mt-4 text-[14px] text-label">총무님은 먼저 결제했으니 따로 보낼 곳이 없어요.</p>
+            <p className="mt-4 text-[14px] text-label">총무님은 먼저 결제했으니 따로 보낼 필요가 없어요.</p>
           )}
+        </section>
+      )}
+
+      {/* 이름을 고르기 전에도 보이는 카드. 계좌를 입력하지 않은 정산이면 숨긴다. 순서: 이름 선택 → (선택 시) 내 몫 → 보낼 곳 */}
+      {s.account && (
+        <section className="mt-6" aria-labelledby="account-title">
+          <div className="rounded-2xl border border-line p-4">
+            <h2 id="account-title" className="text-[13px] font-normal text-label">
+              보낼 곳
+            </h2>
+            <p className="tnum mt-1 text-[17px] font-semibold text-ink">
+              {s.account.bank} {s.account.number}
+            </p>
+            {s.account.holder && <p className="text-[14px] text-body">{s.account.holder}</p>}
+            <Button variant="secondary" className="mt-3" onClick={copyAccount}>
+              계좌번호 복사하기
+            </Button>
+          </div>
         </section>
       )}
 
