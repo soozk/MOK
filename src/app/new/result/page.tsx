@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomCTA, Button, Check, Label, StepHeader, TextButton, XIcon, inputClass } from "@/components/ui";
+import { BankField } from "@/components/BankField";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { PersonCard } from "@/components/PersonCard";
 import { TrustQuestion } from "@/components/TrustQuestion";
@@ -224,7 +225,7 @@ function ResultScreen() {
         <div className="grid grid-cols-[1fr_1fr] gap-2">
           <div>
             <Label htmlFor="bank">은행</Label>
-            <input id="bank" className={inputClass} placeholder="토스뱅크" maxLength={20} value={draft.account.bank} onChange={(e) => setAccount("bank", e.target.value)} />
+            <BankField value={draft.account.bank} onChange={(bank) => setAccount("bank", bank)} />
           </div>
           <div>
             <Label htmlFor="holder">예금주</Label>
