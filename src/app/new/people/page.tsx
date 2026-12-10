@@ -20,23 +20,9 @@ import { calculate, roundsOf } from "@/lib/calc";
 import { describeRejected, describeRule, newId } from "@/lib/format";
 import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
+import { addRule, replaceNlRules, sameRule } from "@/lib/nl-rules";
+import { nextBlocker } from "@/lib/next-blocker";
 import type { Rule } from "@/lib/types";
-
-const sameRule = (a: Rule, b: Rule) =>
-  a.participantId === b.participantId && a.type === b.type && a.value === b.value;
-
-/** 규칙 추가. only_round는 한 사람당 하나만 유지(1차만·2차만은 동시에 못 고름), 빼고 나누기를 켜면 차수 조건은 해제 */
-function addRule(rules: Rule[], rule: Rule): Rule[] {
-  let next = rules;
-  if (rule.type === "only_round") {
-    next = next.filter((r) => !(r.participantId === rule.participantId && r.type === "only_round"));
-  }
-  if (rule.type === "exempt") {
-    next = next.filter((r) => !(r.participantId === rule.participantId && r.type === "only_round"));
-  }
-  if (next.some((r) => sameRule(r, rule))) return next;
-  return [...next, rule];
-}
 
 /** 말로 설명하기를 방금 적용한 결과. 규칙은 이미 draft에 들어가 있고, 화면은 이 중 아직 남아 있는 규칙만 보여 준다. */
 interface Applied {
@@ -62,8 +48,10 @@ function PeopleScreen() {
   const [applied, setApplied] = useState<Applied | null>(null);
   /** 직전 시도가 규칙 0개 / 일부만 반영으로 끝났는지 (다시 시도했을 때 이벤트를 구분하는 데 쓴다) */
   const lastOutcome = useRef<"zero_rules" | "partial" | null>(null);
-  /** 말로 설명하기를 한 번이라도 시도했는지 (규칙 0개로 결과로 넘어가는 걸 막는 데 쓴다) */
-  const [nlAttempted, setNlAttempted] = useState(false);
+  /** 마지막으로 적용한(응답을 받은) 문장. 이후 문장이 바뀌었을 때만 결과 보기 가드를 띄운다. 아직 응답을 받은 적이 없으면 null */
+  const [lastApplied, setLastApplied] = useState<string | null>(null);
+  /** 말로 설명하기로 들어간 규칙. 다시 적용하면 이 규칙만 새 결과로 바꾸고, 칩으로 직접 켠 조건은 유지한다. */
+  const nlOwned = useRef<Rule[]>([]);
   /** "결과 보기"를 눌렀을 때 먼저 확인이 필요한 경우 */
   const [guard, setGuard] = useState<"unapplied" | "zero" | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -84,8 +72,6 @@ function PeopleScreen() {
   const hasEmpty = names.some((n) => !n);
   const hasRound2 = roundsOf(draft.items).includes(2);
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
-  const itemWarnings = result.warnings.filter((w) => w.type === "item_without_payers");
-  const emptyRounds = result.warnings.flatMap((w) => (w.type === "round_without_attendees" ? [w.round] : []));
 
   // 요약은 현재 참석자 기준으로 만든다. 없는 사람의 이름은 나오지 않는다.
   const appliedRules = applied ? applied.rules.filter((r) => draft.rules.some((x) => sameRule(x, r))) : [];
@@ -93,6 +79,7 @@ function PeopleScreen() {
   const setRules = (fn: (rules: Rule[]) => Rule[]) => update((d) => ({ ...d, rules: fn(d.rules) }));
   const has = (rule: Rule) => draft.rules.some((r) => sameRule(r, rule));
   const toggle = (rule: Rule) => {
+    nlOwned.current = nlOwned.current.filter((r) => !sameRule(r, rule)); // 칩으로 만지면 사용자 조건이 된다
     // 조건을 새로 켤 때만 기록 (끄는 건 기록하지 않음)
     if (!has(rule)) {
       track(EVENT.conditionApplied, {
@@ -162,7 +149,6 @@ function PeopleScreen() {
     setNlRetryable(false);
     setApplied(null);
     setGuard(null);
-    setNlAttempted(true);
     // 직전 시도가 0개·일부 반영으로 끝났다면 이번은 다시 쓴 것이다.
     if (lastOutcome.current) track(EVENT.rulesInputRetried, { trigger: lastOutcome.current, is_sample: draft.isSample });
     lastOutcome.current = null;
@@ -204,7 +190,13 @@ function PeopleScreen() {
       const rejected = data.rejected ?? [];
       const reasons = [...new Set(rejected.map((r) => r.reason))];
       if (rules.length > 0) {
-        setRules((cur) => rules.reduce(addRule, cur));
+        // 이전에 말로 설명하기로 들어간 규칙만 새 결과로 바꾸고, 칩으로 직접 켠 조건은 유지한다.
+        // (0개로 끝난 경우는 아무것도 바꾸지 않는다: 실패해도 앞서 반영한 규칙이 지워지지 않게)
+        setRules((cur) => {
+          const next = replaceNlRules(cur, nlOwned.current, rules);
+          nlOwned.current = next.owned;
+          return next.rules;
+        });
         track(EVENT.conditionApplied, {
           method: "natural_language",
           rule_count: rules.length,
@@ -212,7 +204,6 @@ function PeopleScreen() {
           is_sample: draft.isSample,
           ...ai,
         });
-        setText("");
       }
       // 규칙이 0개이거나 일부만 반영된 경우는 실패로 기록한다. (반영된 부분은 위 condition_applied)
       const onlyRound = reasons.length > 0 && reasons.every((r) => r === "round_unavailable");
@@ -224,6 +215,7 @@ function PeopleScreen() {
         lastOutcome.current = "partial";
       }
       setApplied({ rules, rejected });
+      setLastApplied(text.trim()); // 성공·실패 모두 입력창 문장은 그대로 둔다
       // 이름·원문 없이 개수와 이유 종류만 보낸다.
       track(EVENT.rulesPreviewViewed, {
         understood_count: rules.length,
@@ -264,20 +256,27 @@ function PeopleScreen() {
     setRules((rules) => rules.filter((x) => !sameRule(x, r)));
   }
 
-  /** "결과 보기": 적용하지 않은 설명이 있거나 말로 설명한 조건이 하나도 없으면 먼저 알려 준다. */
+  /** "결과 보기": 마지막 적용 뒤에 문장이 바뀌었거나, 적용했는데 조건이 하나도 없으면 먼저 알려 준다. */
   function goResult() {
-    if (text.trim()) {
+    const t = text.trim();
+    if (t && t !== lastApplied) {
       setGuard("unapplied");
       return;
     }
-    if (nlAttempted && draft!.rules.length === 0) {
+    if (lastApplied !== null && draft!.rules.length === 0) {
       setGuard("zero");
       return;
     }
     router.push("/new/result");
   }
 
-  const canNext = draft.participants.length >= 2 && duplicates.size === 0 && !hasEmpty && result.balanced;
+  const blocker = nextBlocker({
+    participants: draft.participants,
+    items: draft.items,
+    result,
+    hasAlcoholExclusion: draft.rules.some((r) => r.type === "exclude_category" && r.value === "alcohol"),
+  });
+  const canNext = blocker === null;
 
   return (
     <main>
@@ -563,36 +562,8 @@ function PeopleScreen() {
         )}
       </section>
 
-      {emptyRounds.length > 0 && (
-        <div className="mt-4">
-          <Alert>
-            {emptyRounds.map((r) => `${r}차에 참석한 사람이 없어요`).join(", ")}
-            <br />
-            {emptyRounds.map((r) => `${r}차`).join("·")}에 함께한 사람을 한 명 이상 남겨 주세요.
-          </Alert>
-        </div>
-      )}
-
-      {itemWarnings.length > 0 && !emptyRounds.length && (
-        <div className="mt-4">
-          <Alert>
-            모든 사람이 빠진 항목이 있어요:{" "}
-            {itemWarnings.map((w) => (w.type === "item_without_payers" ? w.name : "")).join(", ")}
-            <br />이 항목을 낼 사람을 한 명 이상 남겨 주세요.
-          </Alert>
-        </div>
-      )}
-
       <BottomCTA>
-        {hasEmpty ? (
-          <p className="text-center text-[13px] text-label">
-            {names[0] ? "이름이 빈 참석자가 있어요" : "친구들이 알아볼 수 있게 내 이름을 넣어 주세요"}
-          </p>
-        ) : (
-          draft.participants.length < 2 && (
-            <p className="text-center text-[13px] text-label">함께한 사람을 한 명 이상 추가해 주세요</p>
-          )
-        )}
+        {blocker && <p className="mb-2 text-center text-[13px] font-medium text-warn">{blocker}</p>}
         {guard && (
           <div className="mb-3">
             <Alert
@@ -601,8 +572,8 @@ function PeopleScreen() {
                   <button
                     type="button"
                     onClick={() => {
-                      // 쓴 내용이 있으면 바로 적용하고, 없으면 입력창으로 보낸다.
-                      if (text.trim()) void interpret();
+                      // 아직 적용하지 않은 문장이면 바로 적용하고, 이미 적용한 문장이면 입력창으로 보낸다.
+                      if (guard === "unapplied") void interpret();
                       else {
                         setGuard(null);
                         textRef.current?.focus();

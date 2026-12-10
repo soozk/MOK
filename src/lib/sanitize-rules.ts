@@ -4,13 +4,16 @@ const CATEGORIES: Category[] = ["food", "alcohol", "drink", "other"];
 
 /**
  * 말로 설명한 내용 중 앱이 반영하지 못한 부분의 이유 (분석 이벤트에도 이 값만 보낸다).
- * unsupported_condition: 뜻은 알겠지만 앱이 지원하지 않는 조건(비율·금액 지정, 늦게 옴 등)
+ * unsupported_amount: 금액·비율을 정하는 조건 / unsupported_late: 늦게 옴·일찍 감 /
+ * unsupported_condition: 뜻은 알겠지만 앱이 지원하지 않는 그 밖의 조건
  * person_not_found / item_not_found: 참석자·영수증 항목 목록에서 찾지 못함
  * round_unavailable: 1차·2차 조건인데 2차 영수증이 없음
  * invalid_value: 규칙 값이 올바르지 않음
  * not_understood: 문장의 뜻을 알 수 없음
  */
 export type RejectedReason =
+  | "unsupported_amount"
+  | "unsupported_late"
   | "unsupported_condition"
   | "person_not_found"
   | "item_not_found"
@@ -19,6 +22,8 @@ export type RejectedReason =
   | "not_understood";
 
 export const REJECTED_REASONS: readonly RejectedReason[] = [
+  "unsupported_amount",
+  "unsupported_late",
   "unsupported_condition",
   "person_not_found",
   "item_not_found",
@@ -42,6 +47,19 @@ export interface RawRule {
 }
 
 const RULE_TYPES: Rule["type"][] = ["exclude_category", "only_round", "exclude_item", "exempt"];
+
+/**
+ * "A만 술 마셨어"처럼 술을 마신 사람을 꼽은 문장: 나머지 참석자 전원에게 "술 안 마심" 규칙을 붙인다.
+ * 사람마다 규칙을 AI가 하나씩 나열하게 하면 빠뜨릴 수 있어서, 마신 사람만 받고 나머지는 코드로 만든다.
+ * 참석자 목록에 있는 id만 인정하고, 유효한 id가 하나도 없으면 아무것도 만들지 않는다.
+ */
+export function expandOnlyDrinkers(drinkerIds: string[], participantIds: string[]): RawRule[] {
+  const drinkers = new Set(drinkerIds.filter((id) => participantIds.includes(id)));
+  if (drinkers.size === 0) return [];
+  return participantIds
+    .filter((id) => !drinkers.has(id))
+    .map((id) => ({ participantId: id, type: "exclude_category", value: "alcohol" }));
+}
 
 /** 같은 이유·종류·대상은 한 번만 남긴다 */
 export function dedupeRejected(list: RejectedRule[]): RejectedRule[] {

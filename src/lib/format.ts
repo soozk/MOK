@@ -87,8 +87,12 @@ export function summarizeRules(rules: Rule[], participants: Participant[], items
  */
 export function describeRejected(r: RejectedRule): string {
   switch (r.reason) {
+    case "unsupported_amount":
+      return "금액이나 비율을 정하는 조건은 아직 지원하지 않아요";
+    case "unsupported_late":
+      return "먹지 않은 메뉴가 있다면 참석자 카드의 '항목 빼기'로 골라 주세요";
     case "unsupported_condition":
-      return "금액·비율을 정하거나 늦게 온 것처럼 이 앱이 지원하지 않는 조건이에요";
+      return "아직 지원하지 않는 조건이에요";
     case "person_not_found":
       return r.subject ? `'${r.subject}'은(는) 참석자 목록에 없는 이름이에요` : "참석자 목록에 없는 이름이에요";
     case "item_not_found":
@@ -98,6 +102,6 @@ export function describeRejected(r: RejectedRule): string {
     case "invalid_value":
       return "적용할 수 없는 조건이에요";
     case "not_understood":
-      return "문장의 뜻을 알아듣지 못했어요. '예은이랑 소정이만 술 마셨어'처럼 써 보세요";
+      return "문장의 뜻을 알아듣지 못했어요. 누가 어떤 조건인지 조금 더 구체적으로 써 주세요";
   }
 }

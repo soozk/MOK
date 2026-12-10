@@ -1,5 +1,5 @@
 import { parseRules, toAiError } from "@/lib/ai";
-import { dedupeRejected, sanitizeRules } from "@/lib/sanitize-rules";
+import { dedupeRejected, expandOnlyDrinkers, sanitizeRules } from "@/lib/sanitize-rules";
 
 export const maxDuration = 30;
 
@@ -46,9 +46,10 @@ export async function POST(request: Request) {
 
     // AI 출력은 그대로 믿지 않고 실제 참석자·항목에 맞는 규칙만 통과시키고, 버린 규칙은 이유와 함께 알려 준다.
     // 이해는 했지만 앱이 처리하지 못하는 내용(AI의 rejected)도 같은 목록에 이유와 함께 담는다.
+    const participantIds = body.participants.map((p) => String(p.id));
     const { rules, rejected: dropped } = sanitizeRules(
-      out.rules,
-      new Set(body.participants.map((p) => String(p.id))),
+      [...out.rules, ...expandOnlyDrinkers(out.onlyDrinkers, participantIds)],
+      new Set(participantIds),
       new Set(body.items.map((i) => String(i.id))),
       body.items.some((i) => Number(i.round) === 2),
     );
