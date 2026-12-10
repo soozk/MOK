@@ -30,8 +30,8 @@
 | `second_receipt_added` | 2차 영수증을 추가했을 때. photo는 2차 사진 인식이 성공했을 때, manual은 직접 입력을 시작했을 때 | `method`: photo / manual | 1차·2차 정산 사용 비율, 2차를 사진으로 넣는지 직접 입력하는지 |
 | `item_edited` | 항목을 처음 고쳤을 때 (항목당 한 번) | `is_sample` | 인식 결과를 그대로 쓰는지 고치는지. 수정이 많으면 인식 품질 문제 |
 | `participants_added` | 참석자를 추가했을 때 (이름은 보내지 않음) | `added_count`: 이번에 추가한 수<br>`participant_count`: 추가 후 전체 인원 | 모임 규모(평균 인원), 한 번에 몇 명씩 넣는지 |
-| `condition_applied` | 조건을 적용했을 때. 칩은 켤 때만(끄는 건 기록 안 함), 말로 설명하기는 해석이 반영됐을 때 | `method`: chip / natural_language<br>`rule_count`: 이번에 적용한 규칙 수<br>`condition_types`: exclude_alcohol / exclude_food / exclude_drink / exclude_other / first_round_only / second_round_only / exempt / exclude_item | 조건 정산이 실제로 쓰이는지(핵심 가치). 어떤 조건이 많은지, 칩 vs 말로 설명하기 비율 |
-| `natural_language_parse_failed` | 말로 설명하기에서 실패·이해 못 함 안내("아래 조건 버튼으로 직접 선택해 주세요")가 뜰 때마다 시도당 한 번 (원문은 보내지 않음) | `reason`: no_rules(규칙을 하나도 못 만듦) / not_understood(일부만 이해. 적용된 부분은 `condition_applied`도 기록) / round_unavailable(1차·2차 조건인데 2차 영수증이 없음) / request_failed / rate_limited / overloaded / timeout / … (인식 실패 원인과 같은 값) | 말로 설명하기 성공률(`condition_applied`의 natural_language 대비). `no_rules`·`not_understood`가 많으면 프롬프트·안내 문구 개선. `not_understood`는 참석자 이름이 목록과 달라서 못 찾은 경우가 많다 |
+| `condition_applied` | 조건을 적용했을 때. 칩은 켤 때만(끄는 건 기록 안 함), 말로 설명하기는 해석이 반영됐을 때 | `method`: chip / natural_language<br>`rule_count`: 이번에 적용한 규칙 수<br>`condition_types`: exclude_alcohol / exclude_food / exclude_drink / exclude_other / first_round_only / second_round_only / exempt / exclude_item<br>`is_sample`: 샘플 사용 여부 | 조건 정산이 실제로 쓰이는지(핵심 가치). 어떤 조건이 많은지, 칩 vs 말로 설명하기 비율 |
+| `natural_language_parse_failed` | 말로 설명하기에서 실패·이해 못 함 안내("아래 조건 버튼으로 직접 선택해 주세요")가 뜰 때마다 시도당 한 번 (원문은 보내지 않음) | `is_sample`: 샘플 사용 여부<br>`reason`: no_rules(규칙을 하나도 못 만듦) / not_understood(일부만 이해. 적용된 부분은 `condition_applied`도 기록) / round_unavailable(1차·2차 조건인데 2차 영수증이 없음) / request_failed / rate_limited / overloaded / timeout / … (인식 실패 원인과 같은 값) | 말로 설명하기 성공률(`condition_applied`의 natural_language 대비). `no_rules`·`not_understood`가 많으면 프롬프트·안내 문구 개선. `not_understood`는 참석자 이름이 목록과 달라서 못 찾은 경우가 많다 |
 | `result_viewed` | 결과 화면에 처음 들어왔을 때 (화면당 한 번) | `participant_count`<br>`total_range`: under_30k / 30k_50k / 50k_100k / 100k_200k / 200k_500k / over_500k<br>`is_sample` | 정산 완료까지 도달한 수(퍼널 끝). 모임 규모·금액대 분포 |
 | `rounding_changed` | 결과 화면에서 끝자리 단위를 바꿨을 때 (이미 선택된 값을 다시 누르면 기록 안 함) | `unit`: 1 / 10 / 100<br>`is_sample` | 반올림 옵션이 쓰이는지, 어떤 단위를 선호하는지 |
 | `share_clicked` | 결과 화면에서 공유 버튼을 눌렀을 때 (링크 생성 전) | `method`: web_share / link_copy<br>`is_sample` | 결과 → 공유 전환율(핵심 지표). 모바일 공유 시트 vs 링크 복사 비율 |
@@ -68,6 +68,7 @@
 | 날짜 | 변경 |
 | --- | --- |
 | 2026-12-03 | `manual_entry` → `manual_entry_selected`, `natural_language_failed` → `natural_language_parse_failed` (테스트 데이터뿐일 때 변경). `share_completed` 추가 |
+| 2026-12-11 | `condition_applied`, `natural_language_parse_failed`에 `is_sample` 추가 |
 | 2026-12-03 | 말로 설명하기 응답이 10초를 넘으면 `natural_language_parse_failed`(reason: `timeout`)를 기록하고 다시 시도 버튼을 보여줌 |
 | 2026-12-03 | `natural_language_parse_failed`의 reason에 `not_understood`, `round_unavailable` 추가, 실패 안내가 뜨는 모든 경로에서 기록 |
 | 2026-12-03 | `breakdown_opened`, `result_trust_rated` 추가 |

@@ -79,7 +79,12 @@ function PeopleScreen() {
   const toggle = (rule: Rule) => {
     // 조건을 새로 켤 때만 기록 (끄는 건 기록하지 않음)
     if (!has(rule)) {
-      track(EVENT.conditionApplied, { method: "chip", rule_count: 1, condition_types: [conditionKind(rule)] });
+      track(EVENT.conditionApplied, {
+        method: "chip",
+        rule_count: 1,
+        condition_types: [conditionKind(rule)],
+        is_sample: draft.isSample,
+      });
     }
     setRules((rules) =>
       rules.some((r) => sameRule(r, rule)) ? rules.filter((r) => !sameRule(r, rule)) : addRule(rules, rule),
@@ -155,7 +160,7 @@ function PeopleScreen() {
     const reportFailure = (reason: NaturalLanguageFailReason) => {
       if (failureReported) return;
       failureReported = true;
-      track(EVENT.naturalLanguageParseFailed, { reason, ...ai });
+      track(EVENT.naturalLanguageParseFailed, { reason, is_sample: draft!.isSample, ...ai });
     };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AI_CLIENT_TIMEOUT_MS);
@@ -207,6 +212,7 @@ function PeopleScreen() {
         method: "natural_language",
         rule_count: data.rules.length,
         condition_types: [...new Set(data.rules.map(conditionKind))],
+        is_sample: draft.isSample,
         ...ai,
       });
       // 일부만 이해했을 때도 "이해하지 못한 부분" 안내가 뜨므로 실패로 기록한다. (적용된 부분은 위 condition_applied)

@@ -132,8 +132,9 @@ interface EventMap {
     method: "chip" | "natural_language";
     rule_count: number;
     condition_types: string[];
+    is_sample: boolean;
   } & AiProps;
-  natural_language_parse_failed: { reason: NaturalLanguageFailReason } & AiProps;
+  natural_language_parse_failed: { reason: NaturalLanguageFailReason; is_sample: boolean } & AiProps;
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
   rounding_changed: { unit: 1 | 10 | 100; is_sample: boolean };
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };
