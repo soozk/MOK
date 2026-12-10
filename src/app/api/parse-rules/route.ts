@@ -1,9 +1,7 @@
 import { parseRules, toAiError } from "@/lib/ai";
-import type { Category, Rule } from "@/lib/types";
+import { sanitizeRules } from "@/lib/sanitize-rules";
 
 export const maxDuration = 30;
-
-const CATEGORIES: Category[] = ["food", "alcohol", "drink", "other"];
 
 interface Body {
   text: string;
@@ -46,23 +44,13 @@ export async function POST(request: Request) {
       })),
     });
 
-    // AI 출력은 그대로 믿지 않고 실제 참석자·항목에 맞는 규칙만 통과시킨다.
-    const pIds = new Set(body.participants.map((p) => String(p.id)));
-    const iIds = new Set(body.items.map((i) => String(i.id)));
-    const rules: Rule[] = [];
-    for (const r of out.rules) {
-      if (!pIds.has(r.participantId)) continue;
-      if (r.type === "exclude_category" && CATEGORIES.includes(r.value as Category)) {
-        rules.push({ participantId: r.participantId, type: r.type, value: r.value as Category });
-      } else if (r.type === "only_round" && (r.value === "1" || r.value === "2")) {
-        rules.push({ participantId: r.participantId, type: r.type, value: r.value === "1" ? 1 : 2 });
-      } else if (r.type === "exclude_item" && iIds.has(r.value)) {
-        rules.push({ participantId: r.participantId, type: r.type, value: r.value });
-      } else if (r.type === "exempt") {
-        rules.push({ participantId: r.participantId, type: "exempt", value: true });
-      }
-    }
-    return Response.json({ rules, notUnderstood: out.notUnderstood, ai: meta });
+    // AI 출력은 그대로 믿지 않고 실제 참석자·항목에 맞는 규칙만 통과시키고, 버린 규칙은 이유와 함께 알려 준다.
+    const { rules, rejected } = sanitizeRules(
+      out.rules,
+      new Set(body.participants.map((p) => String(p.id))),
+      new Set(body.items.map((i) => String(i.id))),
+    );
+    return Response.json({ rules, rejected, notUnderstood: out.notUnderstood, ai: meta });
   } catch (error) {
     const e = toAiError(error, "parse-rules");
     const status =
