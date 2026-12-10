@@ -1,5 +1,5 @@
 import { parseRules, toAiError } from "@/lib/ai";
-import { sanitizeRules } from "@/lib/sanitize-rules";
+import { dedupeRejected, sanitizeRules } from "@/lib/sanitize-rules";
 
 export const maxDuration = 30;
 
@@ -45,12 +45,20 @@ export async function POST(request: Request) {
     });
 
     // AI 출력은 그대로 믿지 않고 실제 참석자·항목에 맞는 규칙만 통과시키고, 버린 규칙은 이유와 함께 알려 준다.
-    const { rules, rejected } = sanitizeRules(
+    // 이해는 했지만 앱이 처리하지 못하는 내용(AI의 rejected)도 같은 목록에 이유와 함께 담는다.
+    const { rules, rejected: dropped } = sanitizeRules(
       out.rules,
       new Set(body.participants.map((p) => String(p.id))),
       new Set(body.items.map((i) => String(i.id))),
+      body.items.some((i) => Number(i.round) === 2),
     );
-    return Response.json({ rules, rejected, notUnderstood: out.notUnderstood, ai: meta });
+    const rejected = dedupeRejected([
+      ...dropped,
+      ...out.rejected.map((r) => ({ reason: r.reason, subject: r.subject.trim().slice(0, 20) || undefined })),
+    ]);
+    // 규칙도 없고 이유도 없으면 화면에 보여 줄 안내가 없으므로 "이해하지 못함"으로 알린다.
+    if (rules.length === 0 && rejected.length === 0) rejected.push({ reason: "not_understood" });
+    return Response.json({ rules, rejected, ai: meta });
   } catch (error) {
     const e = toAiError(error, "parse-rules");
     const status =

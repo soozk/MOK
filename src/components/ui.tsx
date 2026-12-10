@@ -210,7 +210,6 @@ export function Chip({
           : "border-line bg-white text-body active:bg-gray-50"
       }`}
     >
-      {selected && <CheckIcon size={14} />}
       {children}
     </button>
   );

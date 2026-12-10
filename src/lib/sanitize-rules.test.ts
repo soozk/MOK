@@ -16,6 +16,7 @@ describe("sanitizeRules", () => {
       ],
       P,
       I,
+      true,
     );
     expect(rules).toHaveLength(4);
     expect(rules[1]).toEqual({ participantId: "p2", type: "only_round", value: 2 });
@@ -33,6 +34,7 @@ describe("sanitizeRules", () => {
       ],
       P,
       I,
+      true,
     );
     expect(rules).toEqual([]);
     expect(rejected.map((r) => r.reason)).toEqual([
@@ -42,5 +44,19 @@ describe("sanitizeRules", () => {
       "invalid_value",
       "invalid_value",
     ]);
+  });
+
+  it("2차 영수증이 없으면 1차·2차 조건은 round_unavailable로 돌려준다", () => {
+    const { rules, rejected } = sanitizeRules(
+      [
+        { participantId: "p2", type: "only_round", value: "1" },
+        { participantId: "p1", type: "exclude_category", value: "alcohol" },
+      ],
+      P,
+      I,
+      false,
+    );
+    expect(rules).toEqual([{ participantId: "p1", type: "exclude_category", value: "alcohol" }]);
+    expect(rejected).toEqual([{ reason: "round_unavailable", ruleType: "only_round" }]);
   });
 });

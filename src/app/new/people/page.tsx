@@ -10,7 +10,6 @@ import {
   track,
   type AiProps,
   type NaturalLanguageFailReason,
-  type RulesRejectReason,
 } from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
@@ -18,7 +17,7 @@ import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inpu
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
 import { calculate, roundsOf } from "@/lib/calc";
-import { describeRejected, describeRule, newId, summarizeRules, type RejectedUiReason } from "@/lib/format";
+import { describeRejected, describeRule, newId } from "@/lib/format";
 import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
 import type { Rule } from "@/lib/types";
@@ -39,24 +38,12 @@ function addRule(rules: Rule[], rule: Rule): Rule[] {
   return [...next, rule];
 }
 
-/** 확정 전 미리보기. 확정(이대로 적용)하기 전에는 draft.rules에 들어가지 않는다. */
-interface Preview {
-  /** AI가 이해한 규칙 (사용자가 ✕로 뺄 수 있다) */
-  rules: Rule[];
-  /** 반영하지 못한 부분과 이유. 문구는 화면에만 쓰고 분석 이벤트에는 reason만 보낸다. */
-  rejected: { ruleType: Rule["type"]; reason: RejectedUiReason }[];
-  /** AI가 이해하지 못했다고 돌려준 원문 구절 (화면에만 표시) */
-  notUnderstood: string[];
-  ai: AiProps;
-  /** 처음 이해한 규칙 수 (✕로 뺀 개수를 세는 데 쓴다) */
-  initialCount: number;
-}
-
+/** 말로 설명하기를 방금 적용한 결과. 규칙은 이미 draft에 들어가 있고, 화면은 이 중 아직 남아 있는 규칙만 보여 준다. */
 interface Applied {
-  /** 말로 설명하기로 적용한 규칙. 요약 문구는 현재 참석자 기준으로 화면에서 매번 만든다. */
+  /** 이번에 반영한 규칙 */
   rules: Rule[];
-  notUnderstood: string[];
-  previous: Rule[];
+  /** 반영하지 못한 부분(이유). 사용자가 쓴 문장 전체는 담지 않는다. */
+  rejected: RejectedRule[];
 }
 
 /** 정산을 새로 시작하면(sessionId가 바뀌면) 화면 안의 입력·요약 상태까지 새로 시작한다. */
@@ -73,7 +60,8 @@ function PeopleScreen() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [applied, setApplied] = useState<Applied | null>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  /** 직전 시도가 규칙 0개 / 일부만 반영으로 끝났는지 (다시 시도했을 때 이벤트를 구분하는 데 쓴다) */
+  const lastOutcome = useRef<"zero_rules" | "partial" | null>(null);
   /** 말로 설명하기를 한 번이라도 시도했는지 (규칙 0개로 결과로 넘어가는 걸 막는 데 쓴다) */
   const [nlAttempted, setNlAttempted] = useState(false);
   /** "결과 보기"를 눌렀을 때 먼저 확인이 필요한 경우 */
@@ -100,7 +88,7 @@ function PeopleScreen() {
   const emptyRounds = result.warnings.flatMap((w) => (w.type === "round_without_attendees" ? [w.round] : []));
 
   // 요약은 현재 참석자 기준으로 만든다. 없는 사람의 이름은 나오지 않는다.
-  const appliedSummary = applied ? summarizeRules(applied.rules, draft.participants, draft.items) : [];
+  const appliedRules = applied ? applied.rules.filter((r) => draft.rules.some((x) => sameRule(x, r))) : [];
 
   const setRules = (fn: (rules: Rule[]) => Rule[]) => update((d) => ({ ...d, rules: fn(d.rules) }));
   const has = (rule: Rule) => draft.rules.some((r) => sameRule(r, rule));
@@ -150,16 +138,6 @@ function PeopleScreen() {
   }
 
   function remove(id: string) {
-    const removedName = draft!.participants.find((p) => p.id === id)?.name.trim();
-    // 방금 반영한 요약에서도 이 사람을 뺀다. (되돌리기가 삭제된 사람의 조건을 되살리지 않게 previous도 정리)
-    setApplied((a) =>
-      a && {
-        rules: a.rules.filter((r) => r.participantId !== id),
-        previous: a.previous.filter((r) => r.participantId !== id),
-        notUnderstood: removedName ? a.notUnderstood.filter((s) => !s.includes(removedName)) : a.notUnderstood,
-      },
-    );
-    setPreview((v) => v && { ...v, rules: v.rules.filter((r) => r.participantId !== id) });
     update((d) => ({
       ...d,
       participants: d.participants.filter((p) => p.id !== id),
@@ -183,9 +161,11 @@ function PeopleScreen() {
     setNlError(null);
     setNlRetryable(false);
     setApplied(null);
-    setPreview(null);
     setGuard(null);
     setNlAttempted(true);
+    // 직전 시도가 0개·일부 반영으로 끝났다면 이번은 다시 쓴 것이다.
+    if (lastOutcome.current) track(EVENT.rulesInputRetried, { trigger: lastOutcome.current, is_sample: draft.isSample });
+    lastOutcome.current = null;
     // 실패 안내가 뜨는 모든 경로에서 natural_language_parse_failed를 시도당 한 번만 기록한다.
     let failureReported = false;
     let ai: AiProps = {}; // 서버가 알려 준 재시도 횟수·응답 모델 (최종 결과에만 붙인다)
@@ -210,7 +190,6 @@ function PeopleScreen() {
       const data = (await res.json().catch(() => null)) as {
         rules?: Rule[];
         rejected?: RejectedRule[];
-        notUnderstood?: string[];
         error?: string;
         retries?: number;
         ai?: { retries?: number; model?: string };
@@ -220,30 +199,36 @@ function PeopleScreen() {
         console.error("[parse-rules] 실패", res.status, data);
         throw new Error(data?.error ?? "request_failed");
       }
-      // 2차 영수증이 없으면 "1차만/2차만"은 반영할 수 없다. 버리지 않고 이유와 함께 보여 준다.
-      const rejected: Preview["rejected"] = [...(data.rejected ?? [])];
-      const usable = data.rules.filter((r) => {
-        if (hasRound2 || r.type !== "only_round") return true;
-        rejected.push({ ruleType: "only_round", reason: "round_unavailable" });
-        return false;
-      });
-      const notUnderstood = data.notUnderstood ?? [];
-      // 같은 이유·종류는 한 줄로 합친다.
-      const uniqueRejected = rejected.filter((r, i) => rejected.findIndex((x) => x.ruleType === r.ruleType && x.reason === r.reason) === i);
-      if (usable.length === 0) {
-        reportFailure(uniqueRejected.some((r) => r.reason === "round_unavailable") && notUnderstood.length === 0 ? "round_unavailable" : "no_rules");
-      } else if (notUnderstood.length > 0 || uniqueRejected.length > 0) {
-        // 일부만 이해했을 때도 실패로 기록한다. (확정되면 condition_applied가 따로 기록된다)
-        reportFailure(notUnderstood.length === 0 ? "round_unavailable" : "not_understood");
+      // 서버가 이미 참석자·항목·2차 영수증 여부를 검증해서 쓸 수 있는 규칙만 보낸다. 바로 반영한다.
+      const rules = data.rules;
+      const rejected = data.rejected ?? [];
+      const reasons = [...new Set(rejected.map((r) => r.reason))];
+      if (rules.length > 0) {
+        setRules((cur) => rules.reduce(addRule, cur));
+        track(EVENT.conditionApplied, {
+          method: "natural_language",
+          rule_count: rules.length,
+          condition_types: [...new Set(rules.map(conditionKind))],
+          is_sample: draft.isSample,
+          ...ai,
+        });
+        setText("");
       }
-      setPreview({ rules: usable, rejected: uniqueRejected, notUnderstood, ai, initialCount: usable.length });
+      // 규칙이 0개이거나 일부만 반영된 경우는 실패로 기록한다. (반영된 부분은 위 condition_applied)
+      const onlyRound = reasons.length > 0 && reasons.every((r) => r === "round_unavailable");
+      if (rules.length === 0) {
+        reportFailure(onlyRound ? "round_unavailable" : "no_rules");
+        lastOutcome.current = "zero_rules";
+      } else if (rejected.length > 0) {
+        reportFailure(onlyRound ? "round_unavailable" : "not_understood");
+        lastOutcome.current = "partial";
+      }
+      setApplied({ rules, rejected });
       // 이름·원문 없이 개수와 이유 종류만 보낸다.
       track(EVENT.rulesPreviewViewed, {
-        understood_count: usable.length,
-        rejected_count: uniqueRejected.length + notUnderstood.length,
-        rejected_reasons: [
-          ...new Set<RulesRejectReason>([...uniqueRejected.map((r) => r.reason), ...(notUnderstood.length > 0 ? ["not_understood" as const] : [])]),
-        ],
+        understood_count: rules.length,
+        rejected_count: rejected.length,
+        rejected_reasons: reasons,
         is_sample: draft.isSample,
         ...ai,
       });
@@ -269,43 +254,19 @@ function PeopleScreen() {
     }
   }
 
-  /** 미리보기의 규칙을 draft에 확정한다. */
-  function confirmPreview() {
-    if (!preview || !draft || preview.rules.length === 0) return;
-    const previous = draft.rules;
-    const rules = preview.rules;
-    setRules((cur) => rules.reduce(addRule, cur));
-    track(EVENT.conditionApplied, {
-      method: "natural_language",
-      rule_count: rules.length,
-      condition_types: [...new Set(rules.map(conditionKind))],
-      is_sample: draft.isSample,
-      ...preview.ai,
-    });
+  /** 반영한 규칙 하나를 뺀다. */
+  function removeApplied(r: Rule) {
     track(EVENT.rulesPreviewEdited, {
-      action: "confirm",
-      removed_count: preview.initialCount - rules.length,
-      understood_count: rules.length,
-      is_sample: draft.isSample,
+      rule_type: conditionKind(r),
+      remaining_count: appliedRules.length - 1,
+      is_sample: draft!.isSample,
     });
-    setApplied({ rules, notUnderstood: [], previous });
-    setPreview(null);
-    setText("");
-    setGuard(null);
-  }
-
-  /** 입력창으로 돌아가 다시 쓰게 한다. 쓴 문장은 그대로 남는다. */
-  function reenter(trigger: "zero_rules" | "partial" | "result_guard") {
-    track(EVENT.rulesInputRetried, { trigger, is_sample: draft!.isSample });
-    setPreview(null);
-    setNlError(null);
-    setGuard(null);
-    textRef.current?.focus();
+    setRules((rules) => rules.filter((x) => !sameRule(x, r)));
   }
 
   /** "결과 보기": 적용하지 않은 설명이 있거나 말로 설명한 조건이 하나도 없으면 먼저 알려 준다. */
   function goResult() {
-    if (text.trim() || preview) {
+    if (text.trim()) {
       setGuard("unapplied");
       return;
     }
@@ -431,13 +392,13 @@ function PeopleScreen() {
             </Alert>
           </div>
         )}
-        {preview && (
+        {applied && (appliedRules.length > 0 || applied.rejected.length > 0) && (
           <div className="mt-3 flex flex-col gap-3" aria-live="polite">
-            <div className="rounded-2xl bg-brand-soft p-4">
-              <p className="text-[14px] font-bold text-brand-strong">AI가 이해한 규칙</p>
-              {preview.rules.length > 0 ? (
+            {appliedRules.length > 0 && (
+              <div className="rounded-2xl bg-brand-soft p-4">
+                <p className="text-[14px] font-bold text-brand-strong">이렇게 반영했어요</p>
                 <ul className="mt-1.5 flex flex-col gap-1.5">
-                  {preview.rules.map((r) => {
+                  {appliedRules.map((r) => {
                     const who = draft.participants.find((p) => p.id === r.participantId)?.name || "?";
                     return (
                       <li key={`${r.participantId}:${r.type}:${r.value}`} className="flex items-center gap-2">
@@ -446,15 +407,7 @@ function PeopleScreen() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => {
-                            track(EVENT.rulesPreviewEdited, {
-                              action: "remove_rule",
-                              rule_type: conditionKind(r),
-                              understood_count: preview.rules.length - 1,
-                              is_sample: draft.isSample,
-                            });
-                            setPreview((v) => v && { ...v, rules: v.rules.filter((x) => !sameRule(x, r)) });
-                          }}
+                          onClick={() => removeApplied(r)}
                           className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-gray-100`}
                           aria-label={`${who} ${describeRule(r, draft.items)} 빼기`}
                         >
@@ -464,63 +417,19 @@ function PeopleScreen() {
                     );
                   })}
                 </ul>
-              ) : (
-                <p className="mt-1.5 text-[15px] text-ink">이해한 규칙이 없어요</p>
-              )}
-            </div>
-            {(preview.rejected.length > 0 || preview.notUnderstood.length > 0) && (
+              </div>
+            )}
+            {applied.rejected.length > 0 && (
               <Alert>
                 <p className="font-bold">반영하지 못한 부분</p>
                 <ul className="mt-1 flex flex-col gap-1">
-                  {preview.notUnderstood.map((s) => (
-                    <li key={s}>“{s}” — 이해하지 못했어요</li>
-                  ))}
-                  {preview.rejected.map((r) => (
-                    <li key={`${r.ruleType}:${r.reason}`}>{describeRejected(r.ruleType, r.reason)}</li>
+                  {applied.rejected.map((r) => (
+                    <li key={`${r.reason}:${r.ruleType ?? ""}:${r.subject ?? ""}`}>{describeRejected(r)}</li>
                   ))}
                 </ul>
+                <p className="mt-1.5">아래 조건 버튼으로 직접 선택할 수도 있어요</p>
               </Alert>
             )}
-            {preview.rules.length === 0 && (
-              <p className="text-[14px] text-label">
-                &apos;예은이랑 소정이만 술 마셨어&apos;처럼 다시 써 보거나 아래 조건 버튼으로 직접 선택해 주세요
-              </p>
-            )}
-            <div className="flex items-center gap-2">
-              <Button size="action" className="flex-1" onClick={confirmPreview} disabled={preview.rules.length === 0}>
-                이대로 적용
-              </Button>
-              <Button
-                size="action"
-                variant="ghost"
-                className="flex-1"
-                onClick={() => reenter(preview.rules.length === 0 ? "zero_rules" : "partial")}
-              >
-                다시 입력
-              </Button>
-            </div>
-          </div>
-        )}
-        {appliedSummary.length > 0 && applied && (
-          <div className="mt-3 rounded-2xl bg-brand-soft p-4" aria-live="polite">
-            <p className="text-[14px] font-bold text-brand-strong">이렇게 반영했어요</p>
-            <ul className="mt-1.5 flex flex-col gap-1">
-              {appliedSummary.map((line) => (
-                <li key={line} className="text-[15px] text-ink">
-                  {line}
-                </li>
-              ))}
-            </ul>
-            <button
-              type="button"
-              onClick={() => {
-                setRules(() => applied.previous);
-                setApplied(null);
-              }}
-              className="mt-2 min-h-11 text-[14px] font-medium text-brand-strong underline underline-offset-2"
-            >
-              되돌리기
-            </button>
           </div>
         )}
 
@@ -689,43 +598,27 @@ function PeopleScreen() {
             <Alert
               action={
                 <div className="flex flex-wrap items-center gap-x-4">
-                  {guard === "unapplied" ? (
-                    <>
-                      {text.trim() && (
-                        <button
-                          type="button"
-                          onClick={interpret}
-                          disabled={loading}
-                          className="min-h-11 text-[14px] font-semibold underline underline-offset-2 disabled:opacity-50"
-                        >
-                          적용하기
-                        </button>
-                      )}
-                      {preview && preview.rules.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={confirmPreview}
-                          className="min-h-11 text-[14px] font-semibold underline underline-offset-2"
-                        >
-                          이대로 적용
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => reenter("result_guard")}
-                      className="min-h-11 text-[14px] font-semibold underline underline-offset-2"
-                    >
-                      조건 다시 입력
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // 쓴 내용이 있으면 바로 적용하고, 없으면 입력창으로 보낸다.
+                      if (text.trim()) void interpret();
+                      else {
+                        setGuard(null);
+                        textRef.current?.focus();
+                      }
+                    }}
+                    disabled={loading}
+                    className="min-h-11 text-[14px] font-semibold underline underline-offset-2 disabled:opacity-50"
+                  >
+                    적용하기
+                  </button>
                   <button
                     type="button"
                     onClick={() => router.push("/new/result")}
                     className="min-h-11 text-[14px] underline underline-offset-2"
                   >
-                    {guard === "zero" ? "그대로 나누기" : "적용 없이 넘어가기"}
+                    적용 없이 넘어가기
                   </button>
                 </div>
               }

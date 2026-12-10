@@ -1,4 +1,4 @@
-import type { RejectedReason } from "./sanitize-rules";
+import type { RejectedRule } from "./sanitize-rules";
 import type { Category, Rule, Participant, Item } from "./types";
 
 export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
@@ -81,23 +81,23 @@ export function summarizeRules(rules: Rule[], participants: Participant[], items
   return [...groups.values()].map((g) => `${g.names.join("·")}: ${g.label}`);
 }
 
-/** 반영하지 못한 규칙을 화면에 보여 줄 문구 (사람·항목 이름은 담지 않는다) */
-export type RejectedUiReason = RejectedReason | "round_unavailable";
-
-const REJECTED_TYPE_LABEL: Record<Rule["type"], string> = {
-  exclude_category: "음식·술 제외 조건",
-  only_round: "1차·2차 조건",
-  exclude_item: "항목 제외 조건",
-  exempt: "빼고 나누기 조건",
-};
-
-const REJECTED_REASON_LABEL: Record<RejectedUiReason, string> = {
-  round_unavailable: "2차 영수증이 없어서 쓸 수 없어요",
-  person_not_found: "참석자 목록에서 찾지 못했어요",
-  item_not_found: "영수증에서 해당 항목을 찾지 못했어요",
-  invalid_value: "적용할 수 없는 값이에요",
-};
-
-export function describeRejected(ruleType: Rule["type"], reason: RejectedUiReason): string {
-  return `${REJECTED_TYPE_LABEL[ruleType]} — ${REJECTED_REASON_LABEL[reason]}`;
+/**
+ * 반영하지 못한 부분을 화면에 보여 줄 문구. 사용자가 쓴 문장 전체는 다시 보여 주지 않고 이유만 말한다.
+ * subject(이름·항목 이름 하나)는 화면에만 쓰고 분석 이벤트에는 보내지 않는다.
+ */
+export function describeRejected(r: RejectedRule): string {
+  switch (r.reason) {
+    case "unsupported_condition":
+      return "금액·비율을 정하거나 늦게 온 것처럼 이 앱이 지원하지 않는 조건이에요";
+    case "person_not_found":
+      return r.subject ? `'${r.subject}'은(는) 참석자 목록에 없는 이름이에요` : "참석자 목록에 없는 이름이에요";
+    case "item_not_found":
+      return r.subject ? `'${r.subject}' 항목을 영수증에서 찾지 못했어요` : "영수증에서 해당 항목을 찾지 못했어요";
+    case "round_unavailable":
+      return "2차 영수증이 없어서 1차·2차 조건은 쓸 수 없어요";
+    case "invalid_value":
+      return "적용할 수 없는 조건이에요";
+    case "not_understood":
+      return "문장의 뜻을 알아듣지 못했어요. '예은이랑 소정이만 술 마셨어'처럼 써 보세요";
+  }
 }

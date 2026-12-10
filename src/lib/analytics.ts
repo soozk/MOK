@@ -9,6 +9,7 @@
  * - 배포 환경은 모든 이벤트에 app_env 속성(production / preview / development)으로 구분한다.
  */
 import type * as AmplitudeSdk from "@amplitude/analytics-browser";
+import type { RejectedReason } from "./sanitize-rules";
 import type { ReceiptType, Rule } from "./types";
 
 /* ------------------------------------------------------------------ */
@@ -77,8 +78,8 @@ export function toFailReason(code: string | undefined | null): FailReason {
  */
 export type NaturalLanguageFailReason = FailReason | "no_rules" | "not_understood" | "round_unavailable" | "request_failed";
 
-/** 미리보기에서 반영하지 못한 부분의 이유 (이름·원문은 담지 않는다) */
-export type RulesRejectReason = "person_not_found" | "item_not_found" | "round_unavailable" | "invalid_value" | "not_understood";
+/** 말로 설명한 내용 중 반영하지 못한 부분의 이유 (이름·항목 이름·원문은 담지 않는다) */
+export type RulesRejectReason = RejectedReason;
 
 /** "잘 모르겠어요"를 고른 이유 (자유 입력 없음) */
 export type TrustReason = "amount_off" | "condition_missing" | "basis_not_found";
@@ -147,11 +148,8 @@ interface EventMap {
     rejected_reasons: RulesRejectReason[];
     is_sample: boolean;
   } & AiProps;
-  rules_preview_edited: (
-    | { action: "remove_rule"; rule_type: string }
-    | { action: "confirm"; removed_count: number }
-  ) & { understood_count: number; is_sample: boolean };
-  rules_input_retried: { trigger: "zero_rules" | "partial" | "result_guard"; is_sample: boolean };
+  rules_preview_edited: { rule_type: string; remaining_count: number; is_sample: boolean };
+  rules_input_retried: { trigger: "zero_rules" | "partial"; is_sample: boolean };
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
   rounding_changed: { unit: 1 | 10 | 100; is_sample: boolean };
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };

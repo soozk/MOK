@@ -2,6 +2,7 @@ import "server-only";
 import { ApiError, GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
 import { AI_TOTAL_BUDGET_MS } from "./ai-limits";
+import { resolveFirstPerson } from "./first-person";
 
 /**
  * AI 역할은 두 가지뿐이다 (PRD 5.2).
@@ -264,7 +265,15 @@ const RulesSchema = z.object({
       value: z.string(),
     }),
   ),
-  notUnderstood: z.array(z.string()),
+  /** 규칙으로 만들 수 없는 내용과 그 이유. 원문 문장은 담지 않고 이름·항목 이름 하나만 담는다. */
+  rejected: z
+    .array(
+      z.object({
+        reason: z.enum(["unsupported_condition", "person_not_found", "item_not_found", "not_understood"]).catch("not_understood"),
+        subject: z.string().catch(""),
+      }),
+    )
+    .catch([]),
 });
 export type RulesOutput = z.infer<typeof RulesSchema>;
 
@@ -277,6 +286,7 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - exempt: 그 사람은 아무것도 내지 않음(생일자 등). value는 "true".
 
 해석 방법:
+- 문장의 "나·내·저·제"는 말하는 사람, 곧 총무(참석자 목록의 첫 번째 사람)입니다. 총무 이름으로 바꿔 읽습니다. 총무도 다른 참석자와 똑같이 규칙의 대상이 되며, 목록에 없는 사람으로 보지 마세요.
 - 참석자 이름은 목록의 이름과 맞추고 participantId에 id를 넣습니다. 이름 뒤에 붙은 조사·호칭(이, 가, 는, 은, 도, 랑, 이랑, 하고, 과, 와, 만)은 떼고 비교합니다. 예: "지훈이만" → 지훈, "서연이랑" → 서연, "민지는" → 민지, "준호하고" → 준호.
 - 띄어쓰기가 없거나 줄여 쓴 말도 같은 뜻으로 읽습니다. "술마셨어"="술 마셨어", "술안마심"·"술 안마심"·"술x"·"술X"·"술 노노" = 술 안 마심, "술 안 먹었어"도 같은 뜻입니다.
 - 핵심 규칙: "A만 술 마셨어" = A를 뺀 나머지 참석자 모두 술 안 마심. 언급되지 않은 모든 참석자에게 exclude_category alcohol 규칙을 만듭니다. A가 여럿이면("A랑 B만") A, B 모두를 뺀 나머지 전원입니다. 참석자 목록에 있는 사람이면 총무도 나머지에 포함합니다.
@@ -284,9 +294,15 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - "A는 술 안 마셨어" = A 한 명만 exclude_category alcohol. 다른 사람에게는 만들지 않습니다.
 - "A는 빼고 나눠줘", "A 빼고 계산해줘", "A는 안 내도 돼" = A 한 명만 exempt. ("술" 이야기가 없는 "빼고"는 술 규칙이 아니라 exempt입니다.)
 - 항목은 이름이 가장 비슷한 항목 하나를 골라 id를 씁니다. 같은 이름이 여러 개면(차수만 다르면) 모두 규칙으로 만듭니다.
-- 목록에 없는 사람, 해당 항목이 없는 경우, 위 규칙으로 표현할 수 없는 내용(늦게 옴, 금액 직접 지정, 비율 등)은 규칙을 만들지 말고 notUnderstood에 원문 구절을 넣습니다. 이름이 목록의 어떤 사람과 같다고 볼 수 있으면(조사·호칭만 다름) 못 찾았다고 하지 마세요.
+- "2차는 A 빼고" / "A는 2차 빼고"처럼 어떤 차수에서 빠진다는 말은 A가 나머지 차수만 참석한 것입니다. 2차에서 빠지면 only_round "1", 1차에서 빠지면 only_round "2"입니다. 항목에 2차가 없어도 규칙은 만듭니다(적용 여부는 앱이 판단).
+- 규칙으로 만들 수 없는 내용은 rejected에 한 항목씩 넣고 규칙은 만들지 않습니다. 원문 문장을 그대로 넣지 말고, 이름·항목 이름 하나만 subject에 씁니다.
+  - unsupported_condition: 뜻은 알겠지만 위 규칙으로 표현할 수 없음(금액 직접 지정, 비율·퍼센트, 늦게 옴·일찍 감 등). subject는 빈 문자열.
+  - person_not_found: 문장에 나온 이름이 참석자 목록의 누구와도 같다고 볼 수 없음. subject에 그 이름만(조사 제외).
+  - item_not_found: 말한 항목이 항목 목록에 없음. subject에 항목 이름.
+  - not_understood: 문장의 뜻을 알 수 없음(규칙과 상관없는 말 등). subject는 빈 문자열.
+- 이름이 목록의 어떤 사람과 같다고 볼 수 있으면(조사·호칭만 다름) 못 찾았다고 하지 마세요.
 
-예시 (참석자: 준호, 민지, 지훈, 서연 / 항목: 삼겹살(food), 냉면(food, id n1), 소주(alcohol))
+예시 (참석자: 준호(총무), 민지, 지훈, 서연 / 항목: 삼겹살(food, id n0), 냉면(food, id n1), 소주(alcohol))
 - "지훈이만 술 마셨어" → 준호·민지·서연에게 exclude_category alcohol
 - "지훈이만 술마셨어" → 준호·민지·서연에게 exclude_category alcohol
 - "지훈이랑 서연이만 술 마셨어" → 준호·민지에게 exclude_category alcohol
@@ -305,7 +321,12 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - "지훈이는 1차만 있다 갔어" → 지훈 only_round "1"
 - "민지는 2차만 왔고 술은 안 마셨어" → 민지 only_round "2" + 민지 exclude_category alcohol
 - "민지 생일이라 빼고 나눠줘" → 민지 exempt "true"
-- "지훈이는 늦게 왔어" → 규칙 없음, notUnderstood ["지훈이는 늦게 왔어"]`;
+- "민지는 삼겹살 안 먹고 나랑 서연이만 술 마셨어" → 민지 exclude_item n0 + 민지·지훈에게 exclude_category alcohol (나=준호, 준호와 서연은 술 마심)
+- "나는 술 안 마셨어" → 준호 exclude_category alcohol
+- "2차는 서연이 빼고" → 서연 only_round "1"
+- "지훈이는 늦게 왔어" → 규칙 없음, rejected [{reason: "unsupported_condition", subject: ""}]
+- "서연이가 본인 몫의 50%를 내기로 했어" → 규칙 없음, rejected [{reason: "unsupported_condition", subject: ""}]
+- "철수는 술 안 마셨어" → 규칙 없음, rejected [{reason: "person_not_found", subject: "철수"}]`;
 
 const RULES_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
@@ -322,9 +343,19 @@ const RULES_RESPONSE_SCHEMA = {
         required: ["participantId", "type", "value"],
       },
     },
-    notUnderstood: { type: Type.ARRAY, items: { type: Type.STRING } },
+    rejected: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          reason: { type: Type.STRING, enum: ["unsupported_condition", "person_not_found", "item_not_found", "not_understood"] },
+          subject: { type: Type.STRING },
+        },
+        required: ["reason", "subject"],
+      },
+    },
   },
-  required: ["rules", "notUnderstood"],
+  required: ["rules", "rejected"],
 };
 
 export async function parseRules(input: {
@@ -332,13 +363,17 @@ export async function parseRules(input: {
   participants: { id: string; name: string }[];
   items: { id: string; name: string; category: string; round: number }[];
 }): Promise<{ rules: RulesOutput; meta: AiMeta }> {
+  const organizer = input.participants[0];
+  // 나·내·저는 총무 이름으로 바꿔서 보낸다 (프롬프트 규칙과 같은 해석을 코드로도 보장).
+  const text = resolveFirstPerson(input.text, organizer?.name);
   const { value, meta } = await generateJson(RulesSchema, { responseSchema: RULES_RESPONSE_SCHEMA, systemInstruction: RULES_SYSTEM }, [
     {
       text: `참석자: ${JSON.stringify(input.participants)}
+총무(나·내·저·제): ${organizer ? JSON.stringify(organizer) : "없음"}
 항목: ${JSON.stringify(input.items)}
 
 <사용자_입력>
-${input.text}
+${text}
 </사용자_입력>`,
     },
   ]);

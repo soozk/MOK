@@ -15,7 +15,7 @@ vi.mock("@google/genai", async (orig) => {
 });
 
 const apiError = (status: number) => new ApiError({ message: `status ${status}`, status });
-const ok = (rules: unknown[] = []) => ({ text: JSON.stringify({ rules, notUnderstood: [] }), candidates: [{}] });
+const ok = (rules: unknown[] = []) => ({ text: JSON.stringify({ rules, rejected: [] }), candidates: [{}] });
 const input = { text: "민정이는 술 안 마셔", participants: [{ id: "p1", name: "민정" }], items: [] };
 
 beforeEach(() => {
@@ -124,5 +124,24 @@ describe("AI 호출 재시도", () => {
     const r = await run();
     expect(models().slice(3)).toEqual(["model-b", "model-c"]);
     expect(r).toMatchObject({ v: { meta: { retries: 4, model: "model-c" } } });
+  });
+
+  it("나/내/저는 총무(첫 번째 참석자) 이름으로 바꿔서 보낸다", async () => {
+    generateContent.mockResolvedValueOnce(ok());
+    const { parseRules } = await import("./ai");
+    await parseRules({
+      text: "예은이는 삼겹살 안먹고 나랑 소정이만 술마셨어",
+      participants: [
+        { id: "p0", name: "수진" },
+        { id: "p1", name: "예은" },
+        { id: "p2", name: "소정" },
+      ],
+      items: [{ id: "i1", name: "삼겹살", category: "food", round: 1 }],
+    });
+    const sent = generateContent.mock.calls[0][0].contents[0].parts[0].text as string;
+    expect(sent).toContain("수진랑 소정이만 술마셨어");
+    expect(sent).not.toContain("나랑");
+    expect(sent).toContain('총무(나·내·저·제): {"id":"p0","name":"수진"}');
+    expect(generateContent.mock.calls[0][0].config.systemInstruction).toContain("나·내·저·제");
   });
 });
