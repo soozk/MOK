@@ -2,7 +2,16 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { EVENT, aiProps, conditionKind, toFailReason, track, type AiProps, type NaturalLanguageFailReason } from "@/lib/analytics";
+import {
+  EVENT,
+  aiProps,
+  conditionKind,
+  toFailReason,
+  track,
+  type AiProps,
+  type NaturalLanguageFailReason,
+  type RulesRejectReason,
+} from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
 import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inputClass } from "@/components/ui";
@@ -39,6 +48,8 @@ interface Preview {
   /** AI가 이해하지 못했다고 돌려준 원문 구절 (화면에만 표시) */
   notUnderstood: string[];
   ai: AiProps;
+  /** 처음 이해한 규칙 수 (✕로 뺀 개수를 세는 데 쓴다) */
+  initialCount: number;
 }
 
 interface Applied {
@@ -225,7 +236,17 @@ function PeopleScreen() {
         // 일부만 이해했을 때도 실패로 기록한다. (확정되면 condition_applied가 따로 기록된다)
         reportFailure(notUnderstood.length === 0 ? "round_unavailable" : "not_understood");
       }
-      setPreview({ rules: usable, rejected: uniqueRejected, notUnderstood, ai });
+      setPreview({ rules: usable, rejected: uniqueRejected, notUnderstood, ai, initialCount: usable.length });
+      // 이름·원문 없이 개수와 이유 종류만 보낸다.
+      track(EVENT.rulesPreviewViewed, {
+        understood_count: usable.length,
+        rejected_count: uniqueRejected.length + notUnderstood.length,
+        rejected_reasons: [
+          ...new Set<RulesRejectReason>([...uniqueRejected.map((r) => r.reason), ...(notUnderstood.length > 0 ? ["not_understood" as const] : [])]),
+        ],
+        is_sample: draft.isSample,
+        ...ai,
+      });
     } catch (e) {
       // 원문은 보내지 않고 실패 원인만 보낸다.
       const aborted = e instanceof DOMException && e.name === "AbortError";
@@ -261,6 +282,12 @@ function PeopleScreen() {
       is_sample: draft.isSample,
       ...preview.ai,
     });
+    track(EVENT.rulesPreviewEdited, {
+      action: "confirm",
+      removed_count: preview.initialCount - rules.length,
+      understood_count: rules.length,
+      is_sample: draft.isSample,
+    });
     setApplied({ rules, notUnderstood: [], previous });
     setPreview(null);
     setText("");
@@ -268,7 +295,8 @@ function PeopleScreen() {
   }
 
   /** 입력창으로 돌아가 다시 쓰게 한다. 쓴 문장은 그대로 남는다. */
-  function reenter() {
+  function reenter(trigger: "zero_rules" | "partial" | "result_guard") {
+    track(EVENT.rulesInputRetried, { trigger, is_sample: draft!.isSample });
     setPreview(null);
     setNlError(null);
     setGuard(null);
@@ -418,7 +446,15 @@ function PeopleScreen() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => setPreview((v) => v && { ...v, rules: v.rules.filter((x) => !sameRule(x, r)) })}
+                          onClick={() => {
+                            track(EVENT.rulesPreviewEdited, {
+                              action: "remove_rule",
+                              rule_type: conditionKind(r),
+                              understood_count: preview.rules.length - 1,
+                              is_sample: draft.isSample,
+                            });
+                            setPreview((v) => v && { ...v, rules: v.rules.filter((x) => !sameRule(x, r)) });
+                          }}
                           className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-gray-100`}
                           aria-label={`${who} ${describeRule(r, draft.items)} 빼기`}
                         >
@@ -454,7 +490,12 @@ function PeopleScreen() {
               <Button size="action" className="flex-1" onClick={confirmPreview} disabled={preview.rules.length === 0}>
                 이대로 적용
               </Button>
-              <Button size="action" variant="ghost" className="flex-1" onClick={reenter}>
+              <Button
+                size="action"
+                variant="ghost"
+                className="flex-1"
+                onClick={() => reenter(preview.rules.length === 0 ? "zero_rules" : "partial")}
+              >
                 다시 입력
               </Button>
             </div>
@@ -673,7 +714,7 @@ function PeopleScreen() {
                   ) : (
                     <button
                       type="button"
-                      onClick={reenter}
+                      onClick={() => reenter("result_guard")}
                       className="min-h-11 text-[14px] font-semibold underline underline-offset-2"
                     >
                       조건 다시 입력

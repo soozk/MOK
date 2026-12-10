@@ -23,6 +23,9 @@ export const EVENT = {
   participantsAdded: "participants_added",
   conditionApplied: "condition_applied",
   naturalLanguageParseFailed: "natural_language_parse_failed",
+  rulesPreviewViewed: "rules_preview_viewed",
+  rulesPreviewEdited: "rules_preview_edited",
+  rulesInputRetried: "rules_input_retried",
   resultViewed: "result_viewed",
   roundingChanged: "rounding_changed",
   shareClicked: "share_clicked",
@@ -73,6 +76,9 @@ export function toFailReason(code: string | undefined | null): FailReason {
  * round_unavailable: 1차·2차 조건인데 2차 영수증이 없어 쓸 수 없음 / request_failed: 요청 실패 / 나머지: 서버 오류 종류
  */
 export type NaturalLanguageFailReason = FailReason | "no_rules" | "not_understood" | "round_unavailable" | "request_failed";
+
+/** 미리보기에서 반영하지 못한 부분의 이유 (이름·원문은 담지 않는다) */
+export type RulesRejectReason = "person_not_found" | "item_not_found" | "round_unavailable" | "invalid_value" | "not_understood";
 
 /** "잘 모르겠어요"를 고른 이유 (자유 입력 없음) */
 export type TrustReason = "amount_off" | "condition_missing" | "basis_not_found";
@@ -135,6 +141,17 @@ interface EventMap {
     is_sample: boolean;
   } & AiProps;
   natural_language_parse_failed: { reason: NaturalLanguageFailReason; is_sample: boolean } & AiProps;
+  rules_preview_viewed: {
+    understood_count: number;
+    rejected_count: number;
+    rejected_reasons: RulesRejectReason[];
+    is_sample: boolean;
+  } & AiProps;
+  rules_preview_edited: (
+    | { action: "remove_rule"; rule_type: string }
+    | { action: "confirm"; removed_count: number }
+  ) & { understood_count: number; is_sample: boolean };
+  rules_input_retried: { trigger: "zero_rules" | "partial" | "result_guard"; is_sample: boolean };
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
   rounding_changed: { unit: 1 | 10 | 100; is_sample: boolean };
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };
