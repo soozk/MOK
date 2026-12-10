@@ -149,7 +149,7 @@ interface EventMap {
     is_sample: boolean;
   } & AiProps;
   rules_preview_edited: { rule_type: string; remaining_count: number; is_sample: boolean };
-  rules_input_retried: { trigger: "zero_rules" | "partial"; is_sample: boolean };
+  rules_input_retried: { trigger: "zero_rules" | "partial"; text_changed: boolean; is_sample: boolean };
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
   rounding_changed: { unit: 1 | 10 | 100; is_sample: boolean };
   share_clicked: { method: "web_share" | "link_copy"; is_sample: boolean };

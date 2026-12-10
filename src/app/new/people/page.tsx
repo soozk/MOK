@@ -150,7 +150,14 @@ function PeopleScreen() {
     setApplied(null);
     setGuard(null);
     // 직전 시도가 0개·일부 반영으로 끝났다면 이번은 다시 쓴 것이다.
-    if (lastOutcome.current) track(EVENT.rulesInputRetried, { trigger: lastOutcome.current, is_sample: draft.isSample });
+    if (lastOutcome.current) {
+      // 문장을 고쳐서 다시 적용했는지, 같은 문장을 그대로 다시 눌렀는지 구분한다. (문장 자체는 보내지 않는다)
+      track(EVENT.rulesInputRetried, {
+        trigger: lastOutcome.current,
+        text_changed: text.trim() !== lastApplied,
+        is_sample: draft.isSample,
+      });
+    }
     lastOutcome.current = null;
     // 실패 안내가 뜨는 모든 경로에서 natural_language_parse_failed를 시도당 한 번만 기록한다.
     let failureReported = false;
@@ -426,6 +433,9 @@ function PeopleScreen() {
                     <li key={`${r.reason}:${r.ruleType ?? ""}:${r.subject ?? ""}`}>{describeRejected(r)}</li>
                   ))}
                 </ul>
+                {appliedRules.length === 0 && draft.rules.length > 0 && (
+                  <p className="mt-1.5">이전에 반영한 조건은 그대로 두었어요</p>
+                )}
                 <p className="mt-1.5">아래 조건 버튼으로 직접 선택할 수도 있어요</p>
               </Alert>
             )}
