@@ -12,7 +12,7 @@ npm run dev                  # http://localhost:3000
 npm test                     # 계산 로직 단위 테스트 (Vitest)
 ```
 
-- AI 모델은 Google Gemini 무료 등급의 `gemini-3.1-flash-lite`가 기본이며 `GEMINI_MODEL`로 바꿀 수 있습니다.
+- AI 모델은 Google Gemini 무료 등급의 `gemini-3.1-flash-lite`가 기본이며 `GEMINI_MODEL`로 바꿀 수 있습니다. 서버가 혼잡하면 같은 모델로 재시도한 뒤 대체 모델로 넘어가며(`GEMINI_FALLBACK_MODELS`로 목록 지정), 영수증 인식은 화면에서 한 번 더 자동으로 시도합니다.
 - `GEMINI_API_KEY`가 없어도 **샘플 영수증으로 체험하기**는 AI 호출 없이 끝까지 동작합니다.
 - 공유 링크는 DB 없이 정산 데이터를 압축해 URL에 담습니다. 서버에 저장하지 않아요.
 

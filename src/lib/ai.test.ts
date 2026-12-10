@@ -109,4 +109,20 @@ describe("AI 호출 재시도", () => {
     expect(models()).toEqual(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]);
     expect(r).toMatchObject({ v: { meta: { model: "gemini-3.1-flash-lite" } } });
   });
+
+  it("500·502 같은 서버 오류도 재시도하고 다른 모델로 넘어간다", async () => {
+    generateContent.mockRejectedValueOnce(apiError(500)).mockRejectedValueOnce(apiError(502)).mockResolvedValueOnce(ok());
+    const r = await run();
+    expect(models()).toEqual(Array(3).fill("gemini-3.1-flash-lite"));
+    expect(r).toMatchObject({ v: { meta: { retries: 2 } } });
+  });
+
+  it("GEMINI_FALLBACK_MODELS로 대체 모델을 여러 개 둘 수 있다 (기본 모델은 목록에서 빠진다)", async () => {
+    vi.stubEnv("GEMINI_FALLBACK_MODELS", "gemini-3.1-flash-lite, model-b, model-c");
+    vi.resetModules();
+    generateContent.mockRejectedValueOnce(apiError(503)).mockRejectedValueOnce(apiError(503)).mockRejectedValueOnce(apiError(503)).mockRejectedValueOnce(apiError(429)).mockResolvedValueOnce(ok());
+    const r = await run();
+    expect(models().slice(3)).toEqual(["model-b", "model-c"]);
+    expect(r).toMatchObject({ v: { meta: { retries: 4, model: "model-c" } } });
+  });
 });

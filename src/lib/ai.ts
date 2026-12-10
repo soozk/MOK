@@ -13,8 +13,14 @@ import { AI_TOTAL_BUDGET_MS } from "./ai-limits";
 // 무료 등급에서 이미지 입력과 JSON 응답 모드를 쓸 수 있는 가벼운 모델. GEMINI_MODEL로 바꿀 수 있다.
 // 영수증 인식과 말로 설명하기가 같은 모델을 쓴다.
 const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.1-flash-lite";
-// 기본 모델이 계속 과부하(503/504)일 때 마지막으로 한 번 써 보는 다른 무료 모델. 지금 쓰지 않는 쪽을 고른다.
-const FALLBACK_MODEL = MODEL === "gemini-3.5-flash-lite" ? "gemini-3.1-flash-lite" : "gemini-3.5-flash-lite";
+// 기본 모델이 계속 과부하(5xx)일 때 차례로 한 번씩 써 보는 다른 무료 모델. 기본값은 지금 쓰지 않는 쪽 하나.
+// GEMINI_FALLBACK_MODELS(쉼표로 구분)로 바꾸거나 늘릴 수 있다. 무료 등급에서 쓸 수 있는 모델만 넣는다.
+const DEFAULT_FALLBACK = MODEL === "gemini-3.5-flash-lite" ? "gemini-3.1-flash-lite" : "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = [
+  ...new Set(
+    (process.env.GEMINI_FALLBACK_MODELS?.split(",").map((m) => m.trim()).filter(Boolean) ?? [DEFAULT_FALLBACK]).filter((m) => m !== MODEL),
+  ),
+];
 
 /** 재시도·모델 전환을 모두 합친 전체 대기 시간 (maxDuration 30초 안, 화면 제한과 같은 기준) */
 const TOTAL_BUDGET_MS = AI_TOTAL_BUDGET_MS;
@@ -87,12 +93,12 @@ export function toAiError(error: unknown, where: string): AiError {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isTimeout = (e: unknown) =>
   e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError" || /timed? ?out|deadline/i.test(e.message));
-/** 잠깐 뒤 다시 하면 풀릴 수 있는 오류: 503(과부하)·504(시간 초과) */
-const isOverload = (e: unknown) => e instanceof ApiError && (e.status === 503 || e.status === 504);
+/** 잠깐 뒤 다시 하면 풀릴 수 있는 오류: 503(과부하)·504(시간 초과)·500/502 같은 서버 오류. 4xx(키·요청 문제)는 제외 */
+const isOverload = (e: unknown) => e instanceof ApiError && typeof e.status === "number" && e.status >= 500;
 
 /**
  * JSON 응답 모드로 호출하고 zod로 한 번 더 검증한다.
- * 503/504면 1~2초 쉬고 같은 모델로 최대 2번 다시 시도하고, 그래도 안 되면 다른 무료 모델로 한 번 더 시도한다.
+ * 5xx(503·504 등)면 1~2초 쉬고 같은 모델로 최대 2번 다시 시도하고, 그래도 안 되면 다른 무료 모델로 한 번 더 시도한다.
  * 429(사용량 한도)·시간 초과는 재시도 없이 바로 다른 모델로 넘어간다.
  * 전체 대기 시간은 TOTAL_BUDGET_MS 안이다. 모두 실패하면 overloaded 오류를 던진다.
  */
@@ -115,12 +121,13 @@ async function generateJson<T>(
       },
     });
 
-  // 시도 순서: 기본 모델 최대 3번(처음 + 재시도 2번), 그다음 다른 모델 1번
+  // 시도 순서: 기본 모델 최대 3번(처음 + 재시도 2번), 그다음 다른 모델을 한 번씩
   const plan = [
     { model: MODEL, wait: 0 },
     ...RETRY_DELAYS_MS.map((wait) => ({ model: MODEL, wait })),
-    { model: FALLBACK_MODEL, wait: 0 },
+    ...FALLBACK_MODELS.map((model) => ({ model, wait: 0 })),
   ];
+  const firstFallback = 1 + RETRY_DELAYS_MS.length;
   let response;
   let usedModel = MODEL;
   let retries = 0;
@@ -134,8 +141,8 @@ async function generateJson<T>(
     }
     usedModel = model;
     try {
-      // 기본 모델 시도는 다른 모델 시도 시간을 남겨 두고, 마지막(다른 모델) 시도는 남은 시간을 모두 쓴다.
-      const cap = model === FALLBACK_MODEL && i === plan.length - 1 ? remaining() : Math.min(FIRST_ATTEMPT_CAP_MS, remaining() - FALLBACK_RESERVE_MS);
+      // 마지막 시도가 아니면 다음 시도 시간을 남겨 두고, 마지막 시도는 남은 시간을 모두 쓴다.
+      const cap = i === plan.length - 1 && i >= firstFallback ? remaining() : Math.min(FIRST_ATTEMPT_CAP_MS, remaining() - FALLBACK_RESERVE_MS);
       response = await call(model, cap);
       break;
     } catch (error) {
@@ -147,7 +154,7 @@ async function generateJson<T>(
       if (!timedOut && !quota && !isOverload(error)) throw error;
       console.warn(`[ai] ${model} ${timedOut ? "시간 초과" : (error as ApiError).status}, 다음 시도`);
       // 시간 초과·429는 같은 모델을 또 시도하지 않고 바로 다른 모델로 넘어간다.
-      if ((timedOut || quota) && model === MODEL) i = plan.length - 2;
+      if ((timedOut || quota) && i < firstFallback) i = firstFallback - 1;
     }
   }
   if (!response) {

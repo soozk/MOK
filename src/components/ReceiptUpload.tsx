@@ -22,6 +22,10 @@ const PHOTO_PROBLEM_MESSAGE = "사진에서 영수증을 읽기 어려워요. �
  * (이벤트의 reason 값은 이 문구와 상관없이 오류 종류 그대로 기록한다.)
  * retryable이면 같은 사진으로 다시 시도할 수 있다.
  */
+/** 서버가 혼잡할 때 화면이 한 번 더 자동으로 보내는 오류 종류와 대기 시간 */
+const AUTO_RETRY_CODES = ["overloaded", "busy", "timeout"];
+const AUTO_RETRY_DELAY_MS = 3_000;
+
 const ERRORS: Record<string, { message: string; retryable: boolean }> = {
   unreadable: { message: PHOTO_PROBLEM_MESSAGE, retryable: false },
   unsupported: { message: AI_BUSY_MESSAGE, retryable: false },
@@ -86,22 +90,35 @@ export function useReceiptUpload(opts: {
     try {
       const { base64, bytes } = await prepareReceiptImage(file);
       setPhase({ kind: "loading", step: "read" });
-      abortRef.current = new AbortController();
       // 서버가 재시도까지 합쳐 20초 안에 끝내므로, 응답이 안 오면 조금 더 기다렸다가 끊는다.
-      const timeout = setTimeout(() => abortRef.current?.abort(), AI_CLIENT_TIMEOUT_MS);
-      let res: Response;
-      try {
-        res = await fetch("/api/recognize", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image: base64, mediaType: "image/jpeg" }),
-          signal: abortRef.current.signal,
-        });
-      } finally {
-        clearTimeout(timeout);
+      const attempt = async () => {
+        abortRef.current = new AbortController();
+        const controller = abortRef.current;
+        const timeout = setTimeout(() => controller.abort(), AI_CLIENT_TIMEOUT_MS);
+        try {
+          const res = await fetch("/api/recognize", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ image: base64, mediaType: "image/jpeg" }),
+            signal: controller.signal,
+          });
+          // 서버가 JSON이 아닌 응답(예: 413)을 줄 수도 있다.
+          const data = await res.json().catch(() => ({}));
+          return { res, data, controller };
+        } finally {
+          clearTimeout(timeout);
+        }
+      };
+      const first = await attempt();
+      const controller = first.controller;
+      let { res, data } = first;
+      // 서버가 혼잡해서 실패한 경우(과부하·서버 오류·시간 초과)는 잠깐 쉬었다가 같은 사진으로 한 번 더 자동으로 시도한다.
+      // 사용량 초과(rate_limited)는 금방 풀리지 않으니 다시 보내지 않는다.
+      if (!res.ok && AUTO_RETRY_CODES.includes(data.error) && !controller.signal.aborted) {
+        console.warn("[recognize] 혼잡해서 자동으로 한 번 더 시도해요", data.error);
+        await new Promise((r) => setTimeout(r, AUTO_RETRY_DELAY_MS));
+        if (!controller.signal.aborted) ({ res, data } = await attempt());
       }
-      // 서버가 JSON이 아닌 응답(예: 413)을 줄 수도 있다.
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         console.error("[recognize] 실패", res.status, data, `${Math.round(bytes / 1024)}KB`);
         fail(data.error ?? (res.status === 413 ? "too_large" : "default"), data.retries);
