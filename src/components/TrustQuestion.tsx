@@ -49,7 +49,7 @@ export function TrustQuestion({ isSample }: { isSample: boolean }) {
     disabled: done && choice !== me,
   });
 
-  // 이유 칩과 감사 문구가 같은 자리를 쓰고 높이를 고정해, 누를 때 아래 요소가 들썩이지 않게 한다.
+  // 이유 칩과 감사 문구는 누르는 순간 질문 바로 아래에 생기고, 아래 내용을 밀어낸다. (자리를 미리 비워 두지 않는다)
   return (
     <div className="text-center" aria-live="polite">
       <p className="text-[15px] font-medium text-ink">이 계산, 믿을 만한가요?</p>
@@ -61,26 +61,24 @@ export function TrustQuestion({ isSample }: { isSample: boolean }) {
           잘 모르겠어요
         </Button>
       </div>
-      <div className="mt-3 min-h-28">
-        {choice === "unsure" ? (
-          <>
-            <p className="text-[14px] text-label">{reason ? "답해 주셔서 고마워요" : "어떤 부분이 헷갈렸나요?"}</p>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">
-              {REASONS.map((r) => (
-                <Chip
-                  key={r.value}
-                  selected={reason === r.value}
-                  disabled={reason !== null && reason !== r.value}
-                  onClick={() => pickReason(r.value)}
-                >
-                  {r.label}
-                </Chip>
-              ))}
-            </div>
-          </>
-        ) : null}
-        {choice === "yes" && <p className="text-[14px] text-label">답해 주셔서 고마워요</p>}
-      </div>
+      {choice === "unsure" && (
+        <div className="mt-3">
+          <p className="text-[14px] text-label">{reason ? "답해 주셔서 고마워요" : "어떤 부분이 헷갈렸나요?"}</p>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            {REASONS.map((r) => (
+              <Chip
+                key={r.value}
+                selected={reason === r.value}
+                disabled={reason !== null && reason !== r.value}
+                onClick={() => pickReason(r.value)}
+              >
+                {r.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+      {choice === "yes" && <p className="mt-3 text-[14px] text-label">답해 주셔서 고마워요</p>}
     </div>
   );
 }

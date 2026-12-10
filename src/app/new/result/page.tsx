@@ -176,7 +176,7 @@ function ResultScreen() {
         ))}
       </ul>
 
-      <div className="mt-4">
+      <div className="mt-6">
         <TrustQuestion isSample={draft.isSample} />
       </div>
 

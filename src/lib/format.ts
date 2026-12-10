@@ -85,23 +85,33 @@ export function summarizeRules(rules: Rule[], participants: Participant[], items
  * 반영하지 못한 부분을 화면에 보여 줄 문구. 사용자가 쓴 문장 전체는 다시 보여 주지 않고 이유만 말한다.
  * subject(이름·항목 이름 하나)는 화면에만 쓰고 분석 이벤트에는 보내지 않는다.
  */
-export function describeRejected(r: RejectedRule): string {
+export interface RejectedMessage {
+  /** 반영하지 못한 이유 */
+  reason: string;
+  /** 구체적인 대안이 있을 때만. 있으면 화면은 일반 안내("조건 버튼으로 직접 선택")를 따로 붙이지 않는다. */
+  alternative?: string;
+}
+
+export function describeRejected(r: RejectedRule): RejectedMessage {
   switch (r.reason) {
     case "unsupported_amount":
-      return "금액이나 비율을 정하는 조건은 아직 지원하지 않아요";
+      return { reason: "금액이나 비율을 정하는 조건은 아직 지원하지 않아요" };
     case "unsupported_late":
-      return "먹지 않은 메뉴가 있다면 참석자 카드의 '항목 빼기'로 골라 주세요";
+      return {
+        reason: "늦게 온 시간만큼 나누는 건 아직 지원하지 않아요",
+        alternative: "늦게 와서 못 먹은 메뉴는 '항목 빼기'로 골라 주세요",
+      };
     case "unsupported_condition":
-      return "아직 지원하지 않는 조건이에요";
+      return { reason: "아직 지원하지 않는 조건이에요" };
     case "person_not_found":
-      return r.subject ? `'${r.subject}'은(는) 참석자 목록에 없는 이름이에요` : "참석자 목록에 없는 이름이에요";
+      return { reason: r.subject ? `'${r.subject}'은(는) 참석자 목록에 없는 이름이에요` : "참석자 목록에 없는 이름이에요" };
     case "item_not_found":
-      return r.subject ? `'${r.subject}' 항목을 영수증에서 찾지 못했어요` : "영수증에서 해당 항목을 찾지 못했어요";
+      return { reason: r.subject ? `'${r.subject}' 항목을 영수증에서 찾지 못했어요` : "영수증에서 해당 항목을 찾지 못했어요" };
     case "round_unavailable":
-      return "2차 영수증이 없어서 1차·2차 조건은 쓸 수 없어요";
+      return { reason: "2차 영수증이 없어서 1차·2차 조건은 쓸 수 없어요" };
     case "invalid_value":
-      return "적용할 수 없는 조건이에요";
+      return { reason: "적용할 수 없는 조건이에요" };
     case "not_understood":
-      return "문장의 뜻을 알아듣지 못했어요. 누가 어떤 조건인지 조금 더 구체적으로 써 주세요";
+      return { reason: "문장의 뜻을 알아듣지 못했어요. 누가 어떤 조건인지 조금 더 구체적으로 써 주세요" };
   }
 }

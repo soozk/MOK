@@ -428,15 +428,24 @@ function PeopleScreen() {
             {applied.rejected.length > 0 && (
               <Alert>
                 <p className="font-bold">반영하지 못한 부분</p>
-                <ul className="mt-1 flex flex-col gap-1">
-                  {applied.rejected.map((r) => (
-                    <li key={`${r.reason}:${r.ruleType ?? ""}:${r.subject ?? ""}`}>{describeRejected(r)}</li>
-                  ))}
+                <ul className="mt-1 flex flex-col gap-1.5">
+                  {applied.rejected.map((r) => {
+                    const m = describeRejected(r);
+                    return (
+                      <li key={`${r.reason}:${r.ruleType ?? ""}:${r.subject ?? ""}`}>
+                        {m.reason}
+                        {m.alternative && <span className="block">{m.alternative}</span>}
+                      </li>
+                    );
+                  })}
                 </ul>
                 {appliedRules.length === 0 && draft.rules.length > 0 && (
                   <p className="mt-1.5">이전에 반영한 조건은 그대로 두었어요</p>
                 )}
-                <p className="mt-1.5">아래 조건 버튼으로 직접 선택할 수도 있어요</p>
+                {/* 이유마다 구체적인 대안을 이미 안내했으면 일반 안내는 붙이지 않는다 */}
+                {!applied.rejected.every((r) => describeRejected(r).alternative) && (
+                  <p className="mt-1.5">아래 조건 버튼으로 직접 선택할 수도 있어요</p>
+                )}
               </Alert>
             )}
           </div>
