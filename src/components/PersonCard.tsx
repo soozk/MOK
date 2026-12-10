@@ -2,12 +2,9 @@
 
 import { useState } from "react";
 import type { PersonResult, RoundingOption, Rule, Item } from "@/lib/types";
-import { describeRule, share, won } from "@/lib/format";
+import { breakdownDisplay, signedWon } from "@/lib/breakdown-rows";
+import { describeRule, won } from "@/lib/format";
 import { ChevronDown, MeBadge, OrganizerBadge } from "./ui";
-
-export function roundingLabel(r: RoundingOption) {
-  return r.unit === 1 ? "1원 단위 올림" : `${r.unit}원 단위 올림`;
-}
 
 /** 사람별 금액 카드. 펼치면 어떤 항목을 몇 명이 나눴는지 근거를 보여준다. */
 export function PersonCard({
@@ -93,8 +90,9 @@ export function PersonBreakdown({
   const roundNotes = rules
     .filter((r) => r.participantId === person.participantId && r.type === "only_round")
     .map((r) => `${r.value}차만 참석 · ${r.value === 1 ? 2 : 1}차 항목 제외`);
-  const rounded = person.amount - person.adjustment;
-  const roundingDiff = rounded - person.rawAmount;
+  // 항목 줄은 원 단위로 반올림해서 보여 주고, 줄 합계와 내 몫의 차이는 아래에 별도 줄로 보여 준다.
+  const display = breakdownDisplay(person, rounding);
+  const shownOf = new Map(display.lines.map((l) => [l.itemId, l.shown]));
 
   return (
     <>
@@ -119,28 +117,29 @@ export function PersonBreakdown({
                   {won(l.totalPrice)} ÷ {l.sharedBy}명
                 </p>
               </div>
-              <span className="tnum shrink-0 font-medium text-ink">{share(l.share)}</span>
+              <span className="tnum shrink-0 font-medium text-ink">{won(shownOf.get(l.itemId) ?? Math.round(l.share))}</span>
             </li>
           ))}
         </ul>
       )}
       <div className="dashed my-3" />
       <dl className="flex flex-col gap-1.5 text-[13px]">
-        {Math.abs(roundingDiff) > 0.0001 && (
+        {display.subWonDiff !== 0 && (
           <div className="flex justify-between">
-            <dt className="text-label">{roundingLabel(rounding)} 처리</dt>
-            <dd className="tnum text-body">
-              {share(person.rawAmount)} → {won(rounded)}
-            </dd>
+            <dt className="text-label">원 미만 정리</dt>
+            <dd className="tnum text-body">{signedWon(display.subWonDiff)}</dd>
+          </div>
+        )}
+        {display.unitDiff !== 0 && (
+          <div className="flex justify-between">
+            <dt className="text-label">{rounding.unit}원 단위 정리</dt>
+            <dd className="tnum text-body">{signedWon(display.unitDiff)}</dd>
           </div>
         )}
         {person.isOrganizer && person.adjustment !== 0 && (
           <div className="flex justify-between">
             <dt className="text-label">나누어떨어지지 않는 차액 조정</dt>
-            <dd className="tnum text-body">
-              {person.adjustment > 0 ? "+" : ""}
-              {won(person.adjustment)}
-            </dd>
+            <dd className="tnum text-body">{signedWon(person.adjustment)}</dd>
           </div>
         )}
         {showTotal && (
