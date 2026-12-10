@@ -58,6 +58,15 @@ export function TextButton({
 }
 
 /** 총무 표시 칩 (참석자 목록·결과 카드에서 같은 모양으로 쓴다) */
+/** 공유 화면에서 "내 줄"을 알아보게 하는 작은 표시 (총무 배지와 같은 모양) */
+export function MeBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-md bg-brand-soft px-2 py-1.5 text-[length:var(--text-tag)] leading-none font-semibold text-brand-strong">
+      나
+    </span>
+  );
+}
+
 export function OrganizerBadge() {
   return (
     <span className="inline-flex shrink-0 items-center rounded-md bg-brand-soft px-2 py-1.5 text-[length:var(--text-tag)] leading-none font-semibold text-brand-strong">

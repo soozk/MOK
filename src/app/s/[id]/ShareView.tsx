@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Settlement } from "@/lib/types";
-import { PersonCard } from "@/components/PersonCard";
+import { PersonBreakdown, PersonCard } from "@/components/PersonCard";
 import { Button, Check } from "@/components/ui";
 import { useToast } from "@/components/Toast";
 import { copyText } from "@/lib/clipboard";
@@ -43,16 +43,16 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
         <h2 id="pick-title" className="mb-3 text-[15px] font-bold text-ink">
           내 이름을 선택해 주세요
         </h2>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-labelledby="pick-title">
+        <div className="grid grid-cols-3 gap-2" role="group" aria-labelledby="pick-title">
           {s.participants.map((p) => {
             const on = p.id === selected;
             return (
               <button
                 key={p.id}
                 type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => setSelected(p.id)}
+                aria-pressed={on}
+                // 선택된 이름을 다시 누르면 선택이 풀리고 처음 상태로 돌아간다.
+                onClick={() => setSelected(on ? null : p.id)}
                 className={`min-h-12 truncate rounded-xl border px-2 text-[15px] font-medium transition-colors ${
                   on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink active:bg-gray-50"
                 }`}
@@ -68,18 +68,18 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
         <section className="mt-8" aria-live="polite">
           <p className="text-[15px] text-label">{me.name}님의 몫</p>
           <p className="amount mt-1 text-[40px] text-brand">{won(me.amount)}</p>
+          {me.amount === 0 && <p className="mt-1 text-[15px] text-body">보낼 돈이 없어요</p>}
 
-          <ul className="mt-5">
-            <PersonCard
-              key={me.participantId}
+          {/* 위쪽에는 큰 금액 아래에 항목 내역만 바로 보여 준다. (이름+금액 줄은 아래 전체 정산 내역에 있다) */}
+          <div className="receipt mt-5 rounded-sm px-5">
+            <PersonBreakdown
               person={me}
               rules={s.rules}
-              items={s.items}
               rounding={s.rounding}
               showRounds={showRounds}
-              defaultOpen
+              showTotal={false}
             />
-          </ul>
+          </div>
 
           {me.isOrganizer && (
             <p className="mt-4 text-[14px] text-label">총무님은 먼저 결제했으니 따로 보낼 필요가 없어요.</p>
@@ -87,8 +87,8 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
         </section>
       )}
 
-      {/* 이름을 고르기 전에도 보이는 카드. 계좌를 입력하지 않은 정산이면 숨긴다. 순서: 이름 선택 → (선택 시) 내 몫 → 보낼 곳 */}
-      {s.account && (
+      {/* 이름을 고르기 전에도 보이는 카드. 계좌를 입력하지 않은 정산이거나 내 몫이 0원이면 숨긴다. 순서: 이름 선택 → (선택 시) 내 몫 → 보낼 곳 */}
+      {s.account && !(me && me.amount === 0) && (
         <section className="mt-6" aria-labelledby="account-title">
           <div className="rounded-2xl border border-line p-4">
             <h2 id="account-title" className="text-[13px] font-normal text-label">
@@ -119,6 +119,7 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
               items={s.items}
               rounding={s.rounding}
               showRounds={showRounds}
+              isMe={p.participantId === selected}
             />
           ))}
         </ul>
