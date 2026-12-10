@@ -17,6 +17,7 @@ describe("sanitizeRules", () => {
       P,
       I,
       true,
+      true,
     );
     expect(rules).toHaveLength(4);
     expect(rules[1]).toEqual({ participantId: "p2", type: "only_round", value: 2 });
@@ -34,6 +35,7 @@ describe("sanitizeRules", () => {
       ],
       P,
       I,
+      true,
       true,
     );
     expect(rules).toEqual([]);
@@ -55,8 +57,21 @@ describe("sanitizeRules", () => {
       P,
       I,
       false,
+      true,
     );
     expect(rules).toEqual([{ participantId: "p1", type: "exclude_category", value: "alcohol" }]);
     expect(rejected).toEqual([{ reason: "round_unavailable", ruleType: "only_round" }]);
+  });
+
+  it("술 항목이 없으면 '술 안 마심'은 no_alcohol로 돌려주고 다른 규칙은 그대로 통과시킨다", () => {
+    const raw = [
+      { participantId: "p1", type: "exclude_category", value: "alcohol" },
+      { participantId: "p2", type: "exclude_category", value: "alcohol" },
+      { participantId: "p1", type: "exclude_category", value: "drink" },
+    ];
+    const noAlcohol = sanitizeRules(raw, P, I, true, false);
+    expect(noAlcohol.rules).toEqual([{ participantId: "p1", type: "exclude_category", value: "drink" }]);
+    expect(noAlcohol.rejected).toEqual([{ reason: "no_alcohol", ruleType: "exclude_category" }]); // 같은 이유는 한 번만
+    expect(sanitizeRules(raw, P, I, true, true).rules).toHaveLength(3);
   });
 });

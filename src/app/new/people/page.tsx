@@ -71,6 +71,7 @@ function PeopleScreen() {
   const duplicates = new Set(names.filter((n, i) => n && names.indexOf(n) !== i));
   const hasEmpty = names.some((n) => !n);
   const hasRound2 = roundsOf(draft.items).includes(2);
+  const hasAlcohol = draft.items.some((i) => i.category === "alcohol");
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
 
   // 요약은 현재 참석자 기준으로 만든다. 없는 사람의 이름은 나오지 않는다.
@@ -508,12 +509,15 @@ function PeopleScreen() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {draft.receiptType === "cafe" && itemChip}
-                  <Chip
-                    selected={has({ participantId: p.id, type: "exclude_category", value: "alcohol" })}
-                    onClick={() => toggle({ participantId: p.id, type: "exclude_category", value: "alcohol" })}
-                  >
-                    술 안 마심
-                  </Chip>
+                  {/* 영수증(모든 차수)에 술 항목이 없으면 숨긴다. 이미 걸려 있는 조건은 지울 수 있게 보여 준다. */}
+                  {(hasAlcohol || has({ participantId: p.id, type: "exclude_category", value: "alcohol" })) && (
+                    <Chip
+                      selected={has({ participantId: p.id, type: "exclude_category", value: "alcohol" })}
+                      onClick={() => toggle({ participantId: p.id, type: "exclude_category", value: "alcohol" })}
+                    >
+                      술 안 마심
+                    </Chip>
+                  )}
                   {hasRound2 && (
                     <>
                       <Chip

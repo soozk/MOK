@@ -25,7 +25,7 @@ const sentence1 = {
 const sentence2 = { rules: [], onlyDrinkers: ["b"] };
 
 const apply = (out: { rules: { participantId: string; type: string; value: string }[]; onlyDrinkers: string[] }) =>
-  sanitizeRules([...out.rules, ...expandOnlyDrinkers(out.onlyDrinkers, ids)], new Set(ids), new Set(["i1", "i2"]), false).rules;
+  sanitizeRules([...out.rules, ...expandOnlyDrinkers(out.onlyDrinkers, ids)], new Set(ids), new Set(["i1", "i2"]), false, true).rules;
 
 const has = (rules: Rule[], participantId: string, type: Rule["type"], value?: unknown) =>
   rules.some((r) => r.participantId === participantId && r.type === type && (value === undefined || r.value === value));

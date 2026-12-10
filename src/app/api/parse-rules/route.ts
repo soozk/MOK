@@ -52,6 +52,7 @@ export async function POST(request: Request) {
       new Set(participantIds),
       new Set(body.items.map((i) => String(i.id))),
       body.items.some((i) => Number(i.round) === 2),
+      body.items.some((i) => i.category === "alcohol"),
     );
     const rejected = dedupeRejected([
       ...dropped,

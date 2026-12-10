@@ -32,7 +32,7 @@
 | `participants_added` | 참석자를 추가했을 때 (이름은 보내지 않음) | `added_count`: 이번에 추가한 수<br>`participant_count`: 추가 후 전체 인원 | 모임 규모(평균 인원), 한 번에 몇 명씩 넣는지 |
 | `condition_applied` | 조건을 적용했을 때. 칩은 켤 때만(끄는 건 기록 안 함), 말로 설명하기는 해석이 반영됐을 때 | `method`: chip / natural_language<br>`rule_count`: 이번에 적용한 규칙 수<br>`condition_types`: exclude_alcohol / exclude_food / exclude_drink / exclude_other / first_round_only / second_round_only / exempt / exclude_item<br>`is_sample`: 샘플 사용 여부 | 조건 정산이 실제로 쓰이는지(핵심 가치). 어떤 조건이 많은지, 칩 vs 말로 설명하기 비율 |
 | `natural_language_parse_failed` | 말로 설명하기에서 실패·이해 못 함 안내("아래 조건 버튼으로 직접 선택해 주세요")가 뜰 때마다 시도당 한 번 (원문은 보내지 않음) | `is_sample`: 샘플 사용 여부<br>`reason`: no_rules(규칙을 하나도 못 만듦) / not_understood(일부만 이해. 적용된 부분은 `condition_applied`도 기록) / round_unavailable(1차·2차 조건인데 2차 영수증이 없음) / request_failed / rate_limited / overloaded / timeout / … (인식 실패 원인과 같은 값) | 말로 설명하기 성공률(`condition_applied`의 natural_language 대비). `no_rules`·`not_understood`가 많으면 프롬프트·안내 문구 개선. `not_understood`는 참석자 이름이 목록과 달라서 못 찾은 경우가 많다 |
-| `rules_preview_viewed` | 말로 설명하기를 적용한 뒤 결과 박스("이렇게 반영했어요" / "반영하지 못한 부분")가 뜰 때. 규칙이 0개여도 기록 | `understood_count`: 바로 반영한 규칙 수<br>`rejected_count`: 반영하지 못한 부분 수<br>`rejected_reasons`: unsupported_amount(금액·비율 지정) / unsupported_late(늦게 옴·일찍 감) / unsupported_condition(그 밖의 미지원 조건) / person_not_found / item_not_found / round_unavailable / invalid_value / not_understood (이유 종류만, 이름·원문 없음)<br>`is_sample`<br>`ai_retry_count`·`ai_model` | 0개·일부 반영 비율, 어떤 이유로 반영하지 못하는지 |
+| `rules_preview_viewed` | 말로 설명하기를 적용한 뒤 결과 박스("이렇게 반영했어요" / "반영하지 못한 부분")가 뜰 때. 규칙이 0개여도 기록 | `understood_count`: 바로 반영한 규칙 수<br>`rejected_count`: 반영하지 못한 부분 수<br>`rejected_reasons`: unsupported_amount(금액·비율 지정) / unsupported_late(늦게 옴·일찍 감) / unsupported_condition(그 밖의 미지원 조건) / person_not_found / item_not_found / round_unavailable / no_alcohol(영수증에 술 항목이 없음) / invalid_value / not_understood (이유 종류만, 이름·원문 없음)<br>`is_sample`<br>`ai_retry_count`·`ai_model` | 0개·일부 반영 비율, 어떤 이유로 반영하지 못하는지 |
 | `rules_preview_edited` | "이렇게 반영했어요" 목록에서 규칙을 ×로 하나 뺄 때 | `rule_type`: 뺀 조건 종류(`condition_types`와 같은 값)<br>`remaining_count`: 목록에 남은 규칙 수<br>`is_sample` | AI 해석을 사용자가 고치는 비율, 어떤 조건을 자주 고치는지 (확인 단계가 없어져 `action`·`removed_count`는 제거) |
 | `rules_input_retried` | 직전 시도가 규칙 0개 또는 일부만 반영으로 끝난 뒤 사용자가 다시 "적용하기"를 눌렀을 때(문장을 고치지 않고 누른 경우도 포함, `text_changed`로 구분) | `trigger`: zero_rules(직전이 규칙 0개) / partial(직전이 일부만 반영)<br>`text_changed`: 직전 적용 때와 문장이 달라졌는지(true) 그대로 다시 눌렀는지(false). 문장 자체는 보내지 않음<br>`is_sample` | 반영 실패 뒤 다시 쓰는 비율 |
 | `result_viewed` | 결과 화면에 처음 들어왔을 때 (화면당 한 번) | `participant_count`<br>`total_range`: under_30k / 30k_50k / 50k_100k / 100k_200k / 200k_500k / over_500k<br>`is_sample` | 정산 완료까지 도달한 수(퍼널 끝). 모임 규모·금액대 분포 |
@@ -71,6 +71,7 @@
 | 날짜 | 변경 |
 | --- | --- |
 | 2026-12-03 | `manual_entry` → `manual_entry_selected`, `natural_language_failed` → `natural_language_parse_failed` (테스트 데이터뿐일 때 변경). `share_completed` 추가 |
+| 2026-12-11 | `rules_preview_viewed`의 `rejected_reasons`에 `no_alcohol` 추가 |
 | 2026-12-11 | `rules_input_retried`에 `text_changed`(boolean) 추가 |
 | 2026-12-11 | 결과 화면 신뢰 질문 UI만 변경(링크 → 버튼 두 개 + 이유 칩). 문구·`answer`·`reason` 값과 기록 시점은 그대로라 1차 UT와 비교 가능 |
 | 2026-12-11 | `rules_preview_viewed`의 `rejected_reasons`에 `unsupported_amount`, `unsupported_late` 추가(기존 `unsupported_condition`은 그 밖의 미지원 조건) |

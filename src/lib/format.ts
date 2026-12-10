@@ -109,6 +109,8 @@ export function describeRejected(r: RejectedRule): RejectedMessage {
       return { reason: r.subject ? `'${r.subject}' 항목을 영수증에서 찾지 못했어요` : "영수증에서 해당 항목을 찾지 못했어요" };
     case "round_unavailable":
       return { reason: "2차 영수증이 없어서 1차·2차 조건은 쓸 수 없어요" };
+    case "no_alcohol":
+      return { reason: "영수증에 술 항목이 없어서 '술 안 마심'은 쓸 수 없어요" };
     case "invalid_value":
       return { reason: "적용할 수 없는 조건이에요" };
     case "not_understood":
