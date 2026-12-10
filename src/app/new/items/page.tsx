@@ -66,7 +66,7 @@ function ItemsScreen() {
   const activeRound: Round = hasRound2 ? tab : 1;
   const invalid = draft.items.some((i) => !i.name.trim());
 
-  // 합계는 "항목 합계" 하나. 영수증에 적힌 합계(AI가 읽은 값)는 달라질 때만 경고로 보여준다.
+  // 합계는 "총 금액" 하나. 영수증에 적힌 합계(AI가 읽은 값)는 달라질 때만 경고로 보여준다.
   const roundSum = (r: Round) => itemsTotal(draft.items.filter((i) => i.round === r));
   const total = itemsTotal(draft.items);
   const mismatches = rounds.flatMap((r) => {
@@ -124,7 +124,7 @@ function ItemsScreen() {
 
       {/* 합계: 박스 없이 라벨 아래에 금액 */}
       <div className="mb-6">
-        <p className="text-[14px] text-label">항목 합계</p>
+        <p className="text-[14px] text-label">총 금액</p>
         <p className="amount mt-1 text-[30px]">{won(total)}</p>
         {hasRound2 && (
           <p className="tnum mt-1 text-[13px] text-label">
@@ -154,7 +154,7 @@ function ItemsScreen() {
               </button>
             }
           >
-            {hasRound2 && `${m.round}차 `}영수증 합계는 {won(m.receiptTotal)}인데 항목 합계는 {won(m.sum)}이에요 (
+            {hasRound2 && `${m.round}차 `}영수증 합계는 {won(m.receiptTotal)}인데 총 금액은 {won(m.sum)}이에요 (
             {won(m.diff)} 차이). 빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요.
           </Alert>
         </div>
@@ -343,7 +343,7 @@ function ItemRow({
             </div>
           </div>
           <div>
-            <Label htmlFor={`total-${item.id}`}>금액 (할인은 - 로)</Label>
+            <Label htmlFor={`total-${item.id}`}>총 금액 (할인은 - 로)</Label>
             <NumberInput
               id={`total-${item.id}`}
               value={item.totalPrice}
