@@ -71,6 +71,7 @@
 | 날짜 | 변경 |
 | --- | --- |
 | 2026-12-03 | `manual_entry` → `manual_entry_selected`, `natural_language_failed` → `natural_language_parse_failed` (테스트 데이터뿐일 때 변경). `share_completed` 추가 |
+| 2026-12-11 | 결과 화면 신뢰 질문 UI만 변경(링크 → 버튼 두 개 + 이유 칩). 문구·`answer`·`reason` 값과 기록 시점은 그대로라 1차 UT와 비교 가능 |
 | 2026-12-11 | `rules_preview_viewed`의 `rejected_reasons`에 `unsupported_amount`, `unsupported_late` 추가(기존 `unsupported_condition`은 그 밖의 미지원 조건) |
 | 2026-12-11 | 말로 설명하기 반영 결과 이벤트 추가: `rules_preview_viewed`, `rules_preview_edited`, `rules_input_retried`. 확인 단계(이대로 적용)가 없어서 `rules_preview_edited`는 ×로 뺄 때만 기록하고 `action`을 제거, `rules_input_retried`의 trigger는 zero_rules / partial 두 가지 |
 | 2026-12-11 | `condition_applied`, `natural_language_parse_failed`에 `is_sample` 추가 |
