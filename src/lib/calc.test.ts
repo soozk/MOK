@@ -169,3 +169,23 @@ describe("calculate", () => {
     expect(r.balanced).toBe(true);
   });
 });
+
+describe("항목별 제외(exclude_item)", () => {
+  it("카페처럼 각자 시킨 음료는 시킨 사람만 나눠 낸다", () => {
+    const items = [
+      item("d1", "디저트", 9000), // 모두 나눔
+      item("m1", "아메리카노", 4000), // 총무만
+      item("m2", "라떼", 5000), // 서정만
+    ];
+    const rules: Rule[] = [
+      { participantId: "b", type: "exclude_item", value: "m1" },
+      { participantId: "c", type: "exclude_item", value: "m1" },
+      { participantId: "a", type: "exclude_item", value: "m2" },
+      { participantId: "c", type: "exclude_item", value: "m2" },
+    ];
+    expect(payersFor(items[1], people, rules)).toEqual(["a"]);
+    const r = calculate(items, people, rules, { unit: 1 });
+    expect(amounts(r)).toEqual({ a: 7000, b: 8000, c: 3000 });
+    expect(r.balanced).toBe(true);
+  });
+});

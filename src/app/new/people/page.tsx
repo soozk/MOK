@@ -68,6 +68,8 @@ function PeopleScreen() {
   /** "결과 보기"를 눌렀을 때 먼저 확인이 필요한 경우 */
   const [guard, setGuard] = useState<"unapplied" | "zero" | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  /** "항목 빼기" 목록을 펼친 참석자 id */
+  const [itemPickerFor, setItemPickerFor] = useState<string | null>(null);
   const [nlError, setNlError] = useState<string | null>(null);
   /** 응답이 늦어 멈춘 경우: 다시 시도 버튼을 보여준다 */
   const [nlRetryable, setNlRetryable] = useState(false);
@@ -493,8 +495,23 @@ function PeopleScreen() {
         <ul className="flex flex-col gap-3">
           {draft.participants.map((p, i) => {
             const dup = duplicates.has(p.name.trim());
-            // 칩으로 표현되지 않는 조건(항목 제외)은 지울 수 있는 태그로 보여준다.
-            const extra = draft.rules.filter((r) => r.participantId === p.id && r.type === "exclude_item");
+            // 칩으로 표현되지 않는 조건(항목 제외, 술 외 카테고리 제외)은 지울 수 있는 태그로 보여준다.
+            const extra = draft.rules.filter(
+              (r) =>
+                r.participantId === p.id &&
+                (r.type === "exclude_item" || (r.type === "exclude_category" && r.value !== "alcohol")),
+            );
+            const pickerOpen = itemPickerFor === p.id;
+            // 카페처럼 메뉴가 섞이는 영수증은 항목 빼기를 맨 앞에 둔다.
+            const itemChip = (
+              <Chip
+                key="item-picker"
+                selected={pickerOpen || draft.rules.some((r) => r.participantId === p.id && r.type === "exclude_item")}
+                onClick={() => setItemPickerFor(pickerOpen ? null : p.id)}
+              >
+                항목 빼기
+              </Chip>
+            );
             return (
               <li
                 key={p.id}
@@ -522,6 +539,7 @@ function PeopleScreen() {
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {draft.receiptType === "cafe" && itemChip}
                   <Chip
                     selected={has({ participantId: p.id, type: "exclude_category", value: "alcohol" })}
                     onClick={() => toggle({ participantId: p.id, type: "exclude_category", value: "alcohol" })}
@@ -550,7 +568,24 @@ function PeopleScreen() {
                   >
                     빼고 나누기
                   </Chip>
+                  {draft.receiptType !== "cafe" && itemChip}
                 </div>
+                {pickerOpen && (
+                  <div className="mt-2.5" role="group" aria-label={`${p.name || "참석자"}가 내지 않을 항목`}>
+                    <p className="mb-1.5 text-[13px] text-label">이 사람이 내지 않을 항목을 골라 주세요</p>
+                    <div className="flex flex-wrap gap-2">
+                      {draft.items.map((it) => {
+                        const rule: Rule = { participantId: p.id, type: "exclude_item", value: it.id };
+                        return (
+                          <Chip key={it.id} selected={has(rule)} onClick={() => toggle(rule)}>
+                            {it.name}
+                            {hasRound2 ? ` (${it.round}차)` : ""}
+                          </Chip>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
                 {extra.length > 0 && (
                   <ul className="mt-2.5 flex flex-wrap gap-1.5">
                     {extra.map((r) => (
