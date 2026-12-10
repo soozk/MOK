@@ -117,3 +117,16 @@ export function describeRejected(r: RejectedRule): RejectedMessage {
       return { reason: "문장의 뜻을 알아듣지 못했어요. 누가 어떤 조건인지 조금 더 구체적으로 써 주세요" };
   }
 }
+
+/**
+ * 원 단위 처리로 총무 금액이 바뀐 것을 "내는 돈" 기준으로 알려 주는 한 줄. 바뀐 게 없으면 null.
+ * 참석자 금액이 올림되면 그만큼 총무가 덜 내고(예: "총무는 2원 덜 내요 (639원 → 637원)"), 반대면 더 낸다.
+ * before는 반올림 전 몫을 원 단위로 반올림한 값, after는 지금 목록에 나오는 총무 금액이다.
+ */
+export function organizerRoundingNote(organizer: { rawAmount: number; amount: number } | undefined): string | null {
+  if (!organizer) return null;
+  const before = Math.round(organizer.rawAmount);
+  const diff = organizer.amount - before;
+  if (diff === 0) return null;
+  return `총무는 ${won(Math.abs(diff))} ${diff < 0 ? "덜" : "더"} 내요 (${won(before)} → ${won(organizer.amount)})`;
+}

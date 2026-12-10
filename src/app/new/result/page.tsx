@@ -10,7 +10,7 @@ import { TrustQuestion } from "@/components/TrustQuestion";
 import { useToast } from "@/components/Toast";
 import { useDraft } from "@/lib/draft-store";
 import { calculate, roundsOf } from "@/lib/calc";
-import { won } from "@/lib/format";
+import { organizerRoundingNote, won } from "@/lib/format";
 import { copyText, shareNative } from "@/lib/clipboard";
 import { renderResultImage } from "@/lib/share-image";
 import { MAX_LINK_CHARS, encodeShare } from "@/lib/share";
@@ -52,8 +52,7 @@ function ResultScreen() {
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
   const showRounds = roundsOf(draft.items).includes(2);
   const organizer = result.people.find((p) => p.isOrganizer);
-  // 참석자들이 올림해서 낸 만큼 총무가 더 받는다.
-  const surplus = organizer ? Math.round(organizer.rawAmount - organizer.amount) : 0;
+  const roundingNote = organizerRoundingNote(organizer);
   const title = draft.title.trim() || draft.storeName || "모임";
   const accountLine = draft.account.number.trim()
     ? `${draft.account.bank} ${draft.account.number} ${draft.account.holder}`.trim()
@@ -156,30 +155,6 @@ function ResultScreen() {
           : "합계가 맞지 않아요. 이전 단계에서 모든 사람이 빠진 항목이 있는지 확인해 주세요."}
       </Check>
 
-      <ul className="mt-5 flex flex-col gap-3">
-        {result.people.map((p) => (
-          <PersonCard
-            key={p.participantId}
-            person={p}
-            rules={draft.rules}
-            items={draft.items}
-            rounding={draft.rounding}
-            showRounds={showRounds}
-            onOpen={() =>
-              track(EVENT.breakdownOpened, {
-                is_payer: p.isOrganizer,
-                has_condition: draft.rules.some((r) => r.participantId === p.participantId),
-                is_sample: draft.isSample,
-              })
-            }
-          />
-        ))}
-      </ul>
-
-      <div className="mt-6">
-        <TrustQuestion isSample={draft.isSample} />
-      </div>
-
       <section className="mt-6" aria-labelledby="rounding-title">
         <h2 id="rounding-title" className="mb-3 text-[15px] font-bold text-ink">
           원 단위 처리
@@ -210,12 +185,37 @@ function ResultScreen() {
             );
           })}
         </div>
-        {surplus > 0 && (
+        {roundingNote && (
           <p className="tnum mt-2 text-[14px] text-body" aria-live="polite">
-            총무가 +{won(surplus)} 더 받아요
+            {roundingNote}
           </p>
         )}
       </section>
+
+      <ul className="mt-6 flex flex-col gap-3">
+        {result.people.map((p) => (
+          <PersonCard
+            key={p.participantId}
+            person={p}
+            rules={draft.rules}
+            items={draft.items}
+            rounding={draft.rounding}
+            showRounds={showRounds}
+            onOpen={() =>
+              track(EVENT.breakdownOpened, {
+                is_payer: p.isOrganizer,
+                has_condition: draft.rules.some((r) => r.participantId === p.participantId),
+                is_sample: draft.isSample,
+              })
+            }
+          />
+        ))}
+      </ul>
+
+      <div className="mt-6">
+        <TrustQuestion isSample={draft.isSample} />
+      </div>
+
 
       <section className="mt-8" aria-labelledby="account-title">
         <h2 id="account-title" className="mb-1 text-[15px] font-bold text-ink">
