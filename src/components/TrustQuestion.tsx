@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EVENT, track, type TrustReason } from "@/lib/analytics";
 import { Button, Chip } from "@/components/ui";
 
@@ -21,6 +21,15 @@ export function TrustQuestion({ isSample }: { isSample: boolean }) {
   const [choice, setChoice] = useState<Choice>(null);
   const [reason, setReason] = useState<TrustReason | null>(null);
   const sent = useRef(false);
+  const answerArea = useRef<HTMLDivElement>(null);
+
+  // 이유 칩·감사 문구는 질문 바로 아래에 생기는데, 화면 아래에 고정된 버튼 뒤에 가려질 수 있다.
+  // 생길 때 고정 버튼 위로 스크롤해서(scroll-mb로 버튼과 한 섹션 간격 이상 띄움) 항상 보이게 한다.
+  useEffect(() => {
+    if (choice === null) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    answerArea.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [choice]);
 
   const done = choice === "yes" || reason !== null;
 
@@ -43,7 +52,7 @@ export function TrustQuestion({ isSample }: { isSample: boolean }) {
   // 선택된 버튼만 강조하고 다른 버튼은 흐리게. 답이 기록된 뒤에는 흐린 버튼을 누를 수 없다.
   const buttonProps = (me: "yes" | "unsure") => ({
     size: "action" as const,
-    variant: choice === me ? ("primary" as const) : ("ghost" as const),
+    variant: choice === me ? ("selected" as const) : ("ghost" as const),
     className: `flex-1 ${choice !== null && choice !== me ? "opacity-50" : ""}`,
     "aria-pressed": choice === me,
     disabled: done && choice !== me,
@@ -61,24 +70,26 @@ export function TrustQuestion({ isSample }: { isSample: boolean }) {
           잘 모르겠어요
         </Button>
       </div>
-      {choice === "unsure" && (
-        <div className="mt-3">
-          <p className="text-[14px] text-label">{reason ? "답해 주셔서 고마워요" : "어떤 부분이 헷갈렸나요?"}</p>
-          <div className="mt-2 flex flex-wrap justify-center gap-2">
-            {REASONS.map((r) => (
-              <Chip
-                key={r.value}
-                selected={reason === r.value}
-                disabled={reason !== null && reason !== r.value}
-                onClick={() => pickReason(r.value)}
-              >
-                {r.label}
-              </Chip>
-            ))}
+      <div ref={answerArea} className="scroll-mb-52">
+        {choice === "unsure" && (
+          <div className="mt-3">
+            <p className="text-[14px] text-label">{reason ? "답해 주셔서 고마워요" : "어떤 부분이 헷갈렸나요?"}</p>
+            <div className="mt-2 flex flex-wrap justify-center gap-2">
+              {REASONS.map((r) => (
+                <Chip
+                  key={r.value}
+                  selected={reason === r.value}
+                  disabled={reason !== null && reason !== r.value}
+                  onClick={() => pickReason(r.value)}
+                >
+                  {r.label}
+                </Chip>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
-      {choice === "yes" && <p className="mt-3 text-[14px] text-label">답해 주셔서 고마워요</p>}
+        )}
+        {choice === "yes" && <p className="mt-3 text-[14px] text-label">답해 주셔서 고마워요</p>}
+      </div>
     </div>
   );
 }

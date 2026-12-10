@@ -6,13 +6,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { CONTROL_CLASS } from "@/lib/design";
 
-type Variant = "primary" | "secondary" | "ghost";
+type Variant = "primary" | "secondary" | "ghost" | "selected";
 
 const VARIANT: Record<Variant, string> = {
   primary:
     "bg-brand text-white active:bg-brand-strong disabled:bg-gray-200 disabled:text-gray-500",
   secondary: "bg-brand-soft text-brand-strong active:bg-indigo-100 disabled:opacity-50",
   ghost: "bg-white text-body border border-line active:bg-gray-50 disabled:opacity-50",
+  /** 고른 답. 참석자 조건 칩의 선택 색(연한 메인 배경 + 메인 테두리·글자)과 같다. 진한 채움(primary)은 주 동작에만 쓴다. */
+  selected: "bg-brand-soft text-brand-strong border border-brand",
 };
 
 const SIZE = {
