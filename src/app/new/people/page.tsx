@@ -9,12 +9,10 @@ import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inpu
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
 import { calculate, roundsOf } from "@/lib/calc";
-import { describeRule, newId, summarizeRules } from "@/lib/format";
+import { describeRejected, describeRule, newId, summarizeRules, type RejectedUiReason } from "@/lib/format";
+import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
 import type { Rule } from "@/lib/types";
-
-const NOT_UNDERSTOOD_MESSAGE =
-  "이 문장은 이해하지 못했어요. '예은이랑 소정이만 술 마셨어'처럼 써 보거나 아래 버튼으로 선택해 주세요";
 
 const sameRule = (a: Rule, b: Rule) =>
   a.participantId === b.participantId && a.type === b.type && a.value === b.value;
@@ -30,6 +28,17 @@ function addRule(rules: Rule[], rule: Rule): Rule[] {
   }
   if (next.some((r) => sameRule(r, rule))) return next;
   return [...next, rule];
+}
+
+/** 확정 전 미리보기. 확정(이대로 적용)하기 전에는 draft.rules에 들어가지 않는다. */
+interface Preview {
+  /** AI가 이해한 규칙 (사용자가 ✕로 뺄 수 있다) */
+  rules: Rule[];
+  /** 반영하지 못한 부분과 이유. 문구는 화면에만 쓰고 분석 이벤트에는 reason만 보낸다. */
+  rejected: { ruleType: Rule["type"]; reason: RejectedUiReason }[];
+  /** AI가 이해하지 못했다고 돌려준 원문 구절 (화면에만 표시) */
+  notUnderstood: string[];
+  ai: AiProps;
 }
 
 interface Applied {
@@ -53,6 +62,12 @@ function PeopleScreen() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [applied, setApplied] = useState<Applied | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  /** 말로 설명하기를 한 번이라도 시도했는지 (규칙 0개로 결과로 넘어가는 걸 막는 데 쓴다) */
+  const [nlAttempted, setNlAttempted] = useState(false);
+  /** "결과 보기"를 눌렀을 때 먼저 확인이 필요한 경우 */
+  const [guard, setGuard] = useState<"unapplied" | "zero" | null>(null);
+  const textRef = useRef<HTMLTextAreaElement>(null);
   const [nlError, setNlError] = useState<string | null>(null);
   /** 응답이 늦어 멈춘 경우: 다시 시도 버튼을 보여준다 */
   const [nlRetryable, setNlRetryable] = useState(false);
@@ -131,6 +146,7 @@ function PeopleScreen() {
         notUnderstood: removedName ? a.notUnderstood.filter((s) => !s.includes(removedName)) : a.notUnderstood,
       },
     );
+    setPreview((v) => v && { ...v, rules: v.rules.filter((r) => r.participantId !== id) });
     update((d) => ({
       ...d,
       participants: d.participants.filter((p) => p.id !== id),
@@ -154,13 +170,16 @@ function PeopleScreen() {
     setNlError(null);
     setNlRetryable(false);
     setApplied(null);
+    setPreview(null);
+    setGuard(null);
+    setNlAttempted(true);
     // 실패 안내가 뜨는 모든 경로에서 natural_language_parse_failed를 시도당 한 번만 기록한다.
     let failureReported = false;
     let ai: AiProps = {}; // 서버가 알려 준 재시도 횟수·응답 모델 (최종 결과에만 붙인다)
     const reportFailure = (reason: NaturalLanguageFailReason) => {
       if (failureReported) return;
       failureReported = true;
-      track(EVENT.naturalLanguageParseFailed, { reason, is_sample: draft!.isSample, ...ai });
+      track(EVENT.naturalLanguageParseFailed, { reason, is_sample: draft.isSample, ...ai });
     };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AI_CLIENT_TIMEOUT_MS);
@@ -177,6 +196,7 @@ function PeopleScreen() {
       });
       const data = (await res.json().catch(() => null)) as {
         rules?: Rule[];
+        rejected?: RejectedRule[];
         notUnderstood?: string[];
         error?: string;
         retries?: number;
@@ -187,40 +207,25 @@ function PeopleScreen() {
         console.error("[parse-rules] 실패", res.status, data);
         throw new Error(data?.error ?? "request_failed");
       }
-      if (data.rules.length === 0) {
-        reportFailure("no_rules");
-        setNlError(NOT_UNDERSTOOD_MESSAGE);
-        setApplied({ rules: [], notUnderstood: data.notUnderstood ?? [], previous: draft.rules });
-        return;
-      }
-      // 2차 영수증이 없으면 "1차만/2차만"은 반영할 수 없다.
-      const notUnderstood = data.notUnderstood ?? [];
-      const serverUnderstoodAll = notUnderstood.length === 0; // 서버가 모두 이해했는데 2차 조건만 못 쓴 경우를 구분
-      const usable = data.rules.filter((r) => hasRound2 || r.type !== "only_round");
-      if (usable.length < data.rules.length) notUnderstood.push("1차·2차 조건 (2차 영수증이 없어요)");
-      if (usable.length === 0) {
-        reportFailure("round_unavailable");
-        setNlError("2차 영수증이 없어서 1차·2차 조건은 쓸 수 없어요. 아래 버튼으로 선택해 주세요");
-        setApplied({ rules: [], notUnderstood, previous: draft.rules });
-        return;
-      }
-      data.rules = usable;
-      // 이해한 내용을 바로 반영하고, 맞게 이해했는지 한 줄로 보여준다.
-      const previous = draft.rules;
-      setRules((rules) => data.rules!.reduce(addRule, rules));
-      track(EVENT.conditionApplied, {
-        method: "natural_language",
-        rule_count: data.rules.length,
-        condition_types: [...new Set(data.rules.map(conditionKind))],
-        is_sample: draft.isSample,
-        ...ai,
+      // 2차 영수증이 없으면 "1차만/2차만"은 반영할 수 없다. 버리지 않고 이유와 함께 보여 준다.
+      const rejected: Preview["rejected"] = [...(data.rejected ?? [])];
+      const usable = data.rules.filter((r) => {
+        if (hasRound2 || r.type !== "only_round") return true;
+        rejected.push({ ruleType: "only_round", reason: "round_unavailable" });
+        return false;
       });
-      // 일부만 이해했을 때도 "이해하지 못한 부분" 안내가 뜨므로 실패로 기록한다. (적용된 부분은 위 condition_applied)
-      if (notUnderstood.length > 0) reportFailure(serverUnderstoodAll ? "round_unavailable" : "not_understood");
-      setApplied({ rules: data.rules, notUnderstood, previous });
-      setText("");
+      const notUnderstood = data.notUnderstood ?? [];
+      // 같은 이유·종류는 한 줄로 합친다.
+      const uniqueRejected = rejected.filter((r, i) => rejected.findIndex((x) => x.ruleType === r.ruleType && x.reason === r.reason) === i);
+      if (usable.length === 0) {
+        reportFailure(uniqueRejected.some((r) => r.reason === "round_unavailable") && notUnderstood.length === 0 ? "round_unavailable" : "no_rules");
+      } else if (notUnderstood.length > 0 || uniqueRejected.length > 0) {
+        // 일부만 이해했을 때도 실패로 기록한다. (확정되면 condition_applied가 따로 기록된다)
+        reportFailure(notUnderstood.length === 0 ? "round_unavailable" : "not_understood");
+      }
+      setPreview({ rules: usable, rejected: uniqueRejected, notUnderstood, ai });
     } catch (e) {
-      // 원문은 보내지 않고 실패 원인만 보낸다. (no_rules는 위에서 이미 기록)
+      // 원문은 보내지 않고 실패 원인만 보낸다.
       const aborted = e instanceof DOMException && e.name === "AbortError";
       const code = aborted ? "timeout" : e instanceof Error ? e.message : "";
       // 모든 시도가 실패한 경우(과부하·시간 초과·사용량 초과)는 같은 문구와 다시 시도 버튼을 보여준다.
@@ -239,6 +244,46 @@ function PeopleScreen() {
       interpreting.current = false;
       setLoading(false);
     }
+  }
+
+  /** 미리보기의 규칙을 draft에 확정한다. */
+  function confirmPreview() {
+    if (!preview || !draft || preview.rules.length === 0) return;
+    const previous = draft.rules;
+    const rules = preview.rules;
+    setRules((cur) => rules.reduce(addRule, cur));
+    track(EVENT.conditionApplied, {
+      method: "natural_language",
+      rule_count: rules.length,
+      condition_types: [...new Set(rules.map(conditionKind))],
+      is_sample: draft.isSample,
+      ...preview.ai,
+    });
+    setApplied({ rules, notUnderstood: [], previous });
+    setPreview(null);
+    setText("");
+    setGuard(null);
+  }
+
+  /** 입력창으로 돌아가 다시 쓰게 한다. 쓴 문장은 그대로 남는다. */
+  function reenter() {
+    setPreview(null);
+    setNlError(null);
+    setGuard(null);
+    textRef.current?.focus();
+  }
+
+  /** "결과 보기": 적용하지 않은 설명이 있거나 말로 설명한 조건이 하나도 없으면 먼저 알려 준다. */
+  function goResult() {
+    if (text.trim() || preview) {
+      setGuard("unapplied");
+      return;
+    }
+    if (nlAttempted && draft!.rules.length === 0) {
+      setGuard("zero");
+      return;
+    }
+    router.push("/new/result");
   }
 
   const canNext = draft.participants.length >= 2 && duplicates.size === 0 && !hasEmpty && result.balanced;
@@ -307,6 +352,7 @@ function PeopleScreen() {
           </label>
           <textarea
             id="nl"
+            ref={textRef}
             rows={2}
             maxLength={500}
             value={text}
@@ -355,6 +401,63 @@ function PeopleScreen() {
             </Alert>
           </div>
         )}
+        {preview && (
+          <div className="mt-3 flex flex-col gap-3" aria-live="polite">
+            <div className="rounded-2xl bg-brand-soft p-4">
+              <p className="text-[14px] font-bold text-brand-strong">AI가 이해한 규칙</p>
+              {preview.rules.length > 0 ? (
+                <ul className="mt-1.5 flex flex-col gap-1.5">
+                  {preview.rules.map((r) => {
+                    const who = draft.participants.find((p) => p.id === r.participantId)?.name || "?";
+                    return (
+                      <li key={`${r.participantId}:${r.type}:${r.value}`} className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 text-[15px] text-ink">
+                          {who}: {describeRule(r, draft.items)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setPreview((v) => v && { ...v, rules: v.rules.filter((x) => !sameRule(x, r)) })}
+                          className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-gray-100`}
+                          aria-label={`${who} ${describeRule(r, draft.items)} 빼기`}
+                        >
+                          <XIcon />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="mt-1.5 text-[15px] text-ink">이해한 규칙이 없어요</p>
+              )}
+            </div>
+            {(preview.rejected.length > 0 || preview.notUnderstood.length > 0) && (
+              <Alert>
+                <p className="font-bold">반영하지 못한 부분</p>
+                <ul className="mt-1 flex flex-col gap-1">
+                  {preview.notUnderstood.map((s) => (
+                    <li key={s}>“{s}” — 이해하지 못했어요</li>
+                  ))}
+                  {preview.rejected.map((r) => (
+                    <li key={`${r.ruleType}:${r.reason}`}>{describeRejected(r.ruleType, r.reason)}</li>
+                  ))}
+                </ul>
+              </Alert>
+            )}
+            {preview.rules.length === 0 && (
+              <p className="text-[14px] text-label">
+                &apos;예은이랑 소정이만 술 마셨어&apos;처럼 다시 써 보거나 아래 조건 버튼으로 직접 선택해 주세요
+              </p>
+            )}
+            <div className="flex items-center gap-2">
+              <Button size="action" className="flex-1" onClick={confirmPreview} disabled={preview.rules.length === 0}>
+                이대로 적용
+              </Button>
+              <Button size="action" variant="ghost" className="flex-1" onClick={reenter}>
+                다시 입력
+              </Button>
+            </div>
+          </div>
+        )}
         {appliedSummary.length > 0 && applied && (
           <div className="mt-3 rounded-2xl bg-brand-soft p-4" aria-live="polite">
             <p className="text-[14px] font-bold text-brand-strong">이렇게 반영했어요</p>
@@ -375,15 +478,6 @@ function PeopleScreen() {
             >
               되돌리기
             </button>
-          </div>
-        )}
-        {applied && applied.notUnderstood.length > 0 && (
-          <div className="mt-3">
-            <Alert>
-              이해하지 못한 부분: {applied.notUnderstood.map((s) => `“${s}”`).join(", ")}
-              <br />
-              아래 조건 버튼으로 직접 선택해 주세요
-            </Alert>
           </div>
         )}
 
@@ -514,7 +608,59 @@ function PeopleScreen() {
             <p className="text-center text-[13px] text-label">함께한 사람을 한 명 이상 추가해 주세요</p>
           )
         )}
-        <Button disabled={!canNext} onClick={() => router.push("/new/result")}>
+        {guard && (
+          <div className="mb-3">
+            <Alert
+              action={
+                <div className="flex flex-wrap items-center gap-x-4">
+                  {guard === "unapplied" ? (
+                    <>
+                      {text.trim() && (
+                        <button
+                          type="button"
+                          onClick={interpret}
+                          disabled={loading}
+                          className="min-h-11 text-[14px] font-semibold underline underline-offset-2 disabled:opacity-50"
+                        >
+                          적용하기
+                        </button>
+                      )}
+                      {preview && preview.rules.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={confirmPreview}
+                          className="min-h-11 text-[14px] font-semibold underline underline-offset-2"
+                        >
+                          이대로 적용
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={reenter}
+                      className="min-h-11 text-[14px] font-semibold underline underline-offset-2"
+                    >
+                      조건 다시 입력
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => router.push("/new/result")}
+                    className="min-h-11 text-[14px] underline underline-offset-2"
+                  >
+                    {guard === "zero" ? "그대로 나누기" : "적용 없이 넘어가기"}
+                  </button>
+                </div>
+              }
+            >
+              {guard === "unapplied"
+                ? "말로 설명한 내용이 아직 적용되지 않았어요. 이대로 넘어가면 이 내용은 반영되지 않아요."
+                : "적용된 조건이 없어요. 이대로 넘어가면 모두 똑같이 나눠요."}
+            </Alert>
+          </div>
+        )}
+        <Button disabled={!canNext} onClick={goResult}>
           결과 보기
         </Button>
       </BottomCTA>

@@ -1,3 +1,4 @@
+import type { RejectedReason } from "./sanitize-rules";
 import type { Category, Rule, Participant, Item } from "./types";
 
 export const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
@@ -78,4 +79,25 @@ export function summarizeRules(rules: Rule[], participants: Participant[], items
     groups.set(key, g);
   }
   return [...groups.values()].map((g) => `${g.names.join("·")}: ${g.label}`);
+}
+
+/** 반영하지 못한 규칙을 화면에 보여 줄 문구 (사람·항목 이름은 담지 않는다) */
+export type RejectedUiReason = RejectedReason | "round_unavailable";
+
+const REJECTED_TYPE_LABEL: Record<Rule["type"], string> = {
+  exclude_category: "음식·술 제외 조건",
+  only_round: "1차·2차 조건",
+  exclude_item: "항목 제외 조건",
+  exempt: "빼고 나누기 조건",
+};
+
+const REJECTED_REASON_LABEL: Record<RejectedUiReason, string> = {
+  round_unavailable: "2차 영수증이 없어서 쓸 수 없어요",
+  person_not_found: "참석자 목록에서 찾지 못했어요",
+  item_not_found: "영수증에서 해당 항목을 찾지 못했어요",
+  invalid_value: "적용할 수 없는 값이에요",
+};
+
+export function describeRejected(ruleType: Rule["type"], reason: RejectedUiReason): string {
+  return `${REJECTED_TYPE_LABEL[ruleType]} — ${REJECTED_REASON_LABEL[reason]}`;
 }
