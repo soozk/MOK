@@ -1,6 +1,6 @@
 import type { Account, CalcResult, Item, Rule } from "./types";
 import { readDesignTokens, type DesignTokens } from "./design";
-import { ruleLabel, won } from "./format";
+import { organizerRoundingNote, ruleLabel, won } from "./format";
 import { LOGO_VIEWBOX, logoSvg } from "./logo";
 import { SITE_HOST } from "./site";
 
@@ -227,13 +227,12 @@ function layout(
     y += rowH + rowGap;
   }
 
-  // 원 단위 처리로 총무 금액이 조정됐다면 작은 안내
-  const organizer = result.people.find((p) => p.isOrganizer);
-  const surplus = organizer ? Math.round(organizer.rawAmount - organizer.amount) : 0;
-  if (surplus > 0) {
+  // 원 단위 처리로 총무 금액이 바뀌었다면 결과 화면과 같은 "내는 돈" 기준 안내 (예: 총무는 2원 덜 내요 (639원 → 637원))
+  const roundingNote = organizerRoundingNote(result.people.find((p) => p.isOrganizer));
+  if (roundingNote) {
     const noteH = u(t.text.caption * 1.6);
     y -= u(6);
-    text(`원 단위 처리로 총무 +${won(surplus)} 조정`, left, y + noteH / 2, font(400, t.text.caption), t.color.label);
+    text(roundingNote, left, y + noteH / 2, font(400, t.text.caption), t.color.label);
     y += noteH + u(10);
   }
 
