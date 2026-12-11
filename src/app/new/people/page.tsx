@@ -62,7 +62,7 @@ function PeopleScreen() {
   /** "결과 보기"를 눌렀을 때 먼저 확인이 필요한 경우 */
   const [guard, setGuard] = useState<"unapplied" | "zero" | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
-  /** "항목 빼기" 목록을 펼친 참석자 id */
+  /** "안 먹은 메뉴" 목록을 펼친 참석자 id */
   const [itemPickerFor, setItemPickerFor] = useState<string | null>(null);
   /** 조건 보기 방식을 사용자가 직접 바꿨다면 그 값. 아니면 영수증 종류의 기본값(카페는 메뉴별)을 쓴다. */
   const [modeChoice, setModeChoice] = useState<"by_person" | "by_menu" | null>(null);
@@ -648,7 +648,7 @@ function PeopleScreen() {
         <ul className="flex flex-col gap-3">
           {draft.participants.map((p, i) => {
             const dup = duplicates.has(p.name.trim());
-            // 칩으로 표현되지 않는 조건(항목 제외, 술 외 카테고리 제외)은 지울 수 있는 태그로 보여준다.
+            // 칩으로 표현되지 않는 조건(안 먹은 메뉴, 술 외 카테고리 제외)은 지울 수 있는 태그로 보여준다.
             const extra = draft.rules.filter(
               (r) =>
                 r.participantId === p.id &&
@@ -656,7 +656,7 @@ function PeopleScreen() {
             );
             const extraItemRules = extra.filter((r) => r.type === "exclude_item");
             const pickerOpen = itemPickerFor === p.id;
-            // 카페처럼 메뉴가 섞이는 영수증은 항목 빼기를 맨 앞에 둔다.
+            // 카페처럼 메뉴가 섞이는 영수증은 안 먹은 메뉴를 맨 앞에 둔다.
             const itemChip = (
               <Chip
                 key="item-picker"
@@ -665,7 +665,7 @@ function PeopleScreen() {
                 expanded={pickerOpen}
                 onClick={() => setItemPickerFor(pickerOpen ? null : p.id)}
               >
-                항목 빼기
+                안 먹은 메뉴
               </Chip>
             );
             return (
@@ -736,8 +736,8 @@ function PeopleScreen() {
                   {draft.receiptType !== "cafe" && itemChip}
                 </div>
                 {pickerOpen && (
-                  <div className="mt-2.5" role="group" aria-label={`${p.name || "참석자"}가 내지 않을 항목`}>
-                    <p className="mb-1.5 text-[13px] text-label">이 사람이 내지 않을 항목을 골라 주세요</p>
+                  <div className="mt-2.5" role="group" aria-label={`${p.name || "참석자"} 안 먹은 메뉴`}>
+                    <p className="mb-1.5 text-[13px] text-label">안 먹은 메뉴를 골라 주세요</p>
                     <div className="flex flex-wrap gap-2">
                       {draft.items.map((it) => {
                         const rule: Rule = { participantId: p.id, type: "exclude_item", value: it.id };
@@ -753,7 +753,7 @@ function PeopleScreen() {
                 )}
                 {extra.length > 0 && (
                   <ul className="mt-2.5 flex flex-wrap gap-1.5">
-                    {/* 안 먹은 메뉴가 2개 이상이면 "메뉴 3개 안 먹음" 한 칩으로 줄이고, 누르면 항목 빼기 목록이 열려 하나씩 고칠 수 있다. */}
+                    {/* 안 먹은 메뉴가 2개 이상이면 "메뉴 3개 안 먹음" 한 칩으로 줄이고, 누르면 안 먹은 메뉴 목록이 열려 하나씩 고칠 수 있다. */}
                     {extraItemRules.length >= 2 && (
                       <li key="item-summary">
                         <button

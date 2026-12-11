@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { describeRejected } from "./format";
 
 describe("describeRejected", () => {
-  it("늦게 옴: 이유 다음에 구체적인 대안(항목 빼기)을 준다", () => {
+  it("늦게 옴: 이유 다음에 구체적인 대안(안 먹은 메뉴)을 준다", () => {
     expect(describeRejected({ reason: "unsupported_late" })).toEqual({
       reason: "늦게 온 시간만큼 나누는 건 아직 지원하지 않아요",
-      alternative: "늦게 와서 못 먹은 메뉴는 '항목 빼기'로 골라 주세요",
+      alternative: "늦게 와서 못 먹은 메뉴는 '안 먹은 메뉴'로 골라 주세요",
     });
   });
 

@@ -89,7 +89,7 @@ export function ruleLabel(r: Rule, items: Item[]): string {
     case "exempt":
       return "빼고 나누기";
     case "exclude_item":
-      return `${items.find((i) => i.id === r.value)?.name ?? "항목"} 제외`;
+      return `${items.find((i) => i.id === r.value)?.name ?? "항목"} 안 먹음`;
   }
 }
 
@@ -126,7 +126,7 @@ export function describeRejected(r: RejectedRule): RejectedMessage {
     case "unsupported_late":
       return {
         reason: "늦게 온 시간만큼 나누는 건 아직 지원하지 않아요",
-        alternative: "늦게 와서 못 먹은 메뉴는 '항목 빼기'로 골라 주세요",
+        alternative: "늦게 와서 못 먹은 메뉴는 '안 먹은 메뉴'로 골라 주세요",
       };
     case "unsupported_condition":
       return { reason: "아직 지원하지 않는 조건이에요" };
