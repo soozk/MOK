@@ -24,7 +24,7 @@ import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
 import { addRule, replaceNlRules, sameRule } from "@/lib/nl-rules";
 import { nextBlocker } from "@/lib/next-blocker";
-import { menuState, toggleEater } from "@/lib/menu-picker";
+import { menuState, selectEveryone, toggleEater } from "@/lib/menu-picker";
 import type { Rule } from "@/lib/types";
 
 /** 말로 설명하기를 방금 적용한 결과. 규칙은 이미 draft에 들어가 있고, 화면은 이 중 아직 남아 있는 규칙만 보여 준다. */
@@ -341,6 +341,14 @@ function PeopleScreen() {
     track(EVENT.eatingModeChanged, { mode: next, is_default: next === defaultMode, receipt_type: receiptKind, is_sample: draft!.isSample });
   }
 
+  /** 메뉴별 보기에서 "전원" 칩을 눌렀을 때: 이 메뉴의 예외를 모두 푼다. */
+  function pickEveryone(itemId: string) {
+    const item = draft!.items.find((i) => i.id === itemId);
+    if (!item) return;
+    nlOwned.current = nlOwned.current.filter((r) => !(r.type === "exclude_item" && r.value === itemId));
+    setRules((rules) => selectEveryone(item, rules));
+  }
+
   /** 메뉴별 보기에서 사람 칩을 눌렀을 때. 말로 설명하기가 만든 같은 항목 규칙은 사용자 조건이 된다. */
   function pickEater(itemId: string, personId: string) {
     const item = draft!.items.find((i) => i.id === itemId);
@@ -604,8 +612,11 @@ function PeopleScreen() {
                     </button>
                     {open && (
                       <div className="pb-3" role="group" aria-label={`${it.name} 먹은 사람`}>
-                        <p className="mb-1.5 text-[13px] text-label">먹은 사람을 눌러 주세요 (아무도 안 누르면 전원)</p>
+                        <p className="mb-1.5 text-[13px] text-label">먹은 사람을 눌러 주세요</p>
                         <div className="flex flex-wrap gap-2">
+                          <Chip selected={st.selectedIds.length === 0} onClick={() => pickEveryone(it.id)}>
+                            전원
+                          </Chip>
                           {draft.participants.map((p) => {
                             const isBlocked = st.blocked.some((b) => b.id === p.id);
                             return (

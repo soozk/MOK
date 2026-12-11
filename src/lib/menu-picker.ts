@@ -51,6 +51,11 @@ export function menuState(item: Item, participants: Participant[], rules: Rule[]
   };
 }
 
+/** "전원" 칩: 이 항목의 exclude_item을 모두 지워 예외 없는 상태(전원)로 되돌린다. */
+export function selectEveryone(item: Item, rules: Rule[]): Rule[] {
+  return rules.filter((r) => !(r.type === "exclude_item" && r.value === item.id));
+}
+
 /**
  * 사람 한 명의 칩을 눌렀을 때의 새 규칙 목록.
  * 고른 사람이 없으면 전원, 한 명 이상이면 그 사람들만 먹은 것으로 보고 나머지에게 exclude_item을 붙인다.

@@ -104,3 +104,26 @@ describe("메뉴별로 먹은 사람 고르기", () => {
     expect(menuState(item("c2", "2차 콜라", "drink", 3000, 2), P, rules).blocked).toEqual([{ id: "su", label: "빼고 나누기" }]);
   });
 });
+
+import { selectEveryone } from "./menu-picker";
+
+describe("'전원' 칩", () => {
+  it("전원을 누르면 그 항목의 예외만 모두 풀린다", () => {
+    const base: Rule[] = [{ participantId: "su", type: "exclude_item", value: "pork" }];
+    let r = toggleEater(cola, P, base, "seo");
+    expect(excl(r, "cola")).toEqual(["su", "ye", "so"]);
+    r = selectEveryone(cola, r);
+    expect(excl(r, "cola")).toEqual([]);
+    expect(excl(r, "pork")).toEqual(["su"]); // 다른 항목은 그대로
+    expect(menuState(cola, P, r).selectedIds).toEqual([]); // 전원 칩이 켜진 상태
+  });
+  it("이름을 눌러 '전원'이 꺼졌다가 이름을 모두 끄면 다시 전원", () => {
+    let r = toggleEater(cola, P, [], "seo");
+    r = toggleEater(cola, P, r, "ye");
+    expect(menuState(cola, P, r).selectedIds).toEqual(["seo", "ye"]);
+    r = toggleEater(cola, P, r, "seo");
+    r = toggleEater(cola, P, r, "ye");
+    expect(menuState(cola, P, r).selectedIds).toEqual([]);
+    expect(excl(r, "cola")).toEqual([]);
+  });
+});
