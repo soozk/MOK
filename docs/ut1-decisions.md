@@ -142,11 +142,17 @@
   - `result_trust_rated`: UI만 바뀜. `answer`(yes/unsure), `reason`(amount_off / condition_missing / basis_not_found)과 기록 시점은 그대로라 1차 UT와 비교 가능.
 - 공유 화면 변경(토글 해제, 0원 안내 등)과 원 단위 표시(B안)는 새 이벤트를 만들지 않았다.
 
-## 8. 아직 남은 일
-- **Vercel 미리보기 확인:** 배포 완료 여부와 미리보기 화면은 직접 확인하지 못했다. 사용자가 체크리스트로 확인한다.
-- **main 병합 안 함:** 사용자가 말할 때까지 합치지 않는다.
-- **캡처 정리:** `docs/portfolio/ut1-improve/`(옛 UI 캡처 6장)는 커밋하지 않은 상태. 새 UI로 다시 찍을지 사용자에게 확인한다. `.claude/`는 계속 커밋하지 않는다.
+## 8. 남은 일과 완료 내역
+### 완료
+- **Vercel 미리보기 확인:** 사용자가 체크리스트로 확인함.
+- **실제 Gemini 확인:** 사용자가 미리보기에서 확인함. 확인한 항목은 1인칭 치환(나·내·저 = 총무), 규칙 교체(새 문장을 적용하면 이전 조건이 쌓이지 않고 바뀜), onlyEaters("○○만 콜라 먹음"), 반영하지 못한 이유별 문구(`unsupported_late`·`unsupported_amount`·`no_alcohol` 등). 각 입력 문장과 모델 원문 응답은 이 문서에 남기지 않았다(분석 도구에도 원문을 보내지 않는 원칙과 같다).
+- **main 병합:** 사용자 확인 후 `ut1-improve`를 main에 합침(빠르게 합치기, 충돌 없음). 이후 작업은 main 기준.
+- `.gitignore`에 `.claude/`를 추가해 `.claude/worktrees`가 git에 올라가지 않게 함.
+
+### 계속 남는 한계
+- **캡처 정리:** `docs/portfolio/ut1-improve/`(옛 UI 캡처 6장)는 커밋하지 않은 상태. 새 UI로 다시 찍을지 사용자 확인 필요.
 - **1인칭 치환의 한계:** 서버에서 모델 출력에 대한 검사가 없다.
 - **술 규칙 자동 정리 없음:** 술 항목이 사라져도 이미 걸린 술 규칙은 정리하지 않는다(의도).
-- **실제 Gemini 검증 안 함:** 모든 화면 검증은 가짜 `/api/parse-rules`로 했다. 실제 모델 응답 품질은 Amplitude의 `rules_preview_viewed`·`natural_language_parse_failed`로만 판단한다.
+- **모델이 문장 일부를 빼먹는 경우:** `rejected`에 안 담기면 서버가 알 수 없다. 실제 응답 품질은 Amplitude의 `rules_preview_viewed`·`natural_language_parse_failed`로 판단한다.
 - **공유 링크 화면 가드 없음:** `/s/[id]`는 링크 안 데이터를 그대로 보여 준다.
+- **메뉴별 보기에서는 참석자 이름 수정·삭제가 숨겨진다.** 사람별/메뉴별 선택은 저장하지 않는다.

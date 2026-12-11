@@ -40,3 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 !.env.example
+
+# Claude Code 작업 폴더(워크트리·로컬 설정)
+.claude/
