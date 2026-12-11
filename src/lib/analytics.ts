@@ -34,6 +34,7 @@ export const EVENT = {
   shareCompleted: "share_completed",
   shareLinkOpened: "share_link_opened",
   sharePageCtaClicked: "share_page_cta_clicked",
+  sampleToRealClicked: "sample_to_real_clicked",
   breakdownOpened: "breakdown_opened",
   resultTrustRated: "result_trust_rated",
   // PRD 보조 지표 (위 목록 외 추가)
@@ -159,6 +160,8 @@ interface EventMap {
   share_completed: { method: "web_share" | "link_copy"; is_sample: boolean };
   share_link_opened: { participant_count: number; is_sample: boolean };
   share_page_cta_clicked: { is_sample: boolean };
+  /** 샘플 정산의 결과 화면에서 "내 영수증으로 해 보기"를 눌렀을 때. sample_type은 시작한 샘플 종류 */
+  sample_to_real_clicked: { sample_type: "restaurant" | "cafe" };
   breakdown_opened: { is_payer: boolean; has_condition: boolean; is_sample: boolean };
   result_trust_rated: ({ answer: "yes" } | { answer: "unsure"; reason: TrustReason }) & { is_sample: boolean };
   /** sample_type: 어떤 샘플로 시작했는지 (restaurant 고깃집 / cafe 카페) */

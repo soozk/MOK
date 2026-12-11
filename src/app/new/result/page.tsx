@@ -241,9 +241,22 @@ function ResultScreen() {
         <Button onClick={onShare} disabled={!result.balanced}>
           정산 내역 공유하기
         </Button>
-        <Button variant="ghost" onClick={() => router.push("/")}>
-          처음으로 돌아가기
-        </Button>
+        {draft.isSample ? (
+          // 샘플로 체험한 정산이면 "처음으로" 대신 실제 영수증으로 이어지게 한다. (영수증 등록 화면 = 첫 화면)
+          <Button
+            variant="secondary"
+            onClick={() => {
+              track(EVENT.sampleToRealClicked, { sample_type: draft.receiptType === "cafe" ? "cafe" : "restaurant" });
+              router.push("/");
+            }}
+          >
+            내 영수증으로 해 보기
+          </Button>
+        ) : (
+          <Button variant="ghost" onClick={() => router.push("/")}>
+            처음으로 돌아가기
+          </Button>
+        )}
         <TextButton onClick={onSaveImage} disabled={!result.balanced}>
           이미지로 저장하기
         </TextButton>

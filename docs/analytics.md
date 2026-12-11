@@ -43,6 +43,7 @@
 | `image_saved` | "이미지로 저장하기"를 눌렀을 때 (이미지 생성 전) | `is_sample` | 이미지 저장 수요 |
 | `share_link_opened` | 공유 링크 페이지를 열었을 때 (화면당 한 번) | `participant_count`<br>`is_sample` | 공유받은 사람이 실제로 여는 수. `share_clicked` 대비 열람 수가 공유 효과. 바이럴(받는 사람이 다시 시작)은 이후 `sample_started`·`receipt_upload_started`로 본다 |
 | `share_page_cta_clicked` | 공유 페이지(`/s/…`) 맨 아래 "MOK으로 나도 정산하기" 버튼을 눌렀을 때 (홈으로 이동하기 직전) | `is_sample` | 공유받은 사람이 MOK을 직접 써 보려는 전환. `share_link_opened` 대비 비율이 바이럴 효과. 이후 `sample_started`·`receipt_upload_started`로 실제 사용까지 이어지는지 본다 |
+| `sample_to_real_clicked` | 샘플로 만든 정산의 결과 화면에서 "내 영수증으로 해 보기"를 눌렀을 때 (이후 첫 화면으로 이동) | `sample_type`: restaurant / cafe (시작한 샘플 종류) | 샘플 → 실제 영수증 전환의 첫 단계. 이어지는 `receipt_upload_started`까지 도달하는 비율이 전환율. 실제 영수증 정산에는 이 버튼이 없어 기록되지 않는다 |
 | `breakdown_opened` | 결과 화면에서 참석자 이름 카드를 눌러 계산 근거를 펼칠 때 (닫을 때는 보내지 않음. 공유 페이지에서는 보내지 않음) | `is_payer`: 총무인지<br>`has_condition`: 그 사람에게 조건이 적용돼 있는지<br>`is_sample` | 계산 근거를 실제로 열어 보는 비율(결과 화면 `result_viewed` 대비). 조건이 있는 사람(`has_condition`=true)의 근거를 더 많이 여는지 보면, 조건 정산의 결과를 검증하려는 수요를 알 수 있다 |
 | `result_trust_rated` | 결과 화면의 "이 계산, 믿을 만한가요?"에 답했을 때 (화면당 한 번). "잘 모르겠어요"는 이유까지 고른 뒤에 기록 | `answer`: yes / unsure<br>`reason`(unsure일 때만): amount_off(금액이 이상해요) / condition_missing(조건이 반영 안 됐어요) / basis_not_found(정산 내역을 못 찾겠어요)<br>`is_sample` | `yes` 비율이 "믿을 만하다고 느끼는" 정도. `unsure`의 reason 분포로 개선 방향을 정한다: amount_off는 계산·반올림 설명, condition_missing은 말로 설명하기·칩 확인, basis_not_found는 근거 펼치기 발견성. 답하지 않은 사람은 기록되지 않으므로 `result_viewed` 대비 응답률도 같이 본다 |
 
@@ -77,6 +78,7 @@
 | 2026-12-11 | `rules_preview_edited`에 `removed_count` 추가. 이전에 확인 단계를 없애며 뺐던 `removed_count`(확인 단계에서 뺀 개수)와 이름은 같지만 의미가 다르다: **한 번의 ×로 빠진 규칙 수**(개별 줄 1, 묶음 줄 2 이상). `remaining_count`는 줄이 아니라 규칙 기준으로 그대로 |
 | 2026-12-11 | 참석자 화면에 메뉴별 보기 추가: `eating_mode_changed` 신규, `condition_applied.method`에 `menu_picker` 추가 |
 | 2026-12-11 | 카페 샘플 추가로 `sample_started`에 `sample_type`(restaurant / cafe) 속성 추가. 이전 데이터는 속성이 없으면 고깃집 샘플 |
+| 2026-12-11 | `sample_to_real_clicked` 추가 (샘플 결과 화면의 "내 영수증으로 해 보기") |
 | 2026-12-11 | 결과 화면 신뢰 질문 UI만 변경(링크 → 버튼 두 개 + 이유 칩). 문구·`answer`·`reason` 값과 기록 시점은 그대로라 1차 UT와 비교 가능 |
 | 2026-12-11 | `rules_preview_viewed`의 `rejected_reasons`에 `unsupported_amount`, `unsupported_late` 추가(기존 `unsupported_condition`은 그 밖의 미지원 조건) |
 | 2026-12-11 | 말로 설명하기 반영 결과 이벤트 추가: `rules_preview_viewed`, `rules_preview_edited`, `rules_input_retried`. 확인 단계(이대로 적용)가 없어서 `rules_preview_edited`는 ×로 뺄 때만 기록하고 `action`을 제거, `rules_input_retried`의 trigger는 zero_rules / partial 두 가지 |
