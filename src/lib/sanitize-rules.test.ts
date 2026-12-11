@@ -129,3 +129,37 @@ describe("expandOnlyEaters: '○○만 [메뉴] 먹음/마심'", () => {
     expect(noCola.rejected).toEqual([{ reason: "item_not_found", subject: "콜라" }]);
   });
 });
+
+describe("카페 말로 설명하기: '수진은 아메리카노, 서정은 라떼 마셨어'", () => {
+  // 모델이 이 문장을 메뉴마다 onlyEaters 한 개씩으로 돌려줬을 때 서버가 어떻게 처리하는지 (실제 모델은 호출하지 않는다)
+  const ids = ["su", "seo", "ye", "so"];
+  const items = new Set(["americano", "latte", "cake"]);
+
+  it("onlyEaters 두 개가 메뉴별 '안 먹음' 규칙과 '○○만 먹음' 묶음으로 바뀐다", async () => {
+    const { expandOnlyEaters } = await import("./sanitize-rules");
+    const r = expandOnlyEaters(
+      [
+        { item: "아메리카노", itemIds: ["americano"], eaterIds: ["su"] },
+        { item: "라떼", itemIds: ["latte"], eaterIds: ["seo"] },
+      ],
+      ids,
+      items,
+    );
+    expect(r.rejected).toEqual([]);
+    // 아메리카노는 수진만, 라떼는 서정만 먹음 → 나머지 세 명씩 안 먹음
+    expect(r.raw.filter((x) => x.value === "americano").map((x) => x.participantId)).toEqual(["seo", "ye", "so"]);
+    expect(r.raw.filter((x) => x.value === "latte").map((x) => x.participantId)).toEqual(["su", "ye", "so"]);
+    expect(r.raw.every((x) => x.type === "exclude_item")).toBe(true);
+    expect(r.groups).toEqual([
+      { kind: "only_eaters", itemIds: ["americano"], memberIds: ["su"] },
+      { kind: "only_eaters", itemIds: ["latte"], memberIds: ["seo"] },
+    ]);
+  });
+
+  it("영수증에 없는 메뉴는 조용히 사라지지 않고 이유와 함께 반영하지 못한 부분으로 남는다", async () => {
+    const { expandOnlyEaters } = await import("./sanitize-rules");
+    const r = expandOnlyEaters([{ item: "자몽 에이드", itemIds: [], eaterIds: ["su"] }], ids, items);
+    expect(r.raw).toEqual([]);
+    expect(r.rejected).toEqual([{ reason: "item_not_found", subject: "자몽 에이드" }]);
+  });
+});

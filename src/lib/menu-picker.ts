@@ -73,3 +73,12 @@ export function toggleEater(item: Item, participants: Participant[], rules: Rule
     ...eligible.filter((p) => !next.includes(p.id)).map((p): Rule => ({ participantId: p.id, type: "exclude_item", value: item.id })),
   ];
 }
+
+/** 메뉴별 보기에서 메뉴가 이 개수 이하면 카드를 접지 않고 먹은 사람 칩을 처음부터 보여 준다(넘으면 접힌 카드) */
+export const MENU_EXPAND_LIMIT = 12;
+
+/** 말로 설명하기 입력 예시. 카페는 메뉴마다 먹은 사람이 다르다는 점을 보여 주는 예시를 쓴다. */
+export function nlPlaceholder(kind: "cafe" | "general", participants: { name: string }[]): string {
+  if (kind === "cafe") return "예: 수진은 아메리카노, 서정은 라떼 마셨어";
+  return `예: ${participants[2]?.name || "예은"}이랑 ${participants[3]?.name || "소정"}이만 술 마셨어`;
+}

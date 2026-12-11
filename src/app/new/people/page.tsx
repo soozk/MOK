@@ -24,7 +24,7 @@ import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
 import { addRule, replaceNlRules, sameRule } from "@/lib/nl-rules";
 import { nextBlocker } from "@/lib/next-blocker";
-import { menuState, selectEveryone, toggleEater } from "@/lib/menu-picker";
+import { MENU_EXPAND_LIMIT, menuState, nlPlaceholder, selectEveryone, toggleEater } from "@/lib/menu-picker";
 import type { Rule } from "@/lib/types";
 
 /** 말로 설명하기를 방금 적용한 결과. 규칙은 이미 draft에 들어가 있고, 화면은 이 중 아직 남아 있는 규칙만 보여 준다. */
@@ -333,6 +333,7 @@ function PeopleScreen() {
   const canPickMode = draft.items.length >= 2;
   const mode = canPickMode ? (modeChoice ?? defaultMode) : "by_person";
   const receiptKind = draft.receiptType === "cafe" ? "cafe" : "general";
+  const expandAll = draft.items.length <= MENU_EXPAND_LIMIT;
 
   function changeMode(next: "by_person" | "by_menu") {
     if (next === mode) return;
@@ -463,7 +464,7 @@ function PeopleScreen() {
             maxLength={500}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={`예: ${draft.participants[2]?.name || "예은"}이랑 ${draft.participants[3]?.name || "소정"}이만 술 마셨어`}
+            placeholder={nlPlaceholder(receiptKind, draft.participants)}
             className="block w-full resize-none rounded-2xl bg-transparent px-4 pt-3 text-[16px] text-ink placeholder:text-gray-400 focus:outline-none"
           />
           <div className="flex justify-end p-2">
@@ -582,37 +583,48 @@ function PeopleScreen() {
             />
           </div>
         )}
+        {mode === "by_menu" && expandAll && <p className="mb-2 text-[13px] text-label">메뉴마다 먹은 사람을 눌러 주세요 · 기본은 전원이에요</p>}
         {mode === "by_menu" && (
           <ul className="flex flex-col gap-3">
             {draft.items.map((it, idx) => {
               const st = menuState(it, draft.participants, draft.rules);
-              const open = openMenuId === it.id;
+              // 메뉴가 많지 않으면 카드를 접지 않고 칩을 처음부터 보여 준다(누르는 단계 줄이기). 많으면 접힌 카드.
+              const open = expandAll || openMenuId === it.id;
               const showRound = hasRound2 && (idx === 0 || draft.items[idx - 1].round !== it.round);
               const blockedByLabel = new Map<string, string[]>();
               for (const b of st.blocked) {
                 const nm = draft.participants.find((p) => p.id === b.id)?.name.trim() || "?";
                 blockedByLabel.set(b.label, [...(blockedByLabel.get(b.label) ?? []), nm]);
               }
-              return (
-                <li key={it.id}>
-                  {showRound && <p className="mb-2 text-[13px] font-medium text-label">{it.round}차</p>}
-                  <div id={`menu-card-${it.id}`} className="scroll-mb-40 rounded-2xl border border-line px-4">
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => setOpenMenuId(open ? null : it.id)}
-                      className="flex min-h-14 w-full items-center gap-3 py-2.5 text-left"
-                    >
-                      <span className="min-w-0 flex-1">
+              const head = (
+                <>
+                  <span className="min-w-0 flex-1">
                         <span className="block truncate text-[16px] font-semibold text-ink">{it.name || "이름 없는 항목"}</span>
                         <span className={`block text-[13px] ${st.hasException ? "font-medium text-brand-strong" : "text-label"}`}>{st.summary}</span>
                       </span>
                       <span className="tnum shrink-0 text-[14px] text-body">{won(it.totalPrice)}</span>
-                      <ChevronDown open={open} />
-                    </button>
+                </>
+              );
+              return (
+                <li key={it.id}>
+                  {showRound && <p className="mb-2 text-[13px] font-medium text-label">{it.round}차</p>}
+                  <div id={`menu-card-${it.id}`} className="scroll-mb-40 rounded-2xl border border-line px-4">
+                    {expandAll ? (
+                      <div className="flex min-h-14 w-full items-center gap-3 py-2.5">{head}</div>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setOpenMenuId(open ? null : it.id)}
+                        className="flex min-h-14 w-full items-center gap-3 py-2.5 text-left"
+                      >
+                        {head}
+                        <ChevronDown open={open} />
+                      </button>
+                    )}
                     {open && (
                       <div className="pb-3" role="group" aria-label={`${it.name} 먹은 사람`}>
-                        <p className="mb-1.5 text-[13px] text-label">먹은 사람을 눌러 주세요</p>
+                        {!expandAll && <p className="mb-1.5 text-[13px] text-label">먹은 사람을 눌러 주세요</p>}
                         <div className="flex flex-wrap gap-2">
                           <Chip selected={st.selectedIds.length === 0} onClick={() => pickEveryone(it.id)}>
                             전원

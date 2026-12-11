@@ -127,3 +127,16 @@ describe("'전원' 칩", () => {
     expect(excl(r, "cola")).toEqual([]);
   });
 });
+
+import { MENU_EXPAND_LIMIT, nlPlaceholder } from "./menu-picker";
+
+describe("nlPlaceholder / MENU_EXPAND_LIMIT", () => {
+  it("카페 영수증은 메뉴별 예시, 그 밖은 기존 술 예시(참석자 이름 사용)", () => {
+    expect(nlPlaceholder("cafe", [{ name: "수진" }])).toBe("예: 수진은 아메리카노, 서정은 라떼 마셨어");
+    expect(nlPlaceholder("general", [{ name: "유진" }, { name: "재은" }, { name: "석영" }, { name: "민" }])).toBe("예: 석영이랑 민이만 술 마셨어");
+    expect(nlPlaceholder("general", [])).toBe("예: 예은이랑 소정이만 술 마셨어");
+  });
+  it("메뉴가 12개까지는 펼쳐서 보여 준다", () => {
+    expect(MENU_EXPAND_LIMIT).toBe(12);
+  });
+});
