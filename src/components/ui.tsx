@@ -95,10 +95,11 @@ export function BottomCTA({ children }: { children: ReactNode }) {
   }, []);
   return (
     <>
-      <div style={{ height: height + 8 }} aria-hidden="true" />
+      <div style={{ height: height + 32 }} aria-hidden="true" />
       <div
         ref={ref}
-        className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] bg-gradient-to-t from-white via-white to-white/0 px-5 pt-6 pb-[max(16px,env(safe-area-inset-bottom))]"
+        // 배경은 불투명한 흰색이라 뒤에 지나가는 내용이 버튼 사이로 비치지 않는다. 위쪽 경계만 짧게 페이드시킨다.
+        className="fixed inset-x-0 bottom-0 z-20 mx-auto w-full max-w-[480px] bg-white px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:h-6 before:bg-gradient-to-t before:from-white before:to-white/0"
       >
         <div className="flex flex-col gap-2">{children}</div>
       </div>
