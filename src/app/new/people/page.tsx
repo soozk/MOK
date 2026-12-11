@@ -13,17 +13,18 @@ import {
 } from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
-import { Alert, BottomCTA, Button, Chip, OrganizerBadge, StepHeader, XIcon, inputClass } from "@/components/ui";
+import { Alert, BottomCTA, Button, ChevronDown, Chip, OrganizerBadge, SegmentedControl, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
 import { peopleStepRedirect } from "@/lib/flow-guard";
 import { calculate, roundsOf } from "@/lib/calc";
-import { describeRejected, describeRule, newId } from "@/lib/format";
+import { describeRejected, describeRule, newId, won } from "@/lib/format";
 import { groupLines, type RuleGroup } from "@/lib/eating-groups";
 import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
 import { addRule, replaceNlRules, sameRule } from "@/lib/nl-rules";
 import { nextBlocker } from "@/lib/next-blocker";
+import { menuState, toggleEater } from "@/lib/menu-picker";
 import type { Rule } from "@/lib/types";
 
 /** 말로 설명하기를 방금 적용한 결과. 규칙은 이미 draft에 들어가 있고, 화면은 이 중 아직 남아 있는 규칙만 보여 준다. */
@@ -63,6 +64,10 @@ function PeopleScreen() {
   const textRef = useRef<HTMLTextAreaElement>(null);
   /** "항목 빼기" 목록을 펼친 참석자 id */
   const [itemPickerFor, setItemPickerFor] = useState<string | null>(null);
+  /** 조건 보기 방식을 사용자가 직접 바꿨다면 그 값. 아니면 영수증 종류의 기본값(카페는 메뉴별)을 쓴다. */
+  const [modeChoice, setModeChoice] = useState<"by_person" | "by_menu" | null>(null);
+  /** 메뉴별 보기에서 펼친 항목 id (한 번에 하나) */
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [nlError, setNlError] = useState<string | null>(null);
   /** 응답이 늦어 멈춘 경우: 다시 시도 버튼을 보여준다 */
   const [nlRetryable, setNlRetryable] = useState(false);
@@ -314,6 +319,34 @@ function PeopleScreen() {
     hasAlcoholExclusion: draft.rules.some((r) => r.type === "exclude_category" && r.value === "alcohol"),
   });
   const canNext = blocker === null;
+
+  // 사람별 / 메뉴별 보기. 두 보기는 같은 exclude_item 규칙을 보여 주는 방식만 다르다. 항목이 하나뿐이면 고를 필요가 없다.
+  const defaultMode = draft.receiptType === "cafe" ? "by_menu" : "by_person";
+  const canPickMode = draft.items.length >= 2;
+  const mode = canPickMode ? (modeChoice ?? defaultMode) : "by_person";
+  const receiptKind = draft.receiptType === "cafe" ? "cafe" : "general";
+
+  function changeMode(next: "by_person" | "by_menu") {
+    if (next === mode) return;
+    setModeChoice(next);
+    setOpenMenuId(null);
+    track(EVENT.eatingModeChanged, { mode: next, is_default: next === defaultMode, receipt_type: receiptKind, is_sample: draft!.isSample });
+  }
+
+  /** 메뉴별 보기에서 사람 칩을 눌렀을 때. 말로 설명하기가 만든 같은 항목 규칙은 사용자 조건이 된다. */
+  function pickEater(itemId: string, personId: string) {
+    const item = draft!.items.find((i) => i.id === itemId);
+    if (!item) return;
+    const before = draft!.rules;
+    const after = toggleEater(item, draft!.participants, before, personId);
+    nlOwned.current = nlOwned.current.filter((r) => !(r.type === "exclude_item" && r.value === itemId));
+    const added = after.filter((r) => !before.some((b) => sameRule(b, r)));
+    // 조건을 새로 걸 때만 기록 (푸는 건 기록하지 않음)
+    if (added.length > 0) {
+      track(EVENT.conditionApplied, { method: "menu_picker", rule_count: added.length, condition_types: ["exclude_item"], is_sample: draft!.isSample });
+    }
+    setRules(() => after);
+  }
   // 총무 이름이 비어 있는 것이 막는 이유면 결과 보기를 눌러 볼 수 있게 두고(aria-disabled), 눌렀을 때 안내한다.
   const nameMissing = names[0] === "";
   const showBlocker = blocker !== null && (!nameMissing || nameNudge);
@@ -517,6 +550,82 @@ function PeopleScreen() {
           </span>{" "}
           · 예외가 있으면 조건을 눌러 주세요
         </p>
+        {canPickMode && (
+          <div className="mb-3">
+            <p id="mode-title" className="sr-only">
+              조건 보기 방식
+            </p>
+            <SegmentedControl
+              labelledBy="mode-title"
+              value={mode}
+              options={[
+                { value: "by_person", label: "사람별 조건" },
+                { value: "by_menu", label: "메뉴별 먹은 사람" },
+              ]}
+              onChange={changeMode}
+            />
+          </div>
+        )}
+        {mode === "by_menu" && (
+          <ul className="flex flex-col gap-3">
+            {draft.items.map((it, idx) => {
+              const st = menuState(it, draft.participants, draft.rules);
+              const open = openMenuId === it.id;
+              const showRound = hasRound2 && (idx === 0 || draft.items[idx - 1].round !== it.round);
+              const blockedByLabel = new Map<string, string[]>();
+              for (const b of st.blocked) {
+                const nm = draft.participants.find((p) => p.id === b.id)?.name.trim() || "?";
+                blockedByLabel.set(b.label, [...(blockedByLabel.get(b.label) ?? []), nm]);
+              }
+              return (
+                <li key={it.id}>
+                  {showRound && <p className="mb-2 text-[13px] font-medium text-label">{it.round}차</p>}
+                  <div className="rounded-2xl border border-line px-4">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setOpenMenuId(open ? null : it.id)}
+                      className="flex min-h-14 w-full items-center gap-3 py-2.5 text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[16px] font-semibold text-ink">{it.name || "이름 없는 항목"}</span>
+                        <span className={`block text-[13px] ${st.hasException ? "font-medium text-brand-strong" : "text-label"}`}>{st.summary}</span>
+                      </span>
+                      <span className="tnum shrink-0 text-[14px] text-body">{won(it.totalPrice)}</span>
+                      <ChevronDown open={open} />
+                    </button>
+                    {open && (
+                      <div className="pb-3" role="group" aria-label={`${it.name} 먹은 사람`}>
+                        <p className="mb-1.5 text-[13px] text-label">먹은 사람을 눌러 주세요 (아무도 안 누르면 전원)</p>
+                        <div className="flex flex-wrap gap-2">
+                          {draft.participants.map((p) => {
+                            const isBlocked = st.blocked.some((b) => b.id === p.id);
+                            return (
+                              <Chip
+                                key={p.id}
+                                selected={st.selectedIds.includes(p.id)}
+                                disabled={isBlocked}
+                                onClick={() => pickEater(it.id, p.id)}
+                              >
+                                {p.name.trim() || "이름 없음"}
+                              </Chip>
+                            );
+                          })}
+                        </div>
+                        {blockedByLabel.size > 0 && (
+                          <p className="mt-2 text-[13px] text-label">
+                            {[...blockedByLabel].map(([label, nms]) => `${nms.join("·")}: '${label}'이라 빠져 있어요`).join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {mode === "by_person" && (
         <ul className="flex flex-col gap-3">
           {draft.participants.map((p, i) => {
             const dup = duplicates.has(p.name.trim());
@@ -642,6 +751,7 @@ function PeopleScreen() {
             );
           })}
         </ul>
+        )}
         {duplicates.size > 0 && (
           <div className="mt-3">
             <Alert>같은 이름이 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: 서정A, 서정B)</Alert>

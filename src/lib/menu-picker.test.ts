@@ -1,0 +1,106 @@
+import { describe, expect, it } from "vitest";
+import { calculate } from "./calc";
+import { menuState, toggleEater } from "./menu-picker";
+import type { Item, Participant, Rule } from "./types";
+
+const P: Participant[] = [
+  { id: "su", name: "수진" },
+  { id: "seo", name: "서정" },
+  { id: "ye", name: "예은" },
+  { id: "so", name: "소정" },
+];
+const item = (id: string, name: string, category: Item["category"] = "food", price = 4000, round: 1 | 2 = 1): Item => ({
+  id, name, quantity: 1, unitPrice: price, totalPrice: price, category, round,
+});
+const cola = item("cola", "콜라", "drink");
+const soju = item("soju", "소주", "alcohol");
+const excl = (rules: Rule[], itemId: string) => rules.filter((r) => r.type === "exclude_item" && r.value === itemId).map((r) => r.participantId);
+
+describe("메뉴별로 먹은 사람 고르기", () => {
+  it("처음엔 아무도 안 골라진 상태 = 전원", () => {
+    const s = menuState(cola, P, []);
+    expect(s.selectedIds).toEqual([]);
+    expect(s.summary).toBe("전원");
+    expect(s.hasException).toBe(false);
+  });
+
+  it("이름을 누르면 '이 사람만 먹음': 나머지에게 exclude_item", () => {
+    const r = toggleEater(cola, P, [], "seo");
+    expect(excl(r, "cola")).toEqual(["su", "ye", "so"]);
+    expect(menuState(cola, P, r).summary).toBe("서정만 먹음");
+    expect(menuState(cola, P, r).selectedIds).toEqual(["seo"]);
+  });
+
+  it("여러 명 누르면 그 사람들만", () => {
+    let r = toggleEater(cola, P, [], "seo");
+    r = toggleEater(cola, P, r, "ye");
+    expect(excl(r, "cola")).toEqual(["su", "so"]);
+    expect(menuState(cola, P, r).summary).toBe("서정·예은만 먹음"); // 같은 수면 먹은 쪽
+  });
+
+  it("먹은 사람이 많으면 '○○ 빼고 먹음'", () => {
+    let r: Rule[] = [];
+    for (const id of ["seo", "ye", "so"]) r = toggleEater(cola, P, r, id);
+    expect(excl(r, "cola")).toEqual(["su"]);
+    expect(menuState(cola, P, r).summary).toBe("수진 빼고 먹음");
+  });
+
+  it("모두 끄면 다시 전원, 모두 고르면 예외 없음(전원)", () => {
+    let r = toggleEater(cola, P, [], "seo");
+    r = toggleEater(cola, P, r, "seo");
+    expect(excl(r, "cola")).toEqual([]);
+    let all: Rule[] = [];
+    for (const id of ["su", "seo", "ye", "so"]) all = toggleEater(cola, P, all, id);
+    expect(excl(all, "cola")).toEqual([]);
+    expect(menuState(cola, P, all).summary).toBe("전원");
+  });
+
+  it("다른 항목·다른 종류의 규칙은 건드리지 않는다", () => {
+    const base: Rule[] = [
+      { participantId: "su", type: "exclude_item", value: "pork" },
+      { participantId: "so", type: "exempt", value: true },
+    ];
+    const r = toggleEater(cola, P, base, "seo");
+    expect(r).toEqual(expect.arrayContaining(base));
+  });
+
+  it("사람별 모드에서 만든 exclude_item이 메뉴별 모드에 그대로 보이고, 계산도 같다", () => {
+    const personMode: Rule[] = ["su", "ye", "so"].map((id) => ({ participantId: id, type: "exclude_item", value: "cola" }));
+    const menuMode = toggleEater(cola, P, [], "seo");
+    expect(menuMode).toEqual(personMode);
+    const items = [cola, item("pork", "삼겹살", "food", 40000)];
+    expect(calculate(items, P, menuMode, { unit: 1 }).people.map((p) => p.amount)).toEqual(
+      calculate(items, P, personMode, { unit: 1 }).people.map((p) => p.amount),
+    );
+  });
+
+  describe("술 항목", () => {
+    const rules: Rule[] = [
+      { participantId: "seo", type: "exclude_category", value: "alcohol" },
+      { participantId: "so", type: "exclude_category", value: "alcohol" },
+    ];
+    it("술 안 마심인 사람은 칩이 비활성(이유 포함)이고 눌러도 규칙이 바뀌지 않는다", () => {
+      const s = menuState(soju, P, rules);
+      expect(s.blocked).toEqual([{ id: "seo", label: "술 안 마심" }, { id: "so", label: "술 안 마심" }]);
+      expect(s.summary).toBe("수진·예은만 마심");
+      expect(toggleEater(soju, P, rules, "seo")).toBe(rules);
+    });
+    it("나머지 사람 사이에서만 고르고, 빠진 사람에게는 중복 규칙을 만들지 않는다", () => {
+      const r = toggleEater(soju, P, rules, "su");
+      expect(excl(r, "soju")).toEqual(["ye"]); // 서정·소정은 이미 술 안 마심
+      expect(menuState(soju, P, r).summary).toBe("수진만 마심");
+    });
+    it("술이 아닌 항목에서는 술 안 마심 사람도 고를 수 있다", () => {
+      expect(menuState(cola, P, rules).blocked).toEqual([]);
+    });
+  });
+
+  it("빼고 나누기·1차/2차만인 사람도 그 항목에서는 비활성", () => {
+    const rules: Rule[] = [
+      { participantId: "su", type: "exempt", value: true },
+      { participantId: "ye", type: "only_round", value: 2 },
+    ];
+    expect(menuState(cola, P, rules).blocked).toEqual([{ id: "su", label: "빼고 나누기" }, { id: "ye", label: "2차만" }]);
+    expect(menuState(item("c2", "2차 콜라", "drink", 3000, 2), P, rules).blocked).toEqual([{ id: "su", label: "빼고 나누기" }]);
+  });
+});

@@ -23,6 +23,7 @@ export const EVENT = {
   secondReceiptAdded: "second_receipt_added",
   participantsAdded: "participants_added",
   conditionApplied: "condition_applied",
+  eatingModeChanged: "eating_mode_changed",
   naturalLanguageParseFailed: "natural_language_parse_failed",
   rulesPreviewViewed: "rules_preview_viewed",
   rulesPreviewEdited: "rules_preview_edited",
@@ -136,11 +137,13 @@ interface EventMap {
   second_receipt_added: { method: "photo" | "manual" };
   participants_added: { added_count: number; participant_count: number };
   condition_applied: {
-    method: "chip" | "natural_language";
+    method: "chip" | "menu_picker" | "natural_language";
     rule_count: number;
     condition_types: string[];
     is_sample: boolean;
   } & AiProps;
+  /** 참석자 화면에서 "사람별 조건 / 메뉴별 먹은 사람" 보기를 바꿨을 때 */
+  eating_mode_changed: { mode: "by_person" | "by_menu"; is_default: boolean; receipt_type: "cafe" | "general"; is_sample: boolean };
   natural_language_parse_failed: { reason: NaturalLanguageFailReason; is_sample: boolean } & AiProps;
   rules_preview_viewed: {
     understood_count: number;

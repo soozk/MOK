@@ -1,0 +1,70 @@
+import { eatingSummary } from "./eating-groups";
+import { CATEGORY_LABEL } from "./format";
+import type { Item, Participant, Rule } from "./types";
+
+/**
+ * 메뉴별로 먹은 사람 고르기. 저장은 사람별 모드와 같은 exclude_item 규칙 그대로다.
+ * 화면에서는 "고른 사람 = 먹은 사람"이고, 아무도 고르지 않으면 전원이 먹은 것이다.
+ */
+
+/** 사람별 조건 때문에 이 항목에서 이미 빠져 있다면 그 이유(칩을 비활성으로 보여 주고 안내한다). 아니면 null. */
+export function autoExcludedLabel(person: Participant, item: Item, rules: Rule[]): string | null {
+  const mine = rules.filter((r) => r.participantId === person.id);
+  if (mine.some((r) => r.type === "exempt")) return "빼고 나누기";
+  const only = mine.find((r) => r.type === "only_round");
+  if (only && only.value !== item.round) return `${only.value}차만`;
+  const cat = mine.find((r) => r.type === "exclude_category" && r.value === item.category);
+  if (cat && cat.type === "exclude_category") return cat.value === "alcohol" ? "술 안 마심" : `${CATEGORY_LABEL[cat.value]} 빼고`;
+  return null;
+}
+
+export interface MenuState {
+  /** 사람별 조건으로 이미 빠져 있어 고를 수 없는 사람과 그 이유 */
+  blocked: { id: string; label: string }[];
+  /** 칩이 켜진 사람(= 이 사람들만 먹음). 비어 있으면 전원이 먹음 */
+  selectedIds: string[];
+  /** 접힌 카드 요약. 반영 박스와 같은 문구 함수를 쓴다: "전원" / "서정만 먹음" / "수진 빼고 먹음" */
+  summary: string;
+  /** 전원이 아닌 예외가 있는지 */
+  hasException: boolean;
+}
+
+export function menuState(item: Item, participants: Participant[], rules: Rule[]): MenuState {
+  const blocked = participants.flatMap((p) => {
+    const label = autoExcludedLabel(p, item, rules);
+    return label ? [{ id: p.id, label }] : [];
+  });
+  const blockedIds = new Set(blocked.map((b) => b.id));
+  const eligible = participants.filter((p) => !blockedIds.has(p.id));
+  const excluded = new Set(
+    eligible.filter((p) => rules.some((r) => r.participantId === p.id && r.type === "exclude_item" && r.value === item.id)).map((p) => p.id),
+  );
+  const selectedIds = excluded.size === 0 ? [] : eligible.filter((p) => !excluded.has(p.id)).map((p) => p.id);
+  const eaters = participants.filter((p) => !blockedIds.has(p.id) && !excluded.has(p.id));
+  const others = participants.filter((p) => blockedIds.has(p.id) || excluded.has(p.id));
+  const nm = (p: Participant) => p.name.trim() || "?";
+  return {
+    blocked,
+    selectedIds,
+    summary: eatingSummary(eaters.map(nm), others.map(nm), item.category === "alcohol" ? "마심" : "먹음"),
+    hasException: others.length > 0,
+  };
+}
+
+/**
+ * 사람 한 명의 칩을 눌렀을 때의 새 규칙 목록.
+ * 고른 사람이 없으면 전원, 한 명 이상이면 그 사람들만 먹은 것으로 보고 나머지에게 exclude_item을 붙인다.
+ * 모두 고르거나 모두 끄면 예외가 없는 것(전원)이라 이 항목의 exclude_item을 모두 지운다.
+ */
+export function toggleEater(item: Item, participants: Participant[], rules: Rule[], personId: string): Rule[] {
+  const { blocked, selectedIds } = menuState(item, participants, rules);
+  if (blocked.some((b) => b.id === personId)) return rules;
+  const eligible = participants.filter((p) => !blocked.some((b) => b.id === p.id));
+  const next = selectedIds.includes(personId) ? selectedIds.filter((id) => id !== personId) : [...selectedIds, personId];
+  const kept = rules.filter((r) => !(r.type === "exclude_item" && r.value === item.id));
+  if (next.length === 0 || next.length === eligible.length) return kept;
+  return [
+    ...kept,
+    ...eligible.filter((p) => !next.includes(p.id)).map((p): Rule => ({ participantId: p.id, type: "exclude_item", value: item.id })),
+  ];
+}
