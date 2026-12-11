@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { useReceiptUpload } from "@/components/ReceiptUpload";
 import { BottomCTA, Button, resetStepProgress } from "@/components/ui";
+import { SampleSheet } from "@/components/SampleSheet";
 import { PREVIEW_CARD } from "@/lib/preview";
 import { receiptToItems, resetDraft } from "@/lib/draft-store";
 import { SAMPLES, SAMPLE_PEOPLE, type SampleKind } from "@/lib/sample";
@@ -14,8 +15,9 @@ import { EVENT, track } from "@/lib/analytics";
 export default function Home() {
   const router = useRouter();
   resetStepProgress();
-  /** "샘플 영수증으로 체험하기"를 눌러 두 샘플 중 고르는 중인지 */
+  /** 샘플 고르기 창이 열려 있는지 */
   const [pickingSample, setPickingSample] = useState(false);
+  const sampleTrigger = useRef<HTMLButtonElement>(null);
   const upload = useReceiptUpload({
     onRecognized: (receipt) => {
       resetDraft({
@@ -73,29 +75,27 @@ export default function Home() {
         <Button onClick={upload.open} disabled={upload.busy}>
           영수증 등록하기
         </Button>
-        {pickingSample ? (
-          // 샘플 하나를 고른다. 새 화면 없이 같은 자리에서 펼치고, 한 번 더 누르면 닫는다.
-          <div className="flex flex-col gap-2" role="group" aria-label="샘플 영수증 고르기">
-            {(Object.keys(SAMPLES) as SampleKind[]).map((kind) => (
-              <Button key={kind} variant="ghost" className="flex-col !gap-0 py-2" onClick={() => startSample(kind)}>
-                <span>{SAMPLES[kind].label}</span>
-                <span className="text-[13px] font-normal text-label">{SAMPLES[kind].description}</span>
-              </Button>
-            ))}
-            <button type="button" onClick={() => setPickingSample(false)} className="min-h-11 text-[14px] text-label underline underline-offset-2">
-              닫기
-            </button>
-          </div>
-        ) : (
-          <Button variant="ghost" onClick={() => setPickingSample(true)} aria-expanded={false}>
-            샘플 영수증으로 체험하기
-          </Button>
-        )}
+        <Button ref={sampleTrigger} variant="ghost" onClick={() => setPickingSample(true)} aria-haspopup="dialog">
+          샘플 영수증으로 체험하기
+        </Button>
         <p className="pt-1 text-center text-[13px] text-label">
           똑같이 나누면 카카오페이·토스 정산하기가 더 빨라요
         </p>
       </BottomCTA>
       {upload.element}
+      {pickingSample && (
+        <SampleSheet
+          onClose={() => {
+            setPickingSample(false);
+            // 닫으면 열었던 버튼으로 포커스를 돌려준다 (키보드·스크린리더 사용자가 위치를 잃지 않게)
+            requestAnimationFrame(() => sampleTrigger.current?.focus());
+          }}
+          onPick={(kind) => {
+            setPickingSample(false);
+            startSample(kind);
+          }}
+        />
+      )}
     </main>
   );
 }
