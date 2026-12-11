@@ -57,9 +57,8 @@ function ResultScreen() {
   if (!draft || redirectTo) return <DraftSkeleton />;
 
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
-  const showRounds = roundsOf(draft.items).includes(2);
   const organizer = result.people.find((p) => p.isOrganizer);
-  const roundingNote = roundingExplanation(draft.rounding, organizer);
+  const roundingNote = roundingExplanation(draft.rounding);
   const title = draft.title.trim() || draft.storeName || "모임";
   const accountLine = draft.account.number.trim()
     ? `${draft.account.bank} ${draft.account.number} ${draft.account.holder}`.trim()
@@ -177,13 +176,9 @@ function ResultScreen() {
             update((d) => ({ ...d, rounding: { unit } }));
           }}
         />
-        {roundingNote.length > 0 && (
-          <div className="tnum mt-2 text-[13px] text-label" aria-live="polite">
-            {roundingNote.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </div>
-        )}
+        <p className="tnum mt-2 text-[13px] text-label" aria-live="polite">
+          {roundingNote}
+        </p>
       </section>
 
       <ul className="mt-6 flex flex-col gap-3">

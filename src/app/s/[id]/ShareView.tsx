@@ -24,8 +24,8 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
   const me = s.result.people.find((p) => p.participantId === selected) ?? null;
   const organizer = s.result.people.find((p) => p.isOrganizer);
   const showRounds = roundsOf(s.items).includes(2);
-  // 10원·100원 단위로 올렸다면 결과 화면과 같은 설명을 보여 준다. (그대로면 없음)
-  const roundingNote = roundingExplanation(s.rounding, s.result.people.find((p) => p.isOrganizer));
+  // 선택한 원 단위의 의미를 결과 화면과 같은 문구로 항상 보여 준다.
+  const roundingNote = roundingExplanation(s.rounding);
   const expires = new Date(s.expiresAt);
 
   async function copyAccount() {
@@ -112,13 +112,7 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
           전체 정산 내역
         </h2>
         <Check ok={s.result.balanced}>모두 더하면 {won(s.result.sum)}, 영수증 합계와 같아요</Check>
-        {roundingNote.length > 0 && (
-          <div className="tnum mt-2 text-[13px] text-label">
-            {roundingNote.map((line) => (
-              <p key={line}>{line}</p>
-            ))}
-          </div>
-        )}
+        <p className="tnum mt-2 text-[13px] text-label">{roundingNote}</p>
         <ul className="mt-3 flex flex-col gap-3">
           {s.result.people.map((p) => (
             <PersonCard

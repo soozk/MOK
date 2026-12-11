@@ -229,16 +229,12 @@ function layout(
     y += rowH + rowGap;
   }
 
-  // 원 단위 처리 설명 (결과 화면과 같은 문구). "그대로"면 없다.
-  const roundingLines = roundingExplanation(opts.rounding ?? { unit: 1 }, result.people.find((p) => p.isOrganizer));
-  if (roundingLines.length > 0) {
+  // 원 단위 처리 설명 (결과 화면과 같은 문구, 항상 표시)
+  {
     const noteH = u(t.text.caption * 1.6);
     y -= u(6);
-    for (const line of roundingLines) {
-      text(line, left, y + noteH / 2, font(400, t.text.caption), t.color.label);
-      y += noteH;
-    }
-    y += u(10);
+    text(roundingExplanation(opts.rounding ?? { unit: 1 }), left, y + noteH / 2, font(400, t.text.caption), t.color.label);
+    y += noteH + u(10);
   }
 
   // 6) 점선

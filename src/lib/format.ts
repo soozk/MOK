@@ -146,23 +146,11 @@ export function describeRejected(r: RejectedRule): RejectedMessage {
 }
 
 /**
- * 원 단위 처리(10원·100원)를 골랐을 때 결과 화면·공유 화면·이미지가 같이 쓰는 설명. "그대로"(1원)면 빈 배열.
- * - 무엇을 했는지: 계산이 올림(Math.ceil)이라 "각자 10원 단위로 올렸어요"
- * - 차액 처리: 총무가 나머지를 흡수한다. 총무 금액이 올린 값보다 낮으면 "남는 돈은 총무가 덜 내요 (올린 값 → 실제 금액)",
- *   높으면 "모자란 돈은 총무가 더 내요". 차액이 0이면 이 줄은 없다.
- * adjustment는 PersonResult.adjustment(올린 값 대비 총무가 실제로 낸 금액의 차이)다.
+ * 원 단위 처리 옵션의 의미(결과 화면·공유 화면·저장 이미지가 같이 쓴다). 차액 유무와 상관없이 항상 보여 준다.
+ * 계산은 올림이고, 남는 돈은 총무가 흡수한다. 총무 금액 = 전체 − 나머지 사람들의 올림 합이라
+ * 총무가 더 내는 경우는 생기지 않으므로("더 내요" 문구 없음) 항상 "덜 내요". 금액 차이는 펼친 카드의 "N원 단위 정리" 줄에서 본다.
  */
-export function roundingExplanation(
-  rounding: { unit: number },
-  organizer: { amount: number; adjustment: number } | undefined,
-): string[] {
-  if (rounding.unit <= 1) return [];
-  const lines = [`각자 ${rounding.unit}원 단위로 올렸어요`];
-  if (organizer && organizer.adjustment !== 0) {
-    const before = organizer.amount - organizer.adjustment;
-    lines.push(
-      `${organizer.adjustment < 0 ? "남는" : "모자란"} 돈은 총무가 ${organizer.adjustment < 0 ? "덜" : "더"} 내요 (${won(before)} → ${won(organizer.amount)})`,
-    );
-  }
-  return lines;
+export function roundingExplanation(rounding: { unit: number }): string {
+  if (rounding.unit <= 1) return "1원 단위까지 정확히 나눠요";
+  return `각자 금액을 ${rounding.unit}원 단위로 올려서, 남는 돈은 총무가 덜 내요`;
 }
