@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { useReceiptUpload } from "@/components/ReceiptUpload";
@@ -18,6 +18,23 @@ export default function Home() {
   /** 샘플 고르기 창이 열려 있는지 */
   const [pickingSample, setPickingSample] = useState(false);
   const sampleTrigger = useRef<HTMLButtonElement>(null);
+  /** 샘플 결과의 "내 영수증으로 해 보기"로 온 경우: 안내 한 줄은 계속, 강조 링은 한 번(2초)만 */
+  const [fromSample, setFromSample] = useState(false);
+  const [ring, setRing] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("from") !== "sample") return;
+    // 주소에서 표시를 지워서 새로고침하면 다시 강조되지 않게 한다.
+    window.history.replaceState(null, "", window.location.pathname);
+    const start = setTimeout(() => {
+      setFromSample(true);
+      setRing(true);
+    }, 0);
+    const end = setTimeout(() => setRing(false), 2000);
+    return () => {
+      clearTimeout(start);
+      clearTimeout(end);
+    };
+  }, []);
   const upload = useReceiptUpload({
     onRecognized: (receipt) => {
       resetDraft({
@@ -72,7 +89,12 @@ export default function Home() {
       </section>
 
       <BottomCTA>
-        <Button onClick={upload.open} disabled={upload.busy}>
+        {fromSample && <p className="text-center text-[13px] text-body">영수증 사진을 올리면 바로 시작해요</p>}
+        <Button
+          onClick={upload.open}
+          disabled={upload.busy}
+          className={ring ? "animate-nudge motion-reduce:animate-nudge-ring" : ""}
+        >
           영수증 등록하기
         </Button>
         <Button ref={sampleTrigger} variant="ghost" onClick={() => setPickingSample(true)} aria-haspopup="dialog">

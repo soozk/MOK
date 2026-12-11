@@ -246,11 +246,13 @@ function ResultScreen() {
         </Button>
         {draft.isSample ? (
           // 샘플로 체험한 정산이면 "처음으로" 대신 실제 영수증으로 이어지게 한다. (영수증 등록 화면 = 첫 화면)
+          // 신뢰 질문의 선택 색(연한 메인)과 겹치지 않게 "처음으로 돌아가기"와 같은 흰 바탕 테두리 스타일
           <Button
-            variant="secondary"
+            variant="ghost"
             onClick={() => {
               track(EVENT.sampleToRealClicked, { sample_type: draft.receiptType === "cafe" ? "cafe" : "restaurant" });
-              router.push("/");
+              // 이 버튼으로 온 것만 첫 화면에서 "영수증 등록하기"를 강조한다 (새로고침·직접 접속은 해당 없음)
+              router.push("/?from=sample");
             }}
           >
             내 영수증으로 해 보기
