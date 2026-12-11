@@ -44,6 +44,8 @@ function PeopleScreen() {
   const [draft, update] = useDraft();
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
+  /** "내 이름을 넣어 주세요" 안내를 보여 줄지. 처음엔 숨기고, 이름 없이 결과 보기를 누르거나 넣었던 이름을 지웠을 때만 켠다. */
+  const [nameNudge, setNameNudge] = useState(false);
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
   const [applied, setApplied] = useState<Applied | null>(null);
@@ -273,6 +275,11 @@ function PeopleScreen() {
 
   /** "결과 보기": 마지막 적용 뒤에 문장이 바뀌었거나, 적용했는데 조건이 하나도 없으면 먼저 알려 준다. */
   function goResult() {
+    if (nameMissing) {
+      setNameNudge(true);
+      document.getElementById("my-name")?.focus();
+      return;
+    }
     const t = text.trim();
     if (t && t !== lastApplied) {
       setGuard("unapplied");
@@ -292,6 +299,9 @@ function PeopleScreen() {
     hasAlcoholExclusion: draft.rules.some((r) => r.type === "exclude_category" && r.value === "alcohol"),
   });
   const canNext = blocker === null;
+  // 총무 이름이 비어 있는 것이 막는 이유면 결과 보기를 눌러 볼 수 있게 두고(aria-disabled), 눌렀을 때 안내한다.
+  const nameMissing = names[0] === "";
+  const showBlocker = blocker !== null && (!nameMissing || nameNudge);
 
   return (
     <main>
@@ -317,7 +327,13 @@ function PeopleScreen() {
             placeholder="내 이름을 입력해 주세요"
             value={draft.participants[0]?.name ?? ""}
             autoComplete="off"
-            onChange={(e) => rename(draft.participants[0].id, e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              // 넣었던 이름을 지웠을 때만 안내를 띄우고, 이름이 생기면 다시 숨긴다.
+              if (!value.trim() && draft.participants[0].name.trim()) setNameNudge(true);
+              if (value.trim()) setNameNudge(false);
+              rename(draft.participants[0].id, value);
+            }}
           />
           <OrganizerBadge />
         </div>
@@ -482,6 +498,8 @@ function PeopleScreen() {
 
       </section>
 
+      {/* 4. 참석자별 조건 카드: 내 이름(총무)을 넣으면 총무 카드부터 나타난다. */}
+      {!nameMissing && (
       <section aria-label="참석자 목록">
         <p className="mt-6 mb-3 text-[13px] text-label">
           <span className="font-medium">
@@ -620,9 +638,10 @@ function PeopleScreen() {
           </div>
         )}
       </section>
+      )}
 
       <BottomCTA>
-        {blocker && <p className="mb-2 text-center text-[13px] font-medium text-warn">{blocker}</p>}
+        {showBlocker && <p className="mb-2 text-center text-[13px] font-medium text-warn">{blocker}</p>}
         {guard && (
           <div className="mb-3">
             <Alert
@@ -659,7 +678,12 @@ function PeopleScreen() {
             </Alert>
           </div>
         )}
-        <Button disabled={!canNext} onClick={goResult}>
+        <Button
+          disabled={!canNext && !nameMissing}
+          aria-disabled={nameMissing ? true : undefined}
+          className="aria-disabled:bg-gray-200 aria-disabled:text-gray-500"
+          onClick={goResult}
+        >
           결과 보기
         </Button>
       </BottomCTA>
