@@ -1,42 +1,47 @@
 import { describe, expect, it } from "vitest";
 import { calculate } from "./calc";
-import { organizerRoundingNote } from "./format";
+import { roundingExplanation } from "./format";
 import type { Item, Participant } from "./types";
 
 const people = (n: number): Participant[] => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: i === 0 ? "총무" : `친구${i}` }));
 const item = (totalPrice: number): Item => ({ id: "i", name: "음식", quantity: 1, unitPrice: totalPrice, totalPrice, category: "food", round: 1 });
-const note = (total: number, n: number, unit: 1 | 10 | 100) => {
+const explain = (total: number, n: number, unit: 1 | 10 | 100) => {
   const r = calculate([item(total)], people(n), [], { unit });
-  return { text: organizerRoundingNote(r.people.find((p) => p.isOrganizer)), r };
+  return { lines: roundingExplanation({ unit }, r.people.find((p) => p.isOrganizer)), r };
 };
 
-describe("organizerRoundingNote: 내는 돈 기준 안내", () => {
-  it("참석자 금액이 올림되면 총무가 덜 내요 (바뀐 금액을 함께)", () => {
-    // 1,917원 / 3명 = 639원씩이라 딱 떨어진다 → 안내 없음
-    expect(note(1917, 3, 1).text).toBeNull();
-    // 1,919원 / 3명 = 639.67원 → 참석자는 640원(올림), 총무는 1,919 - 1,280 = 639원
-    const a = note(1919, 3, 1);
-    expect(a.r.people.map((p) => p.amount)).toEqual([639, 640, 640]);
-    expect(a.text).toBe("총무는 1원 덜 내요 (640원 → 639원)");
+describe("roundingExplanation: 원 단위 처리 설명", () => {
+  it("'그대로'(1원)일 때는 설명이 없다", () => {
+    expect(explain(1919, 3, 1).lines).toEqual([]);
+    expect(explain(1917, 3, 1).lines).toEqual([]);
   });
 
-  it("10원 단위에서도 목록의 총무 금액과 같은 숫자로 안내한다", () => {
-    const { text, r } = note(10000, 3, 10); // 3,333.33원씩 → 참석자 3,340원, 총무 3,320원
-    const organizer = r.people[0];
-    expect(organizer.amount).toBe(3320);
-    expect(text).toBe("총무는 13원 덜 내요 (3,333원 → 3,320원)");
+  it("10원 단위: 무엇을 했는지(올림) + 총무가 덜 내는 차액 (올린 값 → 실제 금액)", () => {
+    const { lines, r } = explain(10000, 3, 10); // 3,333.33원씩 → 참석자 3,340원, 총무 3,320원
+    expect(r.people.map((p) => p.amount)).toEqual([3320, 3340, 3340]);
+    expect(lines).toEqual(["각자 10원 단위로 올렸어요", "남는 돈은 총무가 덜 내요 (3,340원 → 3,320원)"]);
   });
 
-  it("총무가 더 내는 경우(반대 방향)에는 '더 내요'로 나온다", () => {
-    expect(organizerRoundingNote({ rawAmount: 637.2, amount: 639 })).toBe("총무는 2원 더 내요 (637원 → 639원)");
+  it("100원 단위", () => {
+    const { lines, r } = explain(10000, 3, 100); // 참석자 3,400원, 총무 3,200원
+    expect(r.people.map((p) => p.amount)).toEqual([3200, 3400, 3400]);
+    expect(lines).toEqual(["각자 100원 단위로 올렸어요", "남는 돈은 총무가 덜 내요 (3,400원 → 3,200원)"]);
   });
 
-  it("요청 예시: 639원 → 637원은 '2원 덜 내요'", () => {
-    expect(organizerRoundingNote({ rawAmount: 639, amount: 637 })).toBe("총무는 2원 덜 내요 (639원 → 637원)");
+  it("차액이 0이면 둘째 문장이 숨겨진다", () => {
+    const { lines, r } = explain(30000, 3, 10); // 10,000원씩 딱 떨어짐
+    expect(r.people.map((p) => p.amount)).toEqual([10000, 10000, 10000]);
+    expect(lines).toEqual(["각자 10원 단위로 올렸어요"]);
   });
 
-  it("총무가 없거나 바뀐 금액이 없으면 null", () => {
-    expect(organizerRoundingNote(undefined)).toBeNull();
-    expect(organizerRoundingNote({ rawAmount: 639, amount: 639 })).toBeNull();
+  it("총무가 더 내는 경우는 '더 내요'", () => {
+    expect(roundingExplanation({ unit: 10 }, { amount: 3360, adjustment: 20 })).toEqual([
+      "각자 10원 단위로 올렸어요",
+      "모자란 돈은 총무가 더 내요 (3,340원 → 3,360원)",
+    ]);
+  });
+
+  it("총무가 없어도 첫 문장은 나온다", () => {
+    expect(roundingExplanation({ unit: 100 }, undefined)).toEqual(["각자 100원 단위로 올렸어요"]);
   });
 });

@@ -1,6 +1,6 @@
-import type { Account, CalcResult, Item, Rule } from "./types";
+import type { Account, CalcResult, Item, RoundingOption, Rule } from "./types";
 import { readDesignTokens, type DesignTokens } from "./design";
-import { organizerRoundingNote, ruleLabel, won } from "./format";
+import { roundingExplanation, ruleLabel, won } from "./format";
 import { LOGO_VIEWBOX, logoSvg } from "./logo";
 import { SITE_HOST } from "./site";
 
@@ -21,6 +21,8 @@ export interface ResultImageOptions {
   items: Item[];
   /** 사용자가 입력했을 때만 넘긴다. 없으면 받을 계좌 영역은 통째로 숨긴다. */
   account: Account | null;
+  /** 원 단위 처리. 10원·100원이면 결과 화면과 같은 설명을 이미지에도 넣는다. */
+  rounding?: RoundingOption;
   createdAt?: Date;
   pixelRatio?: number;
 }
@@ -227,13 +229,16 @@ function layout(
     y += rowH + rowGap;
   }
 
-  // 원 단위 처리로 총무 금액이 바뀌었다면 결과 화면과 같은 "내는 돈" 기준 안내 (예: 총무는 2원 덜 내요 (639원 → 637원))
-  const roundingNote = organizerRoundingNote(result.people.find((p) => p.isOrganizer));
-  if (roundingNote) {
+  // 원 단위 처리 설명 (결과 화면과 같은 문구). "그대로"면 없다.
+  const roundingLines = roundingExplanation(opts.rounding ?? { unit: 1 }, result.people.find((p) => p.isOrganizer));
+  if (roundingLines.length > 0) {
     const noteH = u(t.text.caption * 1.6);
     y -= u(6);
-    text(roundingNote, left, y + noteH / 2, font(400, t.text.caption), t.color.label);
-    y += noteH + u(10);
+    for (const line of roundingLines) {
+      text(line, left, y + noteH / 2, font(400, t.text.caption), t.color.label);
+      y += noteH;
+    }
+    y += u(10);
   }
 
   // 6) 점선

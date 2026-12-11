@@ -146,14 +146,23 @@ export function describeRejected(r: RejectedRule): RejectedMessage {
 }
 
 /**
- * 원 단위 처리로 총무 금액이 바뀐 것을 "내는 돈" 기준으로 알려 주는 한 줄. 바뀐 게 없으면 null.
- * 참석자 금액이 올림되면 그만큼 총무가 덜 내고(예: "총무는 2원 덜 내요 (639원 → 637원)"), 반대면 더 낸다.
- * before는 반올림 전 몫을 원 단위로 반올림한 값, after는 지금 목록에 나오는 총무 금액이다.
+ * 원 단위 처리(10원·100원)를 골랐을 때 결과 화면·공유 화면·이미지가 같이 쓰는 설명. "그대로"(1원)면 빈 배열.
+ * - 무엇을 했는지: 계산이 올림(Math.ceil)이라 "각자 10원 단위로 올렸어요"
+ * - 차액 처리: 총무가 나머지를 흡수한다. 총무 금액이 올린 값보다 낮으면 "남는 돈은 총무가 덜 내요 (올린 값 → 실제 금액)",
+ *   높으면 "모자란 돈은 총무가 더 내요". 차액이 0이면 이 줄은 없다.
+ * adjustment는 PersonResult.adjustment(올린 값 대비 총무가 실제로 낸 금액의 차이)다.
  */
-export function organizerRoundingNote(organizer: { rawAmount: number; amount: number } | undefined): string | null {
-  if (!organizer) return null;
-  const before = Math.round(organizer.rawAmount);
-  const diff = organizer.amount - before;
-  if (diff === 0) return null;
-  return `총무는 ${won(Math.abs(diff))} ${diff < 0 ? "덜" : "더"} 내요 (${won(before)} → ${won(organizer.amount)})`;
+export function roundingExplanation(
+  rounding: { unit: number },
+  organizer: { amount: number; adjustment: number } | undefined,
+): string[] {
+  if (rounding.unit <= 1) return [];
+  const lines = [`각자 ${rounding.unit}원 단위로 올렸어요`];
+  if (organizer && organizer.adjustment !== 0) {
+    const before = organizer.amount - organizer.adjustment;
+    lines.push(
+      `${organizer.adjustment < 0 ? "남는" : "모자란"} 돈은 총무가 ${organizer.adjustment < 0 ? "덜" : "더"} 내요 (${won(before)} → ${won(organizer.amount)})`,
+    );
+  }
+  return lines;
 }

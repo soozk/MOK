@@ -11,7 +11,7 @@ import { useToast } from "@/components/Toast";
 import { useDraft } from "@/lib/draft-store";
 import { resultStepRedirect } from "@/lib/flow-guard";
 import { calculate, roundsOf } from "@/lib/calc";
-import { organizerRoundingNote, won } from "@/lib/format";
+import { roundingExplanation, won } from "@/lib/format";
 import { copyText, shareNative } from "@/lib/clipboard";
 import { renderResultImage } from "@/lib/share-image";
 import { MAX_LINK_CHARS, encodeShare } from "@/lib/share";
@@ -59,7 +59,7 @@ function ResultScreen() {
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
   const showRounds = roundsOf(draft.items).includes(2);
   const organizer = result.people.find((p) => p.isOrganizer);
-  const roundingNote = organizerRoundingNote(organizer);
+  const roundingNote = roundingExplanation(draft.rounding, organizer);
   const title = draft.title.trim() || draft.storeName || "모임";
   const accountLine = draft.account.number.trim()
     ? `${draft.account.bank} ${draft.account.number} ${draft.account.holder}`.trim()
@@ -110,6 +110,7 @@ function ResultScreen() {
         rules: draft!.rules,
         items: draft!.items,
         account: accountLine ? draft!.account : null,
+        rounding: draft!.rounding,
       });
       const file = new File([blob], `mok-${title}.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
@@ -176,10 +177,12 @@ function ResultScreen() {
             update((d) => ({ ...d, rounding: { unit } }));
           }}
         />
-        {roundingNote && (
-          <p className="tnum mt-2 text-[14px] text-body" aria-live="polite">
-            {roundingNote}
-          </p>
+        {roundingNote.length > 0 && (
+          <div className="tnum mt-2 text-[13px] text-label" aria-live="polite">
+            {roundingNote.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
         )}
       </section>
 
