@@ -40,7 +40,7 @@ export const SAMPLE_PEOPLE = ["수진", "서정", "예은", "소정"];
 export type SampleKind = "restaurant" | "cafe";
 
 /** 샘플 종류별 체험 데이터 (모임 이름, 영수증). 참석자는 같다. */
-export const SAMPLES: Record<SampleKind, { title: string; receipt: RecognizedReceipt }> = {
-  restaurant: { title: "동아리 회식", receipt: SAMPLE_RECEIPT },
-  cafe: { title: "카페 모임", receipt: SAMPLE_CAFE_RECEIPT },
+export const SAMPLES: Record<SampleKind, { title: string; receipt: RecognizedReceipt; label: string; description: string }> = {
+  restaurant: { title: "동아리 회식", receipt: SAMPLE_RECEIPT, label: "고깃집 회식", description: "술 있는 자리" },
+  cafe: { title: "카페 모임", receipt: SAMPLE_CAFE_RECEIPT, label: "카페 모임", description: "각자 다른 음료" },
 };
