@@ -22,6 +22,8 @@
 - **○○만 [메뉴] 먹음/마심:** 술의 `onlyDrinkers`처럼 메뉴는 `onlyEaters`(`{item, itemIds, eaterIds}`)로 받고, 나머지 참석자에게 코드가 `exclude_item`을 붙인다(`expandOnlyEaters`). 같은 메뉴가 차수별로 여러 개면 모두 뺀다. 메뉴를 영수증에서 못 찾으면(itemIds 없음·없는 id) `item_not_found`(메뉴 이름 표시), 먹은 사람이 목록에 없으면 `person_not_found`.
 - **조용히 사라지지 않게:** 반영하지 못한 부분은 항상 안내한다. 막은 경로: (1) AI 응답의 `rejected` 형식이 어긋나면 통째로 버리던 것 → "이해하지 못함"으로 안내, (2) `onlyDrinkers`에 참석자 목록에 없는 id가 섞이면 버리던 것 → `person_not_found`, (3) 프롬프트에 "문장의 모든 부분을 rules/onlyDrinkers/onlyEaters/rejected 중 하나에 넣기" 추가. **한계:** 모델이 일부 절을 아무 데도 안 넣고 빠뜨린 경우는 서버가 알 수 없다(프롬프트로만 줄임).
 - **'항목 빼기' 칩 표시:** 켜진 표시는 실제로 뺀 항목(exclude_item 규칙)이 있을 때만. 목록만 펼친 상태는 `aria-expanded`로만 알리고 켜진 것처럼 보이지 않게 했다(전에는 펼치기만 해도 칩이 켜져 보여서 "선택된 항목 없이 켜진" 것처럼 보였다).
+- **반영 박스는 말한 단위로 묶어 보여 준다:** 서버가 `/api/parse-rules` 응답에 `groups`(`kind`: only_eaters / only_drinkers, `itemIds`, `memberIds`)를 함께 보내고, 화면(`groupLines`, `src/lib/eating-groups.ts`)이 "콜라: 서정만 먹음", "술: 수진·예은만 마심"처럼 한 줄로 보여 준다. ×를 누르면 그 묶음의 규칙 전체가 빠진다(`rules_preview_edited.removed_count`). 사용자가 칩으로 묶음의 일부 규칙을 고치면 묶지 않고 남은 규칙을 하나씩 보여 준다. 같은 이름의 항목(차수만 다름)은 한 줄.
+- **먹은 사람 문구 규칙(`eatingSummary`):** 먹은 사람과 안 먹은 사람 중 적은 쪽 기준. 먹은 사람이 같거나 적으면 "서정만 먹음"/"수진·예은만 마심", 안 먹은 사람이 적으면 "수진 빼고 먹음"/"소정 빼고 마심", 예외가 없으면 "전원". 이름은 3명까지, 넘으면 "가·나·다 외 2명". 반영 박스와 메뉴별 모드 카드 요약이 같은 함수를 쓴다.
 - **술 안 마심 칩:** 영수증에 술 항목이 없으면 숨긴다. 이미 걸린 규칙이 있으면 칩은 보인다. 말로 설명하기도 같은 기준으로 `no_alcohol` 사유로 반영하지 않는다. 술 규칙을 자동으로 정리(prune)하는 건 의도적으로 하지 않는다.
 
 ## 2. 반영하지 못한 이유별 문구 (`describeRejected`, `src/lib/format.ts`)

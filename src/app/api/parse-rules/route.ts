@@ -1,5 +1,5 @@
 import { parseRules, toAiError } from "@/lib/ai";
-import { countUnknown, dedupeRejected, expandOnlyDrinkers, expandOnlyEaters, sanitizeRules, type RejectedRule } from "@/lib/sanitize-rules";
+import { countUnknown, dedupeRejected, drinkersGroup, expandOnlyDrinkers, expandOnlyEaters, sanitizeRules, type RejectedRule } from "@/lib/sanitize-rules";
 
 export const maxDuration = 30;
 
@@ -69,7 +69,10 @@ export async function POST(request: Request) {
     ]);
     // 규칙도 없고 이유도 없으면 화면에 보여 줄 안내가 없으므로 "이해하지 못함"으로 알린다.
     if (rules.length === 0 && rejected.length === 0) rejected.push({ reason: "not_understood" });
-    return Response.json({ rules, rejected, ai: meta });
+    // 말한 단위(묶음)도 함께 보낸다. 화면이 "콜라: 서정만 먹음"처럼 말한 그대로 보여 주고 ×로 한꺼번에 뺀다.
+    const drinkers = drinkersGroup(out.onlyDrinkers, participantIds);
+    const groups = [...(drinkers ? [drinkers] : []), ...eaters.groups];
+    return Response.json({ rules, rejected, groups, ai: meta });
   } catch (error) {
     const e = toAiError(error, "parse-rules");
     const status =

@@ -148,7 +148,7 @@ interface EventMap {
     rejected_reasons: RulesRejectReason[];
     is_sample: boolean;
   } & AiProps;
-  rules_preview_edited: { rule_type: string; remaining_count: number; is_sample: boolean };
+  rules_preview_edited: { rule_type: string; removed_count: number; remaining_count: number; is_sample: boolean };
   rules_input_retried: { trigger: "zero_rules" | "partial"; text_changed: boolean; is_sample: boolean };
   result_viewed: { participant_count: number; total_range: TotalRange; is_sample: boolean };
   rounding_changed: { unit: 1 | 10 | 100; is_sample: boolean };

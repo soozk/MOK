@@ -1,3 +1,4 @@
+import type { RuleGroup } from "./eating-groups";
 import type { Category, Rule } from "./types";
 
 const CATEGORIES: Category[] = ["food", "alcohol", "drink", "other"];
@@ -85,9 +86,10 @@ export function expandOnlyEaters(
   groups: OnlyEaters[],
   participantIds: string[],
   itemIds: Set<string>,
-): { raw: RawRule[]; rejected: RejectedRule[] } {
+): { raw: RawRule[]; rejected: RejectedRule[]; groups: RuleGroup[] } {
   const raw: RawRule[] = [];
   const rejected: RejectedRule[] = [];
+  const out: RuleGroup[] = [];
   for (const g of groups) {
     const subject = g.item.trim().slice(0, 20) || undefined;
     const items = g.itemIds.filter((id) => itemIds.has(id));
@@ -105,8 +107,16 @@ export function expandOnlyEaters(
       if (eaters.has(pid)) continue;
       for (const itemId of items) raw.push({ participantId: pid, type: "exclude_item", value: itemId });
     }
+    out.push({ kind: "only_eaters", itemIds: items, memberIds: [...eaters] });
   }
-  return { raw, rejected };
+  return { raw, rejected, groups: out };
+}
+
+/** "A만 술 마셨어"를 화면에 말한 그대로 보여 줄 묶음. 마신 사람이 없거나 전원이면 만들지 않는다. */
+export function drinkersGroup(drinkerIds: string[], participantIds: string[]): RuleGroup | null {
+  const members = [...new Set(drinkerIds.filter((id) => participantIds.includes(id)))];
+  if (members.length === 0 || members.length === participantIds.length) return null;
+  return { kind: "only_drinkers", itemIds: [], memberIds: members };
 }
 
 /** 같은 이유·종류·대상은 한 번만 남긴다 */

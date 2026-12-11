@@ -19,6 +19,7 @@ import { useDraft } from "@/lib/draft-store";
 import { peopleStepRedirect } from "@/lib/flow-guard";
 import { calculate, roundsOf } from "@/lib/calc";
 import { describeRejected, describeRule, newId } from "@/lib/format";
+import { groupLines, type RuleGroup } from "@/lib/eating-groups";
 import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
 import { addRule, replaceNlRules, sameRule } from "@/lib/nl-rules";
@@ -31,6 +32,8 @@ interface Applied {
   rules: Rule[];
   /** 반영하지 못한 부분(이유). 사용자가 쓴 문장 전체는 담지 않는다. */
   rejected: RejectedRule[];
+  /** 사용자가 말한 단위("서정이만 콜라", "예은이랑 소정이만 술")로 묶인 규칙 */
+  groups: RuleGroup[];
 }
 
 /** 정산을 새로 시작하면(sessionId가 바뀌면) 화면 안의 입력·요약 상태까지 새로 시작한다. */
@@ -85,6 +88,16 @@ function PeopleScreen() {
 
   // 요약은 현재 참석자 기준으로 만든다. 없는 사람의 이름은 나오지 않는다.
   const appliedRules = applied ? applied.rules.filter((r) => draft.rules.some((x) => sameRule(x, r))) : [];
+  // 말한 단위로 묶을 수 있는 규칙은 한 줄("콜라: 서정만 먹음")로, 나머지는 규칙 하나가 한 줄
+  const groupedApplied = groupLines(applied?.groups ?? [], appliedRules, draft.participants, draft.items);
+  const summaryLines = [
+    ...groupedApplied.lines.map((l) => ({ key: l.key, text: l.text, rules: l.rules, label: l.text })),
+    ...groupedApplied.rest.map((r) => {
+      const who = draft.participants.find((p) => p.id === r.participantId)?.name || "?";
+      const text = `${who}: ${describeRule(r, draft.items)}`;
+      return { key: `${r.participantId}:${r.type}:${r.value}`, text, rules: [r], label: text };
+    }),
+  ];
 
   const setRules = (fn: (rules: Rule[]) => Rule[]) => update((d) => ({ ...d, rules: fn(d.rules) }));
   const has = (rule: Rule) => draft.rules.some((r) => sameRule(r, rule));
@@ -193,6 +206,7 @@ function PeopleScreen() {
       const data = (await res.json().catch(() => null)) as {
         rules?: Rule[];
         rejected?: RejectedRule[];
+        groups?: RuleGroup[];
         error?: string;
         retries?: number;
         ai?: { retries?: number; model?: string };
@@ -231,7 +245,7 @@ function PeopleScreen() {
         reportFailure(onlyRound ? "round_unavailable" : "not_understood");
         lastOutcome.current = "partial";
       }
-      setApplied({ rules, rejected });
+      setApplied({ rules, rejected, groups: data.groups ?? [] });
       setLastApplied(text.trim()); // 성공·실패 모두 입력창 문장은 그대로 둔다
       // 이름·원문 없이 개수와 이유 종류만 보낸다.
       track(EVENT.rulesPreviewViewed, {
@@ -263,14 +277,15 @@ function PeopleScreen() {
     }
   }
 
-  /** 반영한 규칙 하나를 뺀다. */
-  function removeApplied(r: Rule) {
+  /** 반영 박스의 한 줄을 뺀다. 묶음 줄이면 묶음에 속한 규칙 전체가 한꺼번에 빠진다. */
+  function removeApplied(removed: Rule[]) {
     track(EVENT.rulesPreviewEdited, {
-      rule_type: conditionKind(r),
-      remaining_count: appliedRules.length - 1,
+      rule_type: conditionKind(removed[0]),
+      removed_count: removed.length,
+      remaining_count: appliedRules.length - removed.length,
       is_sample: draft!.isSample,
     });
-    setRules((rules) => rules.filter((x) => !sameRule(x, r)));
+    setRules((rules) => rules.filter((x) => !removed.some((r) => sameRule(x, r))));
   }
 
   /** "결과 보기": 마지막 적용 뒤에 문장이 바뀌었거나, 적용했는데 조건이 하나도 없으면 먼저 알려 준다. */
@@ -449,24 +464,19 @@ function PeopleScreen() {
               <div className="rounded-2xl bg-brand-soft p-4">
                 <p className="text-[14px] font-bold text-brand-strong">이렇게 반영했어요</p>
                 <ul className="mt-1.5 flex flex-col gap-1.5">
-                  {appliedRules.map((r) => {
-                    const who = draft.participants.find((p) => p.id === r.participantId)?.name || "?";
-                    return (
-                      <li key={`${r.participantId}:${r.type}:${r.value}`} className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1 text-[15px] text-ink">
-                          {who}: {describeRule(r, draft.items)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => removeApplied(r)}
-                          className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-gray-100`}
-                          aria-label={`${who} ${describeRule(r, draft.items)} 빼기`}
-                        >
-                          <XIcon />
-                        </button>
-                      </li>
-                    );
-                  })}
+                  {summaryLines.map((l) => (
+                    <li key={l.key} className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 text-[15px] text-ink">{l.text}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeApplied(l.rules)}
+                        className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-gray-100`}
+                        aria-label={`${l.label} 빼기`}
+                      >
+                        <XIcon />
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               </div>
             )}
