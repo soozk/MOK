@@ -251,6 +251,46 @@ export function ChevronLeft() {
   );
 }
 
+/** 둘 이상 중 하나를 고르는 전환 컨트롤 (결과 화면의 원 단위 처리, 참석자 화면의 조건 보기 방식) */
+export function SegmentedControl<T extends string | number>({
+  labelledBy,
+  options,
+  value,
+  onChange,
+}: {
+  labelledBy: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      className="grid gap-1 rounded-2xl bg-gray-100 p-1"
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={String(o.value)}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(o.value)}
+            className={`min-h-11 rounded-xl text-[14px] font-semibold transition-colors ${
+              on ? "bg-white text-brand-strong shadow-sm" : "text-label"
+            }`}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ChevronDown({ open }: { open?: boolean }) {
   return (
     <svg

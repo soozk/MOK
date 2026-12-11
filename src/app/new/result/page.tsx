@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BottomCTA, Button, Check, Label, StepHeader, TextButton, XIcon, inputClass } from "@/components/ui";
+import { BottomCTA, Button, Check, Label, SegmentedControl, StepHeader, TextButton, XIcon, inputClass } from "@/components/ui";
 import { BankField } from "@/components/BankField";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { PersonCard } from "@/components/PersonCard";
@@ -166,32 +166,16 @@ function ResultScreen() {
         <h2 id="rounding-title" className="mb-3 text-[15px] font-bold text-ink">
           원 단위 처리
         </h2>
-        <div
-          role="radiogroup"
-          aria-labelledby="rounding-title"
-          className="grid grid-cols-3 gap-1 rounded-2xl bg-gray-100 p-1"
-        >
-          {ROUNDING_OPTIONS.map((o) => {
-            const on = draft.rounding.unit === o.unit;
-            return (
-              <button
-                key={o.unit}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onClick={() => {
-                  if (!on) track(EVENT.roundingChanged, { unit: o.unit, is_sample: draft.isSample });
-                  update((d) => ({ ...d, rounding: { unit: o.unit } }));
-                }}
-                className={`min-h-11 rounded-xl text-[14px] font-semibold transition-colors ${
-                  on ? "bg-white text-brand-strong shadow-sm" : "text-label"
-                }`}
-              >
-                {o.label}
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl
+          labelledBy="rounding-title"
+          value={draft.rounding.unit}
+          options={ROUNDING_OPTIONS.map((o) => ({ value: o.unit, label: o.label }))}
+          onChange={(unit) => {
+            if (unit === draft.rounding.unit) return;
+            track(EVENT.roundingChanged, { unit, is_sample: draft.isSample });
+            update((d) => ({ ...d, rounding: { unit } }));
+          }}
+        />
         {roundingNote && (
           <p className="tnum mt-2 text-[14px] text-body" aria-live="polite">
             {roundingNote}
