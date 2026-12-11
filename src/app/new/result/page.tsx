@@ -57,7 +57,7 @@ function ResultScreen() {
   if (!draft || redirectTo) return <DraftSkeleton />;
 
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
-  const organizer = result.people.find((p) => p.isOrganizer);
+  const showRounds = roundsOf(draft.items).includes(2);
   const roundingNote = roundingExplanation(draft.rounding);
   const title = draft.title.trim() || draft.storeName || "모임";
   const accountLine = draft.account.number.trim()
