@@ -15,6 +15,13 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   other: "기타",
 };
 
+/** 받침 유무에 따라 "을"/"를" (예: 삼겹살을, 냉면을, 콜라를). 한글이 아니면 "을(를)" */
+export function eulReul(word: string): string {
+  const ch = word.trim().slice(-1).charCodeAt(0);
+  if (!(ch >= 0xac00 && ch <= 0xd7a3)) return "을(를)";
+  return (ch - 0xac00) % 28 === 0 ? "를" : "을";
+}
+
 export function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID().slice(0, 8)

@@ -14,13 +14,16 @@ import {
   PlusIcon,
   StepHeader,
   WarnIcon,
+  XIcon,
   inputClass,
 } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { receiptToItems, useDraft } from "@/lib/draft-store";
+import { deleteItem, restoreItem } from "@/lib/item-delete";
+import { useToast } from "@/components/Toast";
 import { itemsAreReady } from "@/lib/flow-guard";
 import { classifyItem, itemsTotal, roundsOf } from "@/lib/calc";
-import { CATEGORY_LABEL, newId, num, won } from "@/lib/format";
+import { CATEGORY_LABEL, eulReul, newId, num, won } from "@/lib/format";
 import { EVENT, track } from "@/lib/analytics";
 import { CONTROL_CLASS } from "@/lib/design";
 import type { Category, Item, Round } from "@/lib/types";
@@ -34,6 +37,7 @@ export default function ItemsPage() {
 function ItemsScreen() {
   const router = useRouter();
   const [draft, update] = useDraft();
+  const toast = useToast();
   const [openId, setOpenId] = useState<string | null>(null);
   const [showSample, setShowSample] = useState(false);
   const [tab, setTab] = useState<Round>(1);
@@ -99,13 +103,22 @@ function ItemsScreen() {
     setOpenId(id);
   }
 
+  /**
+   * 항목을 바로 지우고(그 항목을 쓰는 조건도 같이 정리) 잠깐 "되돌리기"를 보여 준다. 편집 폼의 삭제 버튼도 같다.
+   * 되돌리면 원래 위치에 항목이 돌아오고 정리됐던 조건도 복구된다. 알림은 가장 최근 삭제 하나만 되돌릴 수 있다.
+   */
   function removeItem(id: string) {
-    update((d) => ({
-      ...d,
-      items: d.items.filter((i) => i.id !== id),
-      rules: d.rules.filter((r) => !(r.type === "exclude_item" && r.value === id)),
-    }));
-    setOpenId(null);
+    const { undo } = deleteItem(draft!, id);
+    if (!undo) return;
+    update((d) => deleteItem(d, id).draft);
+    setOpenId((cur) => (cur === id ? null : cur));
+    const name = undo.item.name.trim();
+    const shown = name.length > 10 ? `${name.slice(0, 10)}…` : name || "항목";
+    toast(`${shown}${eulReul(shown)} 삭제했어요`, {
+      label: "되돌리기",
+      ariaLabel: `${name || "항목"} 삭제 되돌리기`,
+      onClick: () => update((d) => restoreItem(d, undo)),
+    });
   }
 
   return (
@@ -304,24 +317,35 @@ function ItemRow({
 
   return (
     <li>
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex min-h-14 w-full items-center gap-3 py-3 text-left"
-      >
-        <div className="min-w-0 flex-1">
-          <p className={`truncate text-[16px] ${item.name ? "text-ink" : "text-gray-400"}`}>
-            {item.name || "이름 없는 항목"}
-          </p>
-          <p className="tnum mt-0.5 text-[13px] text-label">
-            {item.quantity > 1 && `${num(item.unitPrice)} × ${item.quantity} · `}
-            {tag}
-          </p>
-        </div>
-        <span className="amount text-[16px]">{won(item.totalPrice)}</span>
-        <EditIcon className={`shrink-0 ${open ? "text-brand" : "text-gray-400"}`} />
-      </button>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 text-left"
+        >
+          <div className="min-w-0 flex-1">
+            <p className={`truncate text-[16px] ${item.name ? "text-ink" : "text-gray-400"}`}>
+              {item.name || "이름 없는 항목"}
+            </p>
+            <p className="tnum mt-0.5 text-[13px] text-label">
+              {item.quantity > 1 && `${num(item.unitPrice)} × ${item.quantity} · `}
+              {tag}
+            </p>
+          </div>
+          <span className="amount text-[16px]">{won(item.totalPrice)}</span>
+          <EditIcon className={`shrink-0 ${open ? "text-brand" : "text-gray-400"}`} />
+        </button>
+        {/* 확인창 없이 바로 지우고, 삭제 직후 "되돌리기"를 보여 준다. 펜과 간격을 두고 터치 영역은 44px. */}
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`${item.name.trim() || "이름 없는 항목"} 삭제`}
+          className={`${CONTROL_CLASS.icon} ml-1 text-label active:bg-gray-100`}
+        >
+          <XIcon />
+        </button>
+      </div>
 
       {open && (
         <div className="flex flex-col gap-3 pb-4">

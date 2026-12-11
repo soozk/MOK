@@ -25,3 +25,15 @@ describe("describeRuleSet: 접힌 요약", () => {
     expect(describeRuleSet(rules, items, true)).toEqual(["술 안 마심", "메뉴 2개 안 먹음", "2차만"]);
   });
 });
+
+import { eulReul } from "./format";
+
+describe("eulReul", () => {
+  it("받침에 따라 을/를", () => {
+    expect(eulReul("삼겹살")).toBe("을");
+    expect(eulReul("냉면")).toBe("을");
+    expect(eulReul("콜라")).toBe("를");
+    expect(eulReul("아이스 아메리카노")).toBe("를");
+    expect(eulReul("Cola")).toBe("을(를)");
+  });
+});
