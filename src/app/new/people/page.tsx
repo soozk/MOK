@@ -76,6 +76,14 @@ function PeopleScreen() {
   const interpreting = useRef(false);
   const slow = useSlowNotice(loading);
 
+  // 메뉴별 보기에서 카드를 펼치면 먹은 사람 칩이 화면 아래 고정된 "결과 보기" 버튼에 가려질 수 있다.
+  // 펼친 카드가 버튼 위에 다 보이도록 스크롤한다. (scroll-mb로 버튼과 간격을 둔다)
+  useEffect(() => {
+    if (!openMenuId) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById(`menu-card-${openMenuId}`)?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [openMenuId]);
+
   // 항목 확인을 마치지 않은 상태(새로고침·뒤로 가기·주소 직접 입력)로 열리면 항목 확인으로 돌려보낸다.
   const redirectTo = draft ? peopleStepRedirect(draft) : null;
   useEffect(() => {
@@ -580,7 +588,7 @@ function PeopleScreen() {
               return (
                 <li key={it.id}>
                   {showRound && <p className="mb-2 text-[13px] font-medium text-label">{it.round}차</p>}
-                  <div className="rounded-2xl border border-line px-4">
+                  <div id={`menu-card-${it.id}`} className="scroll-mb-40 rounded-2xl border border-line px-4">
                     <button
                       type="button"
                       aria-expanded={open}

@@ -17,4 +17,30 @@ export const SAMPLE_RECEIPT: RecognizedReceipt = {
   total: 159000,
 };
 
+/**
+ * 카페 샘플: 참석자 4명이 음료를 각자 다르게 시키고 디저트는 같이 먹은 영수증.
+ * 메뉴마다 먹은 사람이 다른 정산(메뉴별 보기)을 체험해 볼 수 있다. 합계 37,000원.
+ */
+export const SAMPLE_CAFE_RECEIPT: RecognizedReceipt = {
+  storeName: "성수동 카페",
+  receipt_type: "cafe",
+  items: [
+    { name: "아이스 아메리카노", quantity: 1, unitPrice: 4500, totalPrice: 4500, category: "drink" },
+    { name: "카페라떼", quantity: 1, unitPrice: 5000, totalPrice: 5000, category: "drink" },
+    { name: "딸기 라떼", quantity: 1, unitPrice: 6500, totalPrice: 6500, category: "drink" },
+    { name: "청포도 에이드", quantity: 1, unitPrice: 6500, totalPrice: 6500, category: "drink" },
+    { name: "딸기 케이크", quantity: 1, unitPrice: 8500, totalPrice: 8500, category: "food" },
+    { name: "초코칩 쿠키", quantity: 2, unitPrice: 3000, totalPrice: 6000, category: "food" },
+  ],
+  total: 37000,
+};
+
 export const SAMPLE_PEOPLE = ["수진", "서정", "예은", "소정"];
+
+export type SampleKind = "restaurant" | "cafe";
+
+/** 샘플 종류별 체험 데이터 (모임 이름, 영수증). 참석자는 같다. */
+export const SAMPLES: Record<SampleKind, { title: string; receipt: RecognizedReceipt }> = {
+  restaurant: { title: "동아리 회식", receipt: SAMPLE_RECEIPT },
+  cafe: { title: "카페 모임", receipt: SAMPLE_CAFE_RECEIPT },
+};

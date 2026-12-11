@@ -161,7 +161,8 @@ interface EventMap {
   share_page_cta_clicked: { is_sample: boolean };
   breakdown_opened: { is_payer: boolean; has_condition: boolean; is_sample: boolean };
   result_trust_rated: ({ answer: "yes" } | { answer: "unsure"; reason: TrustReason }) & { is_sample: boolean };
-  sample_started: Record<string, never>;
+  /** sample_type: 어떤 샘플로 시작했는지 (restaurant 고깃집 / cafe 카페) */
+  sample_started: { sample_type: "restaurant" | "cafe" };
   manual_entry_selected: Record<string, never>;
   item_edited: { is_sample: boolean };
   image_saved: { is_sample: boolean };

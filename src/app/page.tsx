@@ -6,7 +6,7 @@ import { useReceiptUpload } from "@/components/ReceiptUpload";
 import { BottomCTA, Button, resetStepProgress } from "@/components/ui";
 import { PREVIEW_CARD } from "@/lib/preview";
 import { receiptToItems, resetDraft } from "@/lib/draft-store";
-import { SAMPLE_PEOPLE, SAMPLE_RECEIPT } from "@/lib/sample";
+import { SAMPLES, SAMPLE_PEOPLE, type SampleKind } from "@/lib/sample";
 import { newId } from "@/lib/format";
 import { EVENT, track } from "@/lib/analytics";
 
@@ -30,14 +30,16 @@ export default function Home() {
     },
   });
 
-  const startSample = () => {
-    track(EVENT.sampleStarted, {});
+  const startSample = (kind: SampleKind) => {
+    track(EVENT.sampleStarted, { sample_type: kind });
+    const { title, receipt } = SAMPLES[kind];
     resetDraft({
       isSample: true,
-      title: "동아리 회식",
-      storeName: SAMPLE_RECEIPT.storeName,
-      receiptTotals: { 1: SAMPLE_RECEIPT.total },
-      items: receiptToItems(SAMPLE_RECEIPT, 1),
+      title,
+      storeName: receipt.storeName,
+      receiptType: receipt.receipt_type,
+      receiptTotals: { 1: receipt.total },
+      items: receiptToItems(receipt, 1),
       participants: SAMPLE_PEOPLE.map((name) => ({ id: newId(), name })),
     });
     router.push("/new/items");
@@ -68,9 +70,14 @@ export default function Home() {
         <Button onClick={upload.open} disabled={upload.busy}>
           영수증 등록하기
         </Button>
-        <Button variant="ghost" onClick={startSample}>
-          샘플 영수증으로 체험하기
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="ghost" onClick={() => startSample("restaurant")}>
+            고깃집 샘플 체험
+          </Button>
+          <Button variant="ghost" onClick={() => startSample("cafe")}>
+            카페 샘플 체험
+          </Button>
+        </div>
         <p className="pt-1 text-center text-[13px] text-label">
           똑같이 나누면 카카오페이·토스 정산하기가 더 빨라요
         </p>

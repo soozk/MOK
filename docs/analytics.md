@@ -22,7 +22,7 @@
 
 | 이벤트 이름 | 언제 보내나 | 프로퍼티 | 이 숫자로 판단할 것 |
 | --- | --- | --- | --- |
-| `sample_started` | 홈에서 "샘플 영수증으로 체험하기"를 눌렀을 때 | 없음 | 영수증 없이 둘러보는 사람 비율. 샘플 → `result_viewed` 도달률로 체험이 끝까지 가는지 본다 |
+| `sample_started` | 홈에서 "고깃집 샘플 체험" 또는 "카페 샘플 체험"을 눌렀을 때 | `sample_type`: restaurant / cafe | 영수증 없이 둘러보는 사람 비율. 샘플 → `result_viewed` 도달률로 체험이 끝까지 가는지 본다 |
 | `receipt_upload_started` | 사진을 고른 직후 (인식 요청 전). "같은 사진으로 다시 시도"도 새로 센다 | `source`: camera / album<br>`receipt_round`: 1 / 2 | 촬영 vs 앨범 비율. 업로드 시작 대비 `receipt_parse_succeeded` 비율이 인식 성공률 |
 | `receipt_parse_succeeded` | 영수증 인식이 성공해 항목을 받았을 때 | `receipt_round`: 1 / 2<br>`receipt_type`: restaurant / cafe / mart / other<br>`item_count`: 항목 수<br>`duration_ms`: 걸린 시간 | 인식 성공률, 평균·p90 소요시간. `receipt_type`이 cafe·mart 비중이 크면 MOK 대상이 아닌 영수증이 많이 들어온다는 뜻 |
 | `receipt_parse_failed` | 영수증 인식이 실패했을 때 | `receipt_round`: 1 / 2<br>`reason`: missing_key / rate_limited / overloaded / unsupported / unreadable / too_large / refusal / timeout / busy / parse / upstream / network / unknown<br>`duration_ms` | 실패 원인 분포. `unreadable`이 많으면 촬영 안내 개선, `rate_limited`·`overloaded`·`timeout`이 많으면 AI 용량·모델 변경 검토, `missing_key`가 보이면 서버 설정 오류 |
@@ -76,6 +76,7 @@
 | 2026-12-11 | `rules_input_retried`에 `text_changed`(boolean) 추가 |
 | 2026-12-11 | `rules_preview_edited`에 `removed_count` 추가. 이전에 확인 단계를 없애며 뺐던 `removed_count`(확인 단계에서 뺀 개수)와 이름은 같지만 의미가 다르다: **한 번의 ×로 빠진 규칙 수**(개별 줄 1, 묶음 줄 2 이상). `remaining_count`는 줄이 아니라 규칙 기준으로 그대로 |
 | 2026-12-11 | 참석자 화면에 메뉴별 보기 추가: `eating_mode_changed` 신규, `condition_applied.method`에 `menu_picker` 추가 |
+| 2026-12-11 | 카페 샘플 추가로 `sample_started`에 `sample_type`(restaurant / cafe) 속성 추가. 이전 데이터는 속성이 없으면 고깃집 샘플 |
 | 2026-12-11 | 결과 화면 신뢰 질문 UI만 변경(링크 → 버튼 두 개 + 이유 칩). 문구·`answer`·`reason` 값과 기록 시점은 그대로라 1차 UT와 비교 가능 |
 | 2026-12-11 | `rules_preview_viewed`의 `rejected_reasons`에 `unsupported_amount`, `unsupported_late` 추가(기존 `unsupported_condition`은 그 밖의 미지원 조건) |
 | 2026-12-11 | 말로 설명하기 반영 결과 이벤트 추가: `rules_preview_viewed`, `rules_preview_edited`, `rules_input_retried`. 확인 단계(이대로 적용)가 없어서 `rules_preview_edited`는 ×로 뺄 때만 기록하고 `action`을 제거, `rules_input_retried`의 trigger는 zero_rules / partial 두 가지 |
