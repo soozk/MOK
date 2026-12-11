@@ -299,13 +299,34 @@ function PeopleScreen() {
         step={2}
         backHref="/new/items"
         title="누가 함께했나요?"
-        description="내 이름을 맨 위에 넣고, 함께한 사람을 추가해 주세요"
+        description="내 이름(총무)을 먼저 넣고, 함께한 사람을 추가해 주세요"
       />
 
-      {/* 1. 참석자 */}
-      <section aria-labelledby="people-title">
+      {/* 1. 내 이름(총무). 조건 카드에서는 이름을 고치지 않고 여기서만 입력한다. */}
+      <section aria-labelledby="me-title">
+        <h2 id="me-title" className="sr-only">
+          내 이름 (총무)
+        </h2>
+        <div className="flex items-center gap-2">
+          <label htmlFor="my-name" className="sr-only">
+            내 이름 (총무)
+          </label>
+          <input
+            id="my-name"
+            className={inputClass}
+            placeholder="내 이름을 입력해 주세요"
+            value={draft.participants[0]?.name ?? ""}
+            autoComplete="off"
+            onChange={(e) => rename(draft.participants[0].id, e.target.value)}
+          />
+          <OrganizerBadge />
+        </div>
+      </section>
+
+      {/* 2. 함께한 사람 추가. 추가한 이름은 아래 조건 카드에만 쌓인다. */}
+      <section aria-labelledby="people-title" className="mt-6">
         <h2 id="people-title" className="sr-only">
-          참석자
+          함께한 사람 추가
         </h2>
         <form
           className="flex gap-2"
@@ -315,13 +336,13 @@ function PeopleScreen() {
           }}
         >
           <label htmlFor="name" className="sr-only">
-            참석자 이름
+            함께한 사람 이름
           </label>
           <input
             id="name"
             ref={inputRef}
             className={inputClass}
-            placeholder="이름 입력 후 추가 (쉼표로 여러 명)"
+            placeholder="함께한 사람 (쉼표로 여러 명)"
             value={name}
             enterKeyHint="done"
             autoComplete="off"
@@ -346,7 +367,7 @@ function PeopleScreen() {
 
       </section>
 
-      {/* 2. 예외 조건 */}
+      {/* 3. 말로 설명하기 */}
       <section aria-labelledby="rules-title" className="mt-6">
         <h2 id="rules-title" className="mb-2 text-[15px] font-bold text-ink">
           말로 설명하기 <span className="text-[13px] font-normal text-label">(선택)</span>
@@ -496,13 +517,19 @@ function PeopleScreen() {
                 className={`rounded-2xl border px-4 py-2.5 ${dup ? "border-pink-300 bg-warn-soft" : "border-line"}`}
               >
                 <div className="flex items-center gap-2">
-                  <input
-                    aria-label={i === 0 ? "내 이름 (총무)" : `${i + 1}번째 참석자 이름`}
-                    placeholder={i === 0 ? "내 이름을 입력해 주세요" : "이름"}
-                    className="h-10 min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-ink placeholder:font-normal placeholder:text-gray-400 focus:outline-none"
-                    value={p.name}
-                    onChange={(e) => rename(p.id, e.target.value)}
-                  />
+                  {i === 0 ? (
+                    <p className={`flex h-10 min-w-0 flex-1 items-center truncate text-[16px] ${p.name.trim() ? "font-semibold text-ink" : "text-gray-400"}`}>
+                      {p.name.trim() || "내 이름을 위에 입력해 주세요"}
+                    </p>
+                  ) : (
+                    <input
+                      aria-label={`${i + 1}번째 참석자 이름`}
+                      placeholder="이름"
+                      className="h-10 min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-ink placeholder:font-normal placeholder:text-gray-400 focus:outline-none"
+                      value={p.name}
+                      onChange={(e) => rename(p.id, e.target.value)}
+                    />
+                  )}
                   {i === 0 ? (
                     <OrganizerBadge />
                   ) : (
