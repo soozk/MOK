@@ -63,6 +63,52 @@ export function expandOnlyDrinkers(drinkerIds: string[], participantIds: string[
     .map((id) => ({ participantId: id, type: "exclude_category", value: "alcohol" }));
 }
 
+/** 어떤 사람들이 마신 사람으로 지목됐는데 참석자 목록에 없는 id가 섞여 있으면 그만큼 안내할 수 있게 개수를 센다 */
+export function countUnknown(ids: string[], participantIds: string[]): number {
+  return ids.filter((id) => !participantIds.includes(id)).length;
+}
+
+/** "A만 [메뉴] 먹었어": 메뉴(항목)마다 그 메뉴를 먹은 사람들 */
+export interface OnlyEaters {
+  /** 문장에 나온 메뉴 이름 (화면 안내에만 쓴다) */
+  item: string;
+  /** 영수증에서 찾은 같은 메뉴의 항목 id들(차수만 다르면 여러 개). 못 찾았으면 빈 배열 */
+  itemIds: string[];
+  eaterIds: string[];
+}
+
+/**
+ * "서정이만 콜라 마셨어"처럼 메뉴를 먹은 사람을 꼽은 문장: 나머지 참석자 전원에게 그 메뉴 "안 먹음"(exclude_item)을 붙인다.
+ * 메뉴를 영수증에서 못 찾았거나(itemIds 없음) 먹은 사람이 참석자 목록에 없으면 규칙을 만들지 않고 이유를 돌려준다.
+ */
+export function expandOnlyEaters(
+  groups: OnlyEaters[],
+  participantIds: string[],
+  itemIds: Set<string>,
+): { raw: RawRule[]; rejected: RejectedRule[] } {
+  const raw: RawRule[] = [];
+  const rejected: RejectedRule[] = [];
+  for (const g of groups) {
+    const subject = g.item.trim().slice(0, 20) || undefined;
+    const items = g.itemIds.filter((id) => itemIds.has(id));
+    if (items.length === 0) {
+      rejected.push({ reason: "item_not_found", subject });
+      continue;
+    }
+    const eaters = new Set(g.eaterIds.filter((id) => participantIds.includes(id)));
+    if (eaters.size === 0) {
+      rejected.push({ reason: "person_not_found" });
+      continue;
+    }
+    if (countUnknown(g.eaterIds, participantIds) > 0) rejected.push({ reason: "person_not_found" });
+    for (const pid of participantIds) {
+      if (eaters.has(pid)) continue;
+      for (const itemId of items) raw.push({ participantId: pid, type: "exclude_item", value: itemId });
+    }
+  }
+  return { raw, rejected };
+}
+
 /** 같은 이유·종류·대상은 한 번만 남긴다 */
 export function dedupeRejected(list: RejectedRule[]): RejectedRule[] {
   return list.filter(

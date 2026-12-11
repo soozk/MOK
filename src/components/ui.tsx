@@ -203,16 +203,20 @@ export function Chip({
   onClick,
   children,
   disabled,
+  expanded,
 }: {
   selected: boolean;
   onClick: () => void;
   children: ReactNode;
   disabled?: boolean;
+  /** 이 칩이 목록을 펼치는 칩이면 펼쳐졌는지 (켜진 표시와 별개) */
+  expanded?: boolean;
 }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
+      aria-expanded={expanded}
       disabled={disabled}
       onClick={onClick}
       className={`${CONTROL_CLASS.chip} border px-3.5 font-medium transition-colors disabled:opacity-40 ${

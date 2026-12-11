@@ -482,7 +482,9 @@ function PeopleScreen() {
             const itemChip = (
               <Chip
                 key="item-picker"
-                selected={pickerOpen || draft.rules.some((r) => r.participantId === p.id && r.type === "exclude_item")}
+                // 켜진 표시는 실제로 뺀 항목이 있을 때만. 목록을 펼치기만 한 것은 aria-expanded로 알린다.
+                selected={draft.rules.some((r) => r.participantId === p.id && r.type === "exclude_item")}
+                expanded={pickerOpen}
                 onClick={() => setItemPickerFor(pickerOpen ? null : p.id)}
               >
                 항목 빼기

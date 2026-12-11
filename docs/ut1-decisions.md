@@ -19,6 +19,9 @@
 - **문장 유지:** 적용한 뒤에도 입력한 문장은 지우지 않는다.
 - **나/내/저 = 총무:** 서버에 보내기 전에 1인칭을 총무 이름으로 치환한다(`src/lib/first-person.ts`). 모델이 낸 결과에 대한 서버 쪽 검증은 없다(한계).
 - **모델이 빠뜨린 개인 규칙:** `onlyDrinkers` 형태로 오면 코드에서 사람별 규칙으로 펼친다(`expandOnlyDrinkers`). 규칙은 `sanitizeRules`로 참석자·항목·2차·술 유무에 맞는지 걸러 내고 같은 사유는 `dedupeRejected`로 합친다(`src/lib/sanitize-rules.ts`).
+- **○○만 [메뉴] 먹음/마심:** 술의 `onlyDrinkers`처럼 메뉴는 `onlyEaters`(`{item, itemIds, eaterIds}`)로 받고, 나머지 참석자에게 코드가 `exclude_item`을 붙인다(`expandOnlyEaters`). 같은 메뉴가 차수별로 여러 개면 모두 뺀다. 메뉴를 영수증에서 못 찾으면(itemIds 없음·없는 id) `item_not_found`(메뉴 이름 표시), 먹은 사람이 목록에 없으면 `person_not_found`.
+- **조용히 사라지지 않게:** 반영하지 못한 부분은 항상 안내한다. 막은 경로: (1) AI 응답의 `rejected` 형식이 어긋나면 통째로 버리던 것 → "이해하지 못함"으로 안내, (2) `onlyDrinkers`에 참석자 목록에 없는 id가 섞이면 버리던 것 → `person_not_found`, (3) 프롬프트에 "문장의 모든 부분을 rules/onlyDrinkers/onlyEaters/rejected 중 하나에 넣기" 추가. **한계:** 모델이 일부 절을 아무 데도 안 넣고 빠뜨린 경우는 서버가 알 수 없다(프롬프트로만 줄임).
+- **'항목 빼기' 칩 표시:** 켜진 표시는 실제로 뺀 항목(exclude_item 규칙)이 있을 때만. 목록만 펼친 상태는 `aria-expanded`로만 알리고 켜진 것처럼 보이지 않게 했다(전에는 펼치기만 해도 칩이 켜져 보여서 "선택된 항목 없이 켜진" 것처럼 보였다).
 - **술 안 마심 칩:** 영수증에 술 항목이 없으면 숨긴다. 이미 걸린 규칙이 있으면 칩은 보인다. 말로 설명하기도 같은 기준으로 `no_alcohol` 사유로 반영하지 않는다. 술 규칙을 자동으로 정리(prune)하는 건 의도적으로 하지 않는다.
 
 ## 2. 반영하지 못한 이유별 문구 (`describeRejected`, `src/lib/format.ts`)

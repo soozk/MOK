@@ -266,7 +266,17 @@ const RulesSchema = z.object({
     }),
   ),
   /** "A만 술 마셨어"처럼 술을 마신 사람을 꼽은 문장에서 그 사람들의 id. 나머지 전원의 "술 안 마심"은 앱이 붙인다. */
-  onlyDrinkers: z.array(z.string()).catch([]),
+  onlyDrinkers: z.array(z.string()).default([]),
+  /** "서정이만 콜라 마셨어"처럼 메뉴를 먹은 사람을 꼽은 문장. 나머지 전원의 "그 메뉴 안 먹음"은 앱이 붙인다. */
+  onlyEaters: z
+    .array(
+      z.object({
+        item: z.string().catch(""),
+        itemIds: z.array(z.string()).default([]),
+        eaterIds: z.array(z.string()).default([]),
+      }),
+    )
+    .default([]),
   /** 규칙으로 만들 수 없는 내용과 그 이유. 원문 문장은 담지 않고 이름·항목 이름 하나만 담는다. */
   rejected: z
     .array(
@@ -275,7 +285,8 @@ const RulesSchema = z.object({
         subject: z.string().catch(""),
       }),
     )
-    .catch([]),
+    // 형식이 어긋나도 조용히 버리지 않고 "이해하지 못함"으로 알린다.
+    .catch([{ reason: "not_understood" as const, subject: "" }]),
 });
 export type RulesOutput = z.infer<typeof RulesSchema>;
 
@@ -293,6 +304,8 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - 띄어쓰기가 없거나 줄여 쓴 말도 같은 뜻으로 읽습니다. "술마셨어"="술 마셨어", "술안마심"·"술 안마심"·"술x"·"술X"·"술 노노" = 술 안 마심, "술 안 먹었어"도 같은 뜻입니다.
 - "A만 술 마셨어" / "A랑 B만 술 마셨어" / "A 빼고 다 술 안 마셨어"처럼 술을 마신 사람을 꼽는 문장은 rules에 술 규칙을 만들지 말고, 술을 마신 사람의 id를 모두 onlyDrinkers에 넣습니다. 나머지 참석자 전원의 "술 안 마심"은 앱이 알아서 붙입니다. "나·내"는 총무 id입니다. 같은 문장에 다른 내용(항목 안 먹음 등)이 있으면 그것은 rules에 따로 만듭니다.
 - 술을 마신 사람을 꼽는 문장이 아니면 onlyDrinkers는 빈 배열입니다.
+- "A만 콜라 마셨어" / "A랑 B만 냉면 먹었어"처럼 술이 아닌 특정 메뉴를 먹은 사람을 꼽는 문장은 rules에 만들지 말고 onlyEaters에 {item: 문장에 나온 메뉴 이름, itemIds: 항목 목록에서 같은 메뉴로 볼 수 있는 항목 id 전부(차수만 다르면 여러 개), eaterIds: 먹은 사람 id 전부}로 넣습니다. 나머지 참석자의 "그 메뉴 안 먹음"은 앱이 붙입니다. 메뉴가 항목 목록에 없으면 itemIds는 빈 배열로 둡니다(앱이 안내합니다). 확실히 같은 메뉴일 때만 id를 고르세요. 한 문장에 메뉴가 여러 개면 메뉴마다 따로 넣습니다.
+- 문장의 모든 부분은 rules, onlyDrinkers, onlyEaters, rejected 중 어딘가에 반드시 들어가야 합니다. 어디에도 넣을 수 없는 부분은 not_understood로 rejected에 넣으세요. 일부만 처리하고 나머지를 말없이 빠뜨리지 마세요. 처리하기 전에 문장을 쉼표·접속("~고", "~하고", "~는데")로 나눠 부분마다 어디에 넣었는지 확인하세요.
 - 한 사람에게 필요한 규칙이 여러 개여도 하나도 빠뜨리지 말고 모두 만듭니다.
 - "A는 술 안 마셨어" = A 한 명만 exclude_category alcohol. 다른 사람에게는 만들지 않습니다.
 - "A는 빼고 나눠줘", "A 빼고 계산해줘", "A는 안 내도 돼" = A 한 명만 exempt. ("술" 이야기가 없는 "빼고"는 술 규칙이 아니라 exempt입니다.)
@@ -307,7 +320,7 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
   - not_understood: 문장의 뜻을 알 수 없음(규칙과 상관없는 말 등). subject는 빈 문자열.
 - 이름이 목록의 어떤 사람과 같다고 볼 수 있으면(조사·호칭만 다름) 못 찾았다고 하지 마세요.
 
-예시 (참석자: 준호(총무), 민지, 지훈, 서연 / 항목: 삼겹살(food, id n0), 냉면(food, id n1), 소주(alcohol))
+예시 (참석자: 준호(총무), 민지, 지훈, 서연 / 항목: 삼겹살(food, id n0), 냉면(food, id n1), 소주(alcohol), 콜라(drink, id n2))
 - "지훈이만 술 마셨어" → onlyDrinkers [지훈]
 - "지훈이만 술마셨어" → onlyDrinkers [지훈]
 - "지훈이랑 서연이만 술 마셨어" → onlyDrinkers [지훈, 서연]
@@ -327,6 +340,9 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - "민지는 2차만 왔고 술은 안 마셨어" → 민지 only_round "2" + 민지 exclude_category alcohol
 - "민지 생일이라 빼고 나눠줘" → 민지 exempt "true"
 - "민지는 삼겹살 안 먹고 나랑 서연만 술마심" → 규칙 민지 exclude_item n0 + onlyDrinkers [준호, 서연] (나=준호. 민지·지훈의 술 규칙은 앱이 붙임)
+- "서연이만 콜라 마셨어" → onlyEaters [{item: "콜라", itemIds: [n2], eaterIds: [서연]}]
+- "민지랑 지훈이만 냉면 먹었어" → onlyEaters [{item: "냉면", itemIds: [n1], eaterIds: [민지, 지훈]}]
+- "나랑 지훈이만 술마시고 서연이만 라면 먹었어" → onlyDrinkers [준호, 지훈] + onlyEaters [{item: "라면", itemIds: [], eaterIds: [서연]}] (라면은 항목 목록에 없음)
 - "나는 술 안 마셨어" → 준호 exclude_category alcohol
 - "2차는 서연이 빼고" → 서연 only_round "1"
 - "지훈이는 늦게 왔어" → 규칙 없음, rejected [{reason: "unsupported_late", subject: ""}]
@@ -350,6 +366,18 @@ const RULES_RESPONSE_SCHEMA = {
       },
     },
     onlyDrinkers: { type: Type.ARRAY, items: { type: Type.STRING } },
+    onlyEaters: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          item: { type: Type.STRING },
+          itemIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+          eaterIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: ["item", "itemIds", "eaterIds"],
+      },
+    },
     rejected: {
       type: Type.ARRAY,
       items: {
@@ -362,7 +390,7 @@ const RULES_RESPONSE_SCHEMA = {
       },
     },
   },
-  required: ["rules", "onlyDrinkers", "rejected"],
+  required: ["rules", "onlyDrinkers", "onlyEaters", "rejected"],
 };
 
 export async function parseRules(input: {
