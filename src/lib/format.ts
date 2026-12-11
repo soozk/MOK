@@ -36,6 +36,26 @@ export function describeRule(rule: Rule, items: Item[]): string {
   }
 }
 
+/**
+ * 한 사람의 조건 태그 목록. compact(접힌 상태)이면 안 먹은 메뉴가 2개 이상일 때 "메뉴 3개 안 먹음" 하나로 줄이고,
+ * 1개면 "카페라떼 안 먹음"처럼 이름을 그대로 쓴다. 그 밖의 조건(술 안 마심, 2차만 등)은 그대로 함께 보여 준다.
+ * compact가 아니면(펼친 상태) 모두 하나씩 풀어서 돌려준다.
+ */
+export function describeRuleSet(rules: Rule[], items: Item[], compact: boolean): string[] {
+  const itemRules = rules.filter((r) => r.type === "exclude_item");
+  const out: string[] = [];
+  let summarized = false;
+  for (const r of rules) {
+    if (compact && r.type === "exclude_item" && itemRules.length >= 2) {
+      if (!summarized) out.push(`메뉴 ${itemRules.length}개 안 먹음`);
+      summarized = true;
+      continue;
+    }
+    out.push(describeRule(r, items));
+  }
+  return out;
+}
+
 export function ruleSentence(rule: Rule, participants: Participant[], items: Item[]): string {
   const name = participants.find((p) => p.id === rule.participantId)?.name ?? "?";
   switch (rule.type) {

@@ -643,6 +643,7 @@ function PeopleScreen() {
                 r.participantId === p.id &&
                 (r.type === "exclude_item" || (r.type === "exclude_category" && r.value !== "alcohol")),
             );
+            const extraItemRules = extra.filter((r) => r.type === "exclude_item");
             const pickerOpen = itemPickerFor === p.id;
             // 카페처럼 메뉴가 섞이는 영수증은 항목 빼기를 맨 앞에 둔다.
             const itemChip = (
@@ -741,18 +742,33 @@ function PeopleScreen() {
                 )}
                 {extra.length > 0 && (
                   <ul className="mt-2.5 flex flex-wrap gap-1.5">
-                    {extra.map((r) => (
-                      <li key={`${r.type}:${r.value}`}>
+                    {/* 안 먹은 메뉴가 2개 이상이면 "메뉴 3개 안 먹음" 한 칩으로 줄이고, 누르면 항목 빼기 목록이 열려 하나씩 고칠 수 있다. */}
+                    {extraItemRules.length >= 2 && (
+                      <li key="item-summary">
                         <button
                           type="button"
-                          onClick={() => setRules((rules) => rules.filter((x) => !sameRule(x, r)))}
+                          onClick={() => setItemPickerFor(pickerOpen ? null : p.id)}
+                          aria-expanded={pickerOpen}
                           className={`${CONTROL_CLASS.chip} bg-surface px-3 text-body`}
-                          aria-label={`${describeRule(r, draft.items)} 조건 지우기`}
                         >
-                          {describeRule(r, draft.items)} <XIcon size={14} />
+                          {`메뉴 ${extraItemRules.length}개 안 먹음`} <ChevronDown open={pickerOpen} />
                         </button>
                       </li>
-                    ))}
+                    )}
+                    {extra
+                      .filter((r) => extraItemRules.length < 2 || r.type !== "exclude_item")
+                      .map((r) => (
+                        <li key={`${r.type}:${r.value}`}>
+                          <button
+                            type="button"
+                            onClick={() => setRules((rules) => rules.filter((x) => !sameRule(x, r)))}
+                            className={`${CONTROL_CLASS.chip} bg-surface px-3 text-body`}
+                            aria-label={`${describeRule(r, draft.items)} 조건 지우기`}
+                          >
+                            {describeRule(r, draft.items)} <XIcon size={14} />
+                          </button>
+                        </li>
+                      ))}
                   </ul>
                 )}
               </li>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { PersonResult, RoundingOption, Rule, Item } from "@/lib/types";
 import { breakdownDisplay, signedWon } from "@/lib/breakdown-rows";
-import { describeRule, won } from "@/lib/format";
+import { describeRuleSet, won } from "@/lib/format";
 import { ChevronDown, MeBadge, OrganizerBadge } from "./ui";
 
 /** 사람별 금액 카드. 펼치면 어떤 항목을 몇 명이 나눴는지 근거를 보여준다. */
@@ -31,7 +31,9 @@ export function PersonCard({
   onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const tags = rules.filter((r) => r.participantId === person.participantId).map((r) => describeRule(r, items));
+  const mine = rules.filter((r) => r.participantId === person.participantId);
+  // 접혀 있으면 한 줄로 줄이고("메뉴 3개 안 먹음"), 펼치면 전부 줄바꿈해서 보여 준다.
+  const tags = describeRuleSet(mine, items, !open);
 
   return (
     <li className={`receipt rounded-sm px-5 ${highlight ? "ring-0" : ""}`}>
@@ -51,7 +53,7 @@ export function PersonCard({
             {person.isOrganizer && <OrganizerBadge />}
           </div>
           {tags.length > 0 && (
-            <p className="mt-0.5 truncate text-[length:var(--text-caption)] text-label">{tags.join(" · ")}</p>
+            <p className={`mt-0.5 text-[length:var(--text-caption)] text-label ${open ? "" : "truncate"}`}>{tags.join(" · ")}</p>
           )}
         </div>
         <span className={`amount ${highlight ? "text-[28px] text-brand" : "text-[length:var(--text-amount)]"}`}>{won(person.amount)}</span>
