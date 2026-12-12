@@ -36,7 +36,8 @@ function ResultScreen() {
   const toast = useToast();
   const router = useRouter();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
-  const [savingImage, setSavingImage] = useState(false); // 이미지 만드는 중(버튼 안 로딩)
+  const [savingImage, setSavingImage] = useState(false); // 스피너 표시(1초 넘게 걸릴 때만)
+  const [pressedImage, setPressedImage] = useState(false); // 누른 순간부터 눌림 상태(스피너가 뜨기 전에도)
   const savingRef = useRef(false);
   const viewed = useRef(false);
 
@@ -107,8 +108,13 @@ function ResultScreen() {
     if (savingRef.current) return; // 누른 순간부터 다시 눌러도 무시한다(스피너가 보이든 안 보이든 중복 클릭 방지)
     savingRef.current = true;
     track(EVENT.imageSaved, { is_sample: draft!.isSample });
-    // 0.3초 안에 끝나면 스피너를 보여 주지 않고, 넘어서 뜨면 최소 0.5초는 유지한다(깜빡임 방지)
+    setPressedImage(true); // 눌렀다는 것은 바로 보여 준다(눌림 색 + 비활성)
+    // 1초 안에 끝나면 스피너를 보여 주지 않고, 넘어서 뜨면 최소 0.5초는 유지한다(깜빡임 방지)
     const busy = startBusyIndicator(setSavingImage);
+    // 눌림 상태는 스피너가 꺼질 때(안 떴으면 작업이 끝날 때) 같이 풀린다
+    const finish = () => busy.finish().then(() => setPressedImage(false));
+    // 눌림 색이 화면에 먼저 그려진 뒤에 무거운 그리기를 시작한다(그리기가 화면을 먼저 멈추면 눌린 게 늦게 보인다)
+    await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     try {
       const blob = await renderResultImage({
         title,
@@ -118,7 +124,7 @@ function ResultScreen() {
         account: accountLine ? draft!.account : null,
         rounding: draft!.rounding,
       });
-      void busy.finish(); // 이미지가 다 만들어졌다. 공유·저장은 기다리지 않고 바로 진행한다(스피너는 최소 시간만 더 남는다)
+      void finish(); // 이미지가 다 만들어졌다. 공유·저장은 기다리지 않고 바로 진행한다(스피너는 최소 시간만 더 남는다)
       const file = new File([blob], `mok-${title}.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         try {
@@ -141,14 +147,14 @@ function ResultScreen() {
       a.download = file.name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      await busy.finish();
+      await finish();
       toast("이미지를 저장했어요");
     } catch {
-      await busy.finish(); // 실패 안내도 스피너가 꺼진 뒤에
+      await finish(); // 실패 안내도 스피너가 꺼진 뒤에
       toast("이미지를 만들지 못했어요");
     } finally {
       savingRef.current = false; // 공유 창이 닫힐 때까지 다시 시작하지 않는다
-      void busy.finish();
+      void finish();
     }
   }
 
@@ -271,7 +277,7 @@ function ResultScreen() {
             처음으로 돌아가기
           </Button>
         )}
-        <TextButton onClick={onSaveImage} disabled={!result.balanced} loading={savingImage} loadingLabel="이미지 만드는 중…">
+        <TextButton onClick={onSaveImage} disabled={!result.balanced} loading={savingImage} pressed={pressedImage} loadingLabel="이미지 만드는 중…">
           이미지로 저장하기
         </TextButton>
         {/* 스크린리더용 진행 안내(버튼 글자가 바뀌어도 읽히도록 항상 있는 영역의 내용만 바꾼다) */}

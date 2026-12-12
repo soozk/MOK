@@ -23,6 +23,7 @@ export function TextButton({
   tone = "assistive",
   className = "",
   loading = false,
+  pressed = false,
   loadingLabel,
   children,
   onClick,
@@ -33,17 +34,23 @@ export function TextButton({
   /** 버튼 안 로딩: 스피너 + loadingLabel로 바꾸고, 다시 눌려도 아무 일도 하지 않는다(중복 클릭 방지). 흐리게 하지 않는다(진행 중이지 막힌 게 아니다) */
   loading?: boolean;
   loadingLabel?: string;
+  /** 눌림 상태: 누른 순간부터 작업이 끝날 때까지 눌린 색으로 두고 다시 눌리지 않게 한다. 스피너(loading)는 오래 걸릴 때만 뜨므로, 그 전에도 눌렸다는 것을 바로 보여 준다 */
+  pressed?: boolean;
 }) {
   return (
     <button
       type="button"
       // 로딩 중에는 disabled 대신 aria-disabled로 둔다: 눌렀던 버튼에서 포커스가 사라지지 않게, 그리고 스크린리더가 "진행 중"으로 읽게(aria-busy)
       aria-busy={loading || undefined}
-      aria-disabled={loading || undefined}
-      onClick={loading ? undefined : onClick}
+      aria-disabled={loading || pressed || undefined}
+      onClick={loading || pressed ? undefined : onClick}
       className={`inline-flex min-h-11 min-w-11 items-center gap-1.5 px-2 text-[15px] font-semibold disabled:opacity-40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-ring rounded-control ${
-        tone === "primary" ? "text-brand" : tone === "inherit" ? "" : "text-label"
-      } ${align === "start" ? "justify-start" : "justify-center text-center"} ${loading ? "cursor-default" : ""} ${className}`}
+        tone === "primary"
+          ? loading || pressed ? "text-brand-strong" : "text-brand active:text-brand-strong"
+          : tone === "inherit"
+            ? loading || pressed ? "opacity-60" : "active:opacity-60"
+            : loading || pressed ? "text-ink" : "text-label active:text-ink"
+      } ${align === "start" ? "justify-start" : "justify-center text-center"} ${loading || pressed ? "cursor-default" : ""} ${className}`}
       {...props}
     >
       {loading ? (
