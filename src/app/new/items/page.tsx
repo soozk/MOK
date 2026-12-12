@@ -348,7 +348,7 @@ function ItemRow({
               {item.name || "이름 없는 항목"}
             </p>
             <p className="tnum mt-0.5 text-[13px] text-label">
-              {item.quantity > 1 && `${num(item.unitPrice)} × ${item.quantity} · `}
+              {item.quantity > 1 && `${won(item.unitPrice)} × ${item.quantity} · `}
               {tag}
             </p>
           </div>
