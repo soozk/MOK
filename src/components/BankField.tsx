@@ -2,9 +2,29 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { BANKS, MANUAL_BANK, isListedBank } from "@/lib/banks";
-import { TextButton, inputClass } from "@/components/ui";
+import { ChevronDown, TextButton, inputClass } from "@/components/ui";
 
 const OPTIONS: string[] = [...BANKS, MANUAL_BANK];
+
+/** 목록 한 칸 높이(44)와 보여 줄 최대 높이(5.5칸), 이보다 좁으면 위로 펼친다 */
+const ROW = 44;
+const LIST_MAX = 240;
+const LIST_MIN = ROW * 3;
+const GAP = 8;
+
+/**
+ * 목록이 하단 고정 버튼(BottomCTA)을 덮지 않게 자리를 정한다.
+ * 입력칸 아래 남은 자리(고정 버튼 위까지)가 3칸보다 좁고 위쪽이 더 넓으면 위로 펼치고, 높이는 남은 자리에 맞춘다.
+ */
+function placeList(trigger: HTMLElement): { above: boolean; maxHeight: number } {
+  const r = trigger.getBoundingClientRect();
+  const cta = document.querySelector("[data-bottom-cta]")?.getBoundingClientRect().top ?? window.innerHeight;
+  const below = cta - r.bottom - GAP;
+  const above = r.top - GAP;
+  const placeAbove = below < LIST_MIN && above > below;
+  const room = placeAbove ? above : below;
+  return { above: placeAbove, maxHeight: Math.floor(Math.max(ROW * 2, Math.min(LIST_MAX, room))) };
+}
 
 /**
  * 은행 입력칸. 누르면 입력칸 바로 아래에 목록이 펼쳐지고(5~6개 높이, 안에서 스크롤), 목록에 없으면 맨 끝 "직접 입력"으로 직접 쓴다.
@@ -16,6 +36,7 @@ export function BankField({ value, onChange }: { value: string; onChange: (bank:
   // 목록에 없는 이름이 이미 들어 있으면 직접 입력 상태로 시작한다.
   const [manual, setManual] = useState(value !== "" && !isListedBank(value));
   const [active, setActive] = useState(0);
+  const [place, setPlace] = useState({ above: false, maxHeight: LIST_MAX });
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const listId = useId();
@@ -32,6 +53,7 @@ export function BankField({ value, onChange }: { value: string; onChange: (bank:
   const openList = () => {
     const i = OPTIONS.indexOf(manual ? MANUAL_BANK : value);
     setActive(i >= 0 ? i : 0);
+    if (trigger.current) setPlace(placeList(trigger.current));
     setOpen(true);
   };
 
@@ -43,6 +65,18 @@ export function BankField({ value, onChange }: { value: string; onChange: (bank:
     };
     document.addEventListener("pointerdown", onDown);
     return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  // 열려 있는 동안 화면이 스크롤되거나 크기가 바뀌면 자리를 다시 정한다.
+  useEffect(() => {
+    if (!open) return;
+    const update = () => trigger.current && setPlace(placeList(trigger.current));
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
   }, [open]);
 
   // 열릴 때 목록이 화면 밖으로 잘리지 않게 하고, 키보드로 움직인 항목이 보이게 한다.
@@ -137,21 +171,8 @@ export function BankField({ value, onChange }: { value: string; onChange: (bank:
         onKeyDown={onKeyDown}
         className={`${inputClass} flex items-center justify-between text-left`}
       >
-        <span className={value ? "text-ink" : "text-gray-400"}>{value || "은행 선택"}</span>
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={`shrink-0 text-label transition-transform ${open ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <span className={value ? "text-ink" : "text-label"}>{value || "은행 선택"}</span>
+        <ChevronDown open={open} className="text-label" />
       </button>
 
       {open && (
@@ -159,8 +180,11 @@ export function BankField({ value, onChange }: { value: string; onChange: (bank:
           id={listId}
           role="listbox"
           aria-label="은행"
-          // 한 칸 44px, 5.5칸 높이만 보여 줘서 더 있다는 걸 알 수 있게 하고 안에서 스크롤한다.
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-line bg-white py-1 shadow-lg"
+          // 한 칸 44px, 5.5칸 높이만 보여 줘서 더 있다는 걸 알 수 있게 하고 안에서 스크롤한다. 높이·방향은 placeList가 정한다.
+          style={{ maxHeight: place.maxHeight }}
+          className={`absolute inset-x-0 z-30 overflow-y-auto rounded-surface border border-line-soft bg-paper py-1 shadow-surface ${
+            place.above ? "bottom-full mb-1" : "top-full mt-1"
+          }`}
         >
           {OPTIONS.map((bank, i) => {
             const selected = bank === MANUAL_BANK ? manual : bank === value;
@@ -175,7 +199,7 @@ export function BankField({ value, onChange }: { value: string; onChange: (bank:
                 onClick={() => pick(bank)}
                 onMouseEnter={() => setActive(i)}
                 className={`flex min-h-11 cursor-pointer items-center px-3.5 text-[15px] ${
-                  selected ? "font-semibold text-brand-strong" : "text-ink"
+                  selected ? "font-semibold text-brand" : "text-ink"
                 } ${i === active ? "bg-brand-soft" : ""}`}
               >
                 {bank}

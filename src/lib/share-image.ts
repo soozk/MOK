@@ -219,7 +219,7 @@ function layout(
     for (const p of placed) {
       const cy = y + p.line * (lineH + lineGap) + lineH / 2;
       if (draw) {
-        ctx.fillStyle = p.kind === "organizer" ? t.color.brandSoft : "#ffffff";
+        ctx.fillStyle = p.kind === "organizer" ? t.color.brandSoft : t.color.paper;
         ctx.beginPath();
         ctx.roundRect(p.x, cy - chipH / 2, p.w, chipH, u(6));
         ctx.fill();
@@ -293,7 +293,7 @@ function layout(
     ctx.fillStyle = t.color.surface;
     ctx.fill();
     // 배경은 흰색 (카드보다 더 뒤)
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = t.color.paper;
     ctx.fillRect(0, 0, WIDTH, cardBottom + margin);
     ctx.restore();
   }
