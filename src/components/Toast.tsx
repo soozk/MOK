@@ -18,11 +18,13 @@ const ToastContext = createContext<(message: string, action?: ToastAction) => vo
 
 /**
  * 알림 자리: 하단 고정 버튼(BottomCTA가 높이를 --cta-height로 알려 준다) 위 12px.
- * 고정 버튼이 없는 화면은 화면 아래 여백(16px + 안전 영역) 기준. 좌우는 콘텐츠 컬럼(최대 480) 안에 들어오게 폭을 제한한다.
+ * 고정 버튼이 없는 화면은 화면 아래 여백(12px + 안전 영역) 기준.
+ * 폭·좌우 위치는 하단 고정 버튼(BottomCTA: 최대 480 컬럼, 좌우 20)과 같다 = 최대 440, 화면이 좁으면 좌우 20.
+ * 좌우 위치는 %(고정 요소는 스크롤바를 뺀 화면 기준)로, 폭의 100vw는 화면이 480보다 좁을 때만 값이 정해져(그때는 스크롤바가 없다) BottomCTA의 inset-x-0과 같은 위치가 된다.
  */
 const OFFSET = "calc(var(--cta-height, 0px) + 12px + env(safe-area-inset-bottom, 0px))";
-const SIDE = "max(16px, calc((100vw - 448px) / 2))"; // 콘텐츠 컬럼(최대 480, 좌우 16) 안쪽 끝
-const TOASTER_STYLE = { "--width": "min(448px, calc(100vw - 32px))" } as CSSProperties;
+const SIDE = "max(20px, calc((100% - 440px) / 2))";
+const TOASTER_STYLE = { "--width": "min(440px, calc(100vw - 40px))" } as CSSProperties;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, action?: ToastAction) => {

@@ -1,8 +1,10 @@
 import { cn } from "@/lib/utils";
 
 /**
- * 스낵바(알림 + 되돌리기 같은 동작). 어두운 배경, 라운드 12, 글자는 흰색 15px·600.
- * 동작 글자는 흰색 15px·600 텍스트 버튼(밑줄 없음, 몽타주 스낵바는 동작도 흰색). 눌러야 하는 영역은 44px 이상.
+ * 스낵바(알림 + 되돌리기 같은 동작). 몬타주 스낵바 값(docs/design-tokens-montage.md 8)을 따른다:
+ * 라운드 12, 좌우 16·위아래 11, 최소 높이 54, 메시지 15px·600 흰색 88%(줄높이 1.467, 최대 2줄), 글자~액션 간격 12,
+ * 액션은 흰색 15px·600 텍스트 버튼(밑줄 없음, 높이 32, 최소 너비 40, 눌림 배경 라운드 10)이고 눌리는 영역은 44를 맞춘다.
+ * 배경은 불투명(입력 폼 위에 떠도 뒤 글자가 비치지 않게). 위치·폭은 여기서 정하지 않고 Toaster(Toast.tsx)가 정한다.
  */
 export function Snackbar({
   message,
@@ -16,18 +18,17 @@ export function Snackbar({
   return (
     <div
       className={cn(
-        "animate-toast pointer-events-auto flex w-full items-center gap-1 rounded-control bg-snackbar py-1 pl-4 text-[15px] font-semibold text-on-brand",
-        action ? "pr-1.5" : "pr-4",
+        "animate-toast pointer-events-auto flex min-h-[54px] w-full items-center gap-3 rounded-control bg-snackbar px-4 py-[11px] text-[15px] leading-[1.467] font-semibold text-on-brand/88",
         className,
       )}
     >
-      <span className="min-w-0 truncate py-1.5">{message}</span>
+      <span className="line-clamp-2 min-w-0 flex-1 break-keep">{message}</span>
       {action && (
         <button
           type="button"
           aria-label={action.ariaLabel}
           onClick={action.onClick}
-          className="min-h-11 shrink-0 rounded-control px-3 font-semibold text-on-brand active:bg-on-brand/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-on-brand/30"
+          className="relative -mr-2 flex h-8 min-w-10 shrink-0 items-center justify-center rounded-chip px-2 font-semibold text-on-brand after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] active:bg-on-brand/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-on-brand/30"
         >
           {action.label}
         </button>
