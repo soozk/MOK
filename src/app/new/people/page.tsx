@@ -19,6 +19,7 @@ import { useDraft } from "@/lib/draft-store";
 import { peopleStepRedirect } from "@/lib/flow-guard";
 import { calculate, roundsOf } from "@/lib/calc";
 import { describeRejected, describeRule, newId, won } from "@/lib/format";
+import { addPeople, nlReadiness, visibleParticipants } from "@/lib/people-entry";
 import { groupLines, type RuleGroup } from "@/lib/eating-groups";
 import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
@@ -94,7 +95,8 @@ function PeopleScreen() {
 
   const names = draft.participants.map((p) => p.name.trim());
   const duplicates = new Set(names.filter((n, i) => n && names.indexOf(n) !== i));
-  const hasEmpty = names.some((n) => !n);
+  const nl = nlReadiness(draft.participants);
+  const shown = visibleParticipants(draft.participants);
   const hasRound2 = roundsOf(draft.items).includes(2);
   const hasAlcohol = draft.items.some((i) => i.category === "alcohol");
   const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
@@ -133,27 +135,17 @@ function PeopleScreen() {
   /* ---------- 참석자 ---------- */
 
   function add() {
-    // "서정, 예은 소정" 처럼 여러 명을 한 번에 넣을 수 있다.
-    const incoming = name
-      .split(/[,\s]+/)
-      .map((n) => n.trim())
-      .filter(Boolean);
-    if (incoming.length === 0) return;
-    const existing = new Set(names);
-    const dup = incoming.find((n) => existing.has(n));
-    if (dup) {
-      setNameError(`'${dup}'은(는) 이미 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: ${dup}A)`);
+    // "서정, 예은 소정" 처럼 여러 명을 한 번에 넣을 수 있다. 내 이름이 비어 있어도 추가된다(입력 순서 제한 없음).
+    const res = addPeople(draft!.participants, name, newId);
+    if (!res.ok) {
+      if (res.reason === "duplicate") setNameError(`'${res.name}'은(는) 이미 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: ${res.name}A)`);
       return;
     }
-    const added = incoming.slice(0, 50);
-    update((d) => ({
-      ...d,
-      participants: [...d.participants, ...added.map((n) => ({ id: newId(), name: n.slice(0, 20) }))],
-    }));
+    update((d) => ({ ...d, participants: res.participants }));
     // 이름은 보내지 않고 인원 수만 보낸다.
     track(EVENT.participantsAdded, {
-      added_count: added.length,
-      participant_count: draft!.participants.length + added.length,
+      added_count: res.added,
+      participant_count: res.participants.length,
     });
     setName("");
     setNameError(null);
@@ -374,7 +366,7 @@ function PeopleScreen() {
         step={2}
         backHref="/new/items"
         title="누가 함께했나요?"
-        description="내 이름(총무)을 먼저 넣고, 함께한 사람을 추가해 주세요"
+        description="내 이름(총무)과 함께한 사람을 넣어 주세요"
       />
 
       {/* 1. 내 이름(총무). 조건 카드에서는 이름을 고치지 않고 여기서만 입력한다. */}
@@ -394,8 +386,7 @@ function PeopleScreen() {
             autoComplete="off"
             onChange={(e) => {
               const value = e.target.value;
-              // 넣었던 이름을 지웠을 때만 안내를 띄우고, 이름이 생기면 다시 숨긴다.
-              if (!value.trim() && draft.participants[0].name.trim()) setNameNudge(true);
+              // 내 이름은 "결과 보기"를 누를 때만 필수로 확인한다. 이름이 생기면 그때 띄운 안내는 숨긴다.
               if (value.trim()) setNameNudge(false);
               rename(draft.participants[0].id, value);
             }}
@@ -426,7 +417,7 @@ function PeopleScreen() {
             id="name"
             ref={inputRef}
             className={inputClass}
-            placeholder="예: 서정, 예은, 소정"
+            placeholder="함께한 사람 이름을 입력해 주세요"
             aria-describedby="name-hint"
             value={name}
             enterKeyHint="done"
@@ -442,7 +433,7 @@ function PeopleScreen() {
         </form>
         {/* placeholder는 입력하면 사라지므로, 쉼표 안내는 입력 중에도 보이는 줄로 둔다 */}
         <p id="name-hint" className="mt-2 text-[length:var(--text-caption)] text-label">
-          쉼표로 여러 명을 한 번에 입력할 수 있어요
+          쉼표로 여러 명을 한 번에 입력할 수 있어요 (예: 서정, 예은)
         </p>
         {nameError && (
           <div className="mt-3">
@@ -472,14 +463,12 @@ function PeopleScreen() {
             className="block w-full resize-none rounded-control bg-transparent px-4 pt-3 text-[16px] text-ink placeholder:text-hint focus:outline-none"
           />
           <div className="flex justify-end p-2">
-            <Button size="action" onClick={interpret} disabled={!text.trim() || loading || hasEmpty}>
+            <Button size="action" onClick={interpret} disabled={!text.trim() || loading || !nl.ready}>
               {loading ? "적용하는 중…" : "적용하기"}
             </Button>
           </div>
         </div>
-        {hasEmpty && (
-          <p className="mt-2 text-[13px] text-label">참석자 이름을 모두 넣으면 말로 설명할 수 있어요</p>
-        )}
+        {nl.hint && <p className="mt-2 text-[13px] text-label">{nl.hint}</p>}
 
         {loading && (
           <div className="mt-3 flex flex-col gap-2" aria-busy="true">
@@ -563,11 +552,11 @@ function PeopleScreen() {
       </section>
 
       {/* 4. 참석자별 조건 카드: 내 이름(총무)을 넣으면 총무 카드부터 나타난다. */}
-      {!nameMissing && (
+      {shown.length > 0 && (
       <section aria-label="참석자 목록">
         <p className="mt-6 mb-3 text-[13px] text-label">
           <span className="font-medium">
-            참석자 <span className="tnum text-brand">{draft.participants.length}</span>명
+            참석자 <span className="tnum text-brand">{shown.length}</span>명
           </span>{" "}
           · 예외가 있으면 조건을 눌러 주세요
         </p>
@@ -591,13 +580,13 @@ function PeopleScreen() {
         {mode === "by_menu" && (
           <ul className="flex flex-col gap-3">
             {draft.items.map((it, idx) => {
-              const st = menuState(it, draft.participants, draft.rules);
+              const st = menuState(it, shown, draft.rules);
               // 메뉴가 많지 않으면 카드를 접지 않고 칩을 처음부터 보여 준다(누르는 단계 줄이기). 많으면 접힌 카드.
               const open = expandAll || openMenuId === it.id;
               const showRound = hasRound2 && (idx === 0 || draft.items[idx - 1].round !== it.round);
               const blockedByLabel = new Map<string, string[]>();
               for (const b of st.blocked) {
-                const nm = draft.participants.find((p) => p.id === b.id)?.name.trim() || "?";
+                const nm = shown.find((p) => p.id === b.id)?.name.trim() || "?";
                 blockedByLabel.set(b.label, [...(blockedByLabel.get(b.label) ?? []), nm]);
               }
               const head = (
@@ -633,7 +622,7 @@ function PeopleScreen() {
                           <Chip selected={st.selectedIds.length === 0} onClick={() => pickEveryone(it.id)}>
                             전원
                           </Chip>
-                          {draft.participants.map((p) => {
+                          {shown.map((p) => {
                             const isBlocked = st.blocked.some((b) => b.id === p.id);
                             return (
                               <Chip
@@ -662,7 +651,8 @@ function PeopleScreen() {
         )}
         {mode === "by_person" && (
         <ul className="flex flex-col gap-3">
-          {draft.participants.map((p, i) => {
+          {shown.map((p) => {
+            const i = draft.participants.indexOf(p); // 몇 번째 참석자인지(총무는 0)
             const dup = duplicates.has(p.name.trim());
             // 칩으로 표현되지 않는 조건(안 먹은 메뉴, 술 외 카테고리 제외)은 지울 수 있는 태그로 보여준다.
             const extra = draft.rules.filter(
