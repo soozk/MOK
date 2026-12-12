@@ -76,6 +76,40 @@
 - 12/11 이후에만 있는 이벤트(`rules_preview_*`, `rules_input_retried`, `eating_mode_changed`, `sample_to_real_clicked`)와 12/13 이후의 새 이벤트(`items_confirmed`, `receipt_diff_*`)는 1차 데이터가 없어 비교할 수 없습니다.
 - 1차 데이터는 `ut_round`가 없습니다. 1차 참여자와 개발 테스트를 분리하려면 날짜(12/3~12/10)와 사용자 목록으로 가려야 합니다.
 
+## 2차 UT 차트 (Amplitude)
+
+대시보드: [MOK 2차 UT vs 1차 UT](https://app.amplitude.com/analytics/tiny-bread-979186/dashboard/p0yu0v75) (프로젝트 912689, 시간대 Asia/Seoul). 한 줄에 **왼쪽 2차, 오른쪽 1차**를 같은 정의로 나란히 둡니다. 차트는 개인 공간에 있고 공유는 하지 않았습니다.
+
+**필터 (모든 차트)**
+- 2차: `ut_round = 2` AND `is_tester ≠ True`, 2026-12-13(KST) 이후. 사용자 속성 이름은 차트 정의에서 `gp:ut_round`, `gp:is_tester`입니다. 값은 문자열이라 `"2"`, `"True"`입니다.
+- 1차: `ut_round` 없음 AND `is_tester ≠ True`, 12/3~12/10(KST). 1차에는 `ut_round`가 없어 개발 테스트가 섞였을 수 있습니다(날짜로만 구분).
+- `is_tester ≠ True`는 값이 비어 있는 사용자도 포함합니다(= 테스터 표시가 없는 모든 사람).
+
+**필터 검증 (2026-12-13, 시크릿 창에서 `?ut=2&tester=1`로 샘플 흐름 한 바퀴)**
+
+| 조건 | 이벤트 수 |
+| --- | --- |
+| `ut_round = 2` 만 | 77 |
+| `is_tester = True` 만 (위 77 + `?tester=1`만 붙여 들어간 기기 35) | 112 |
+| **차트 필터** `ut_round = 2` AND `is_tester ≠ True` | **0** |
+
+내 기록이 필터에서 빠지는 것을 확인했습니다. 그래서 지금 2차 차트는 모두 0이고, 참여자가 들어오면 채워집니다. 2차 차트가 0인 것은 정상입니다(정의 오류 아님). 속성 `ut_round`·`is_tester`와 새 이벤트 3개(`items_confirmed`, `receipt_diff_shown`, `receipt_diff_acked`)가 Amplitude에 들어오는 것도 확인했습니다. 1차 차트는 실제 숫자가 나옵니다(예: 퍼널 A 16 → 11 → 7 → 6).
+
+| 차트 (2차 / 1차) | 보는 법 | 1차와 비교 |
+| --- | --- | --- |
+| 퍼널 A: 샘플 체험 → 결과 → 공유<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/uqvd0lbr) · [1차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/1s2cq9ru) | 샘플 시작 → `result_viewed` → `share_clicked` → `share_completed`(1일 안). 단계별 전환율과 어디서 빠지는지 | 가능(같은 정의) |
+| 퍼널 B: 영수증 사진 → 인식 → 결과 → 공유<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/jseis9dw) · [1차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/76yftwaz) | `receipt_upload_started` → `receipt_parse_succeeded` → 결과 → 공유 | 가능(같은 정의) |
+| 신뢰 질문 답변<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/1oohv1rd) · [1차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/ksqgj0uc) | `result_trust_rated` 사용자 수를 `is_sample`·`answer`(yes/unsure)·`reason`으로 나눔 | 가능. 단 `is_sample`은 12/5부터라 1차 12/3~12/4는 (none) |
+| 말로 설명하기<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/dpclv51s) · [1차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/xlw372fm) | 적용(`condition_applied`)·실패(`natural_language_parse_failed`)·미리보기(`rules_preview_viewed`)·다시 시도(`rules_input_retried`). 재시도율 = 다시 시도 ÷ 미리보기 | 적용·실패만 가능. 미리보기·다시 시도는 12/11 이후 이벤트라 1차는 0(정상). `condition_applied`에는 칩 적용도 섞여 있어 말로 설명하기만 보려면 `method`로 나눠야 함. `is_sample`은 1차 전체에 없음 |
+| 영수증 인식<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/nn5eimm0) · [1차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/3h9mr5oa) | 업로드·성공·실패 건수. 2차는 성공을 `duration_range`(under_5s/5_10s/10_20s/over_20s), 실패를 `reason`으로 나눔 | 건수는 가능. `duration_range`는 12/13부터라 1차에 없음 |
+| 샘플 → 실제 영수증 전환<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/id073a3c) · — | 샘플 시작 → 결과 → `sample_to_real_clicked` → `receipt_upload_started` | 불가(2차 전용). `sample_to_real_clicked`가 12/11부터 |
+| 항목 확인·합계 차이 상자<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/etk9hotw) · — | `items_confirmed`·`receipt_diff_shown`·`receipt_diff_acked`·`item_edited`를 `is_sample`로 나눔. 확인 비율 = diff_acked ÷ diff_shown | 불가(2차 전용). 앞의 3개는 12/13부터. `item_edited`만 1차에도 있음. 수정·삭제·추가 개수 평균은 `items_confirmed`의 `edited_count`·`deleted_count`·`added_count`(차트 설명 참고) |
+
+**읽을 때 주의**
+- 퍼널은 사용자 기준, 1일 안에 이어진 경우만 셉니다. 값이 작아서(1차도 사용자 10~20명) 비율보다 실제 사람 수를 같이 봅니다.
+- 2차 차트의 날짜는 12/13 이후로 고정되어 있어, 참여자가 늘면 차트의 날짜 범위가 "12/13부터 지금까지"인지 확인하세요.
+- 1차와 `is_sample`로 나눠 비교할 수 없는 항목은 위 "1차 UT 데이터와 비교할 때의 한계" 절과 각 차트 설명에 적혀 있습니다.
+
 ## 자동 수집 이벤트 (Amplitude SDK)
 
 | 이벤트 이름 | 언제 보내나 | 이 숫자로 판단할 것 |
@@ -118,6 +152,7 @@
 | 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
 | 2026-12-04 | `formInteractions` 자동 수집을 꺼서 `[Amplitude] Form Started` / `Form Submitted`가 더 이상 들어오지 않음 (`[Amplitude] Element Changed`·`Element Clicked`는 `elementInteractions`가 꺼져 있으므로 새로 들어오지 않아야 함) |
 | 2026-12-05 | `rounding_changed`, `breakdown_opened`, `result_trust_rated`에 `is_sample` 추가. 이 날짜 이전 데이터에는 이 속성이 없어 샘플/실제 구분이 안 됨 (`result_viewed`는 원래 있음) |
+| 2026-12-13 | 2차 UT 차트 대시보드 추가(문서 "2차 UT 차트" 절) |
 | 2026-12-13 | 2차 UT 준비: `items_confirmed`, `receipt_diff_shown`, `receipt_diff_acked` 추가. `receipt_parse_succeeded`에 `merged_line_count`·`duration_range`, `receipt_parse_failed`에 `duration_range`, `rules_preview_viewed`에 `zero_amount_only` 추가. 사용자 속성 `ut_round`(`?ut=2`), `is_tester`(`?tester=1`) 추가. `item_count`는 옵션 줄 합친 뒤의 개수로 의미가 바뀜(12/13 `f7b84be`) |
 
 ## 읽을 때 주의할 점
