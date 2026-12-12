@@ -16,7 +16,7 @@ export function Snackbar({
   return (
     <div
       className={cn(
-        "animate-toast pointer-events-auto flex w-fit max-w-[calc(100vw-32px)] items-center gap-1 rounded-control bg-snackbar py-1 pl-4 text-[15px] font-semibold text-on-brand",
+        "animate-toast pointer-events-auto mx-auto flex w-fit max-w-[calc(100vw-32px)] items-center gap-1 rounded-control bg-snackbar py-1 pl-4 text-[15px] font-semibold text-on-brand",
         action ? "pr-1.5" : "pr-4",
         className,
       )}
