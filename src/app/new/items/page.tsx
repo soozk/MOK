@@ -159,8 +159,9 @@ function ItemsScreen() {
               {!acked && (
                 <>
                   <p className="tnum mt-1">
-                    영수증 합계 {won(m.receiptTotal)} · 지금 {hasRound2 ? `${m.round}차 ` : ""}총 금액 {won(m.sum)}. 빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요.
+                    영수증 합계 {won(m.receiptTotal)} · 지금 {hasRound2 ? `${m.round}차 ` : ""}총 금액 {won(m.sum)}
                   </p>
+                  <p className="mt-1">빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요</p>
                   <Button
                     size="action"
                     variant="outlineError"
@@ -276,7 +277,12 @@ function ItemsScreen() {
       <BottomCTA>
         {invalid && <p className="text-center text-[13px] text-error-text">이름이 빈 항목이 있어요</p>}
         {!invalid && draft.items.length > 0 && total <= 0 && (
-          <p className="text-center text-[13px] text-error-text">총 금액이 0원이에요 · 항목 금액을 넣어 주세요</p>
+          <div className="mb-3">
+            <Alert>
+              <p className="font-bold">총 금액이 0원이에요</p>
+              <p className="mt-1">항목 금액을 넣어 주세요</p>
+            </Alert>
+          </div>
         )}
         <Button
           disabled={!itemsAreReady(draft)}

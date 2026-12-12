@@ -24,7 +24,7 @@ import { groupLines, type RuleGroup } from "@/lib/eating-groups";
 import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
 import { addRule, replaceNlRules, sameRule } from "@/lib/nl-rules";
-import { nextBlocker } from "@/lib/next-blocker";
+import { DUPLICATE_NAME_NOTICE, nextBlocker } from "@/lib/next-blocker";
 import { MENU_EXPAND_LIMIT, menuState, nlPlaceholder, selectEveryone, toggleEater } from "@/lib/menu-picker";
 import type { Rule } from "@/lib/types";
 
@@ -312,20 +312,22 @@ function PeopleScreen() {
     router.push("/new/result");
   }
 
-  const blocker = nextBlocker({
-    participants: draft.participants,
-    items: draft.items,
-    result,
-    hasAlcoholExclusion: draft.rules.some((r) => r.type === "exclude_category" && r.value === "alcohol"),
-  });
-  const canNext = blocker === null;
-
   // 사람별 / 메뉴별 보기. 두 보기는 같은 exclude_item 규칙을 보여 주는 방식만 다르다. 항목이 하나뿐이면 고를 필요가 없다.
   const defaultMode = draft.receiptType === "cafe" ? "by_menu" : "by_person";
   const canPickMode = draft.items.length >= 2;
   const mode = canPickMode ? (modeChoice ?? defaultMode) : "by_person";
   const receiptKind = draft.receiptType === "cafe" ? "cafe" : "general";
   const expandAll = draft.items.length <= MENU_EXPAND_LIMIT;
+
+  const blocker = nextBlocker({
+    participants: draft.participants,
+    items: draft.items,
+    result,
+    hasAlcoholExclusion: draft.rules.some((r) => r.type === "exclude_category" && r.value === "alcohol"),
+    rules: draft.rules,
+    mode,
+  });
+  const canNext = blocker === null;
 
   function changeMode(next: "by_person" | "by_menu") {
     if (next === mode) return;
@@ -571,7 +573,7 @@ function PeopleScreen() {
             />
           </div>
         )}
-        {mode === "by_menu" && expandAll && <p className="mb-2 text-[13px] text-label">메뉴마다 먹은 사람을 눌러 주세요 · 기본은 전원이에요</p>}
+        {mode === "by_menu" && expandAll && <p className="mb-2 text-[13px] text-label">메뉴마다 먹은 사람을 눌러 주세요 (기본은 전원)</p>}
         {mode === "by_menu" && (
           <ul className="flex flex-col gap-3">
             {draft.items.map((it, idx) => {
@@ -790,7 +792,10 @@ function PeopleScreen() {
         )}
         {duplicates.size > 0 && (
           <div className="mt-3">
-            <Alert>같은 이름이 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: 서정A, 서정B)</Alert>
+            <Alert>
+              <p className="font-bold">{DUPLICATE_NAME_NOTICE.text}</p>
+              <p className="mt-1">{DUPLICATE_NAME_NOTICE.hint}</p>
+            </Alert>
           </div>
         )}
       </section>

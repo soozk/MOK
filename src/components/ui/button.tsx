@@ -10,8 +10,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-brand text-on-brand active:bg-brand-strong",
-        /** Outlined Primary: 흰 배경 + 메인색 글자 + 메인색 테두리(보조 강조: 항목 "완료", "계좌번호 복사하기"). 연한 배경만 있는 버튼은 만들지 않는다(선택 상태와 헷갈린다) */
-        outline: "border border-brand bg-paper text-brand active:bg-brand-soft",
+        /** Outlined Primary: 흰 배경 + 메인색 글자 + 회색 테두리 16%(몬타주 Outlined Primary 값. 메인색 테두리는 입력칸 포커스와 비슷해 보인다)(보조 강조: 항목 "완료", "계좌번호 복사하기"). 연한 배경만 있는 버튼은 만들지 않는다(선택 상태와 헷갈린다) */
+        outline: "border border-line bg-paper text-brand active:bg-brand-soft",
         /** Outlined Assistive: 흰 배경 + 테두리 16% (일반 버튼) */
         ghost: "border border-line bg-paper text-ink active:bg-line-soft",
         /** 색 상자(빨간 안내 상자) 안의 Outlined: 배경 투명 + 테두리·글자는 상자 글자색(테두리 28%). 높이·글자 크기는 size가 정한다 */
