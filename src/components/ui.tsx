@@ -11,7 +11,7 @@ export { Button } from "@/components/ui/button";
 export { Chip } from "@/components/ui/chip";
 export { inputClass } from "@/components/ui/input";
 export { SegmentedControl } from "@/components/ui/segmented-control";
-export { CameraIcon, CheckIcon, ChevronDown, ChevronLeft, EditIcon, ImageIcon, PlusIcon, WarnIcon, XIcon } from "@/components/icons";
+export { CameraIcon, CheckIcon, ChevronDown, ChevronLeft, EditIcon, ImageIcon, PlusIcon, WarnIcon, XIcon, XIconLg } from "@/components/icons";
 
 /**
  * 눈에 덜 띄는 텍스트 버튼 (회색 글자 + 밑줄). 글자는 작아도 누르는 영역은 44px 이상.
@@ -61,11 +61,18 @@ export function BottomCTA({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const update = () => setHeight(el.offsetHeight);
+    const root = document.documentElement;
+    const update = () => {
+      setHeight(el.offsetHeight);
+      root.style.setProperty("--cta-height", `${el.offsetHeight}px`); // 알림(Toast)이 고정 버튼 위에 뜨게
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--cta-height");
+    };
   }, []);
   return (
     <>

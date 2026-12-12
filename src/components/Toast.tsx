@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, type ReactNode } from "react";
+import { useCallback, type CSSProperties, type ReactNode } from "react";
 import { createContext, useContext } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
@@ -16,8 +16,13 @@ export interface ToastAction {
 
 const ToastContext = createContext<(message: string, action?: ToastAction) => void>(() => {});
 
-/** 화면 아래 고정 버튼 영역 위에 뜨게 하는 간격 (ui.tsx BottomCTA 위) */
-const OFFSET = { bottom: 128, left: 16, right: 16 };
+/**
+ * 알림 자리: 하단 고정 버튼(BottomCTA가 높이를 --cta-height로 알려 준다) 위 12px.
+ * 고정 버튼이 없는 화면은 화면 아래 여백(16px + 안전 영역) 기준. 좌우는 콘텐츠 컬럼(최대 480) 안에 들어오게 폭을 제한한다.
+ */
+const OFFSET = "calc(var(--cta-height, 0px) + 12px + env(safe-area-inset-bottom, 0px))";
+const SIDE = "max(16px, calc((100vw - 448px) / 2))"; // 콘텐츠 컬럼(최대 480, 좌우 16) 안쪽 끝
+const TOASTER_STYLE = { "--width": "min(448px, calc(100vw - 32px))" } as CSSProperties;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, action?: ToastAction) => {
@@ -45,7 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <Toaster position="bottom-center" offset={OFFSET} mobileOffset={OFFSET} visibleToasts={1} />
+      <Toaster position="bottom-center" offset={{ bottom: OFFSET, left: SIDE, right: SIDE }} mobileOffset={{ bottom: OFFSET, left: SIDE, right: SIDE }} visibleToasts={1} style={TOASTER_STYLE} toastOptions={{ style: { width: "var(--width)" } }} />
     </ToastContext.Provider>
   );
 }

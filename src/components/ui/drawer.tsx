@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
+import { XIconLg } from "@/components/icons"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 function Drawer({
@@ -142,17 +143,34 @@ export function BottomSheet({
   title,
   children,
   className,
+  showClose = false,
 }: {
   open: boolean
   onClose: () => void
   title: React.ReactNode
+  /** 제목 줄 오른쪽에 × 닫기 버튼(24, 눌리는 영역 44)을 둔다 */
+  showClose?: boolean
   children: React.ReactNode
   className?: string
 }) {
   return (
     <Drawer open={open} onOpenChange={(o) => !o && onClose()}>
       <DrawerContent aria-describedby={undefined} className={className}>
-        <DrawerTitle>{title}</DrawerTitle>
+        {showClose ? (
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <DrawerTitle className="mb-0">{title}</DrawerTitle>
+            <button
+              type="button"
+              aria-label="닫기"
+              onClick={onClose}
+              className="-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-control text-ink outline-none active:bg-line-soft focus-visible:ring-4 focus-visible:ring-brand-ring"
+            >
+              <XIconLg />
+            </button>
+          </div>
+        ) : (
+          <DrawerTitle>{title}</DrawerTitle>
+        )}
         {children}
       </DrawerContent>
     </Drawer>
