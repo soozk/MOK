@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BottomCTA, Button, Check, Label, SegmentedControl, StepHeader, TextButton, XIcon, inputClass } from "@/components/ui";
 import { BankField } from "@/components/BankField";
@@ -12,7 +12,7 @@ import { useDraft } from "@/lib/draft-store";
 import { resultStepRedirect } from "@/lib/flow-guard";
 import { calculate, roundsOf } from "@/lib/calc";
 import { roundingExplanation, won } from "@/lib/format";
-import { copyText, shareNative } from "@/lib/clipboard";
+import { canShareLink, copyText, shareNative } from "@/lib/clipboard";
 import { renderResultImage } from "@/lib/share-image";
 import { startBusyIndicator } from "@/lib/busy-indicator";
 import { chooseSaveRoute, downloadFile, isValidImageFile } from "@/lib/save-image";
@@ -40,6 +40,8 @@ function ResultScreen() {
   const [savingImage, setSavingImage] = useState(false); // 스피너 표시(1초 넘게 걸릴 때만)
   const [pressedImage, setPressedImage] = useState(false); // 누른 순간부터 눌림 상태(스피너가 뜨기 전에도)
   const savingRef = useRef(false);
+  const sharingRef = useRef(false);
+  const preparedImage = useRef<{ key: string; blob: Blob } | null>(null);
   const viewed = useRef(false);
 
   // 참석자 화면의 "결과 보기"가 켜지는 조건을 채우지 못한 상태(새로고침·뒤로 가기·주소 직접 입력·저장된 상태 복원)면 돌려보낸다.
@@ -59,50 +61,91 @@ function ResultScreen() {
     }
   }, [draft, redirectTo]);
 
-  if (!draft || redirectTo) return <DraftSkeleton />;
-
-  const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
-  const showRounds = roundsOf(draft.items).includes(2);
-  const roundingNote = roundingExplanation(draft.rounding);
-  const title = draft.title.trim() || draft.storeName || "모임";
-  const accountLine = draft.account.number.trim()
-    ? `${draft.account.bank} ${draft.account.number} ${draft.account.holder}`.trim()
-    : undefined;
-
-  /** 정산 데이터를 압축해 URL에 담는다. 서버 저장 없이 바로 만들어져서 공유 시트가 바로 열린다. */
-  function buildLink(d: Draft): string | null {
+  // 화면에 필요한 값은 결과 화면이 뜰 때(그리고 입력이 바뀔 때) 미리 준비한다.
+  // 공유 링크와 정산 이미지를 눌러서 만들면, 공유창을 부르기 전에 시간이 걸려 브라우저가 "누른 동작"을 인정하지 않을 수 있다.
+  const view = useMemo(() => {
+    if (!draft || redirectTo) return null;
+    const result = calculate(draft.items, draft.participants, draft.rules, draft.rounding);
+    const title = draft.title.trim() || draft.storeName || "모임";
+    const accountLine = draft.account.number.trim()
+      ? `${draft.account.bank} ${draft.account.number} ${draft.account.holder}`.trim()
+      : undefined;
     const id = encodeShare({
       title,
-      items: d.items,
-      participants: d.participants.map((p) => ({ ...p, name: p.name.trim() })),
-      rules: d.rules,
-      rounding: d.rounding,
-      account: d.account.number.trim() ? d.account : null,
-      isSample: d.isSample,
+      items: draft.items,
+      participants: draft.participants.map((p) => ({ ...p, name: p.name.trim() })),
+      rules: draft.rules,
+      rounding: draft.rounding,
+      account: draft.account.number.trim() ? draft.account : null,
+      isSample: draft.isSample,
     });
-    return id.length > MAX_LINK_CHARS ? null : `${window.location.origin}/s/${id}`;
-  }
+    const shareUrl = id.length > MAX_LINK_CHARS ? null : `${window.location.origin}/s/${id}`;
+    const imageArgs = {
+      title,
+      result,
+      rules: draft.rules,
+      items: draft.items,
+      account: accountLine ? draft.account : null,
+      rounding: draft.rounding,
+    };
+    return { result, title, accountLine, shareUrl, imageArgs, imageKey: JSON.stringify(imageArgs) };
+  }, [draft, redirectTo]);
+
+  // 정산 이미지도 미리 만들어 둔다. 입력(imageKey)이 같을 때만 쓰고, 금액이 바뀌면 옛 이미지는 버린다.
+  const imageKey = view?.imageKey ?? null;
+  useEffect(() => {
+    if (!view) return;
+    let alive = true;
+    const timer = setTimeout(() => {
+      renderResultImage(view.imageArgs)
+        .then((blob) => {
+          if (alive) preparedImage.current = { key: view.imageKey, blob };
+        })
+        .catch(() => {}); // 실패하면 누를 때 다시 만든다
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageKey]);
+
+  if (!draft || redirectTo || !view) return <DraftSkeleton />;
+
+  const { result, title, shareUrl } = view;
+  const showRounds = roundsOf(draft.items).includes(2);
+  const roundingNote = roundingExplanation(draft.rounding);
 
   async function onShare() {
-    track(EVENT.shareClicked, {
-      method: typeof navigator.share === "function" ? "web_share" : "link_copy",
-      is_sample: draft!.isSample,
-    });
-    const url = buildLink(draft!);
-    if (!url) {
+    if (sharingRef.current) return; // 공유창이 열려 있는 동안 다시 눌러도 무시한다
+    const canShare = canShareLink();
+    track(EVENT.shareClicked, { method: canShare ? "web_share" : "link_copy", is_sample: draft!.isSample });
+    if (!shareUrl) {
       toast("항목이 너무 많아 링크를 만들 수 없어요");
       return;
     }
-    const shared = await shareNative(url);
-    if (shared === "shared") {
-      track(EVENT.shareCompleted, { method: "web_share", is_sample: draft!.isSample });
-      return;
+    sharingRef.current = true;
+    try {
+      // 미리 만들어 둔 링크로, 누른 바로 그 순간 공유창을 부른다(그 사이에 await 없음).
+      const shared = await shareNative(shareUrl);
+      if (shared === "shared") {
+        track(EVENT.shareCompleted, { method: "web_share", is_sample: draft!.isSample });
+        return;
+      }
+      if (shared === "cancelled") return; // 사용자가 공유창을 닫음: 안내 없이 원래대로
+      // 복사로 대신하는 경우: 공유 기능이 없는 환경(PC·인앱 브라우저)은 그냥 복사, 공유를 열다 실패했으면 이유를 알린다
+      const ok = await copyText(shareUrl);
+      if (ok) track(EVENT.shareCompleted, { method: "link_copy", is_sample: draft!.isSample });
+      toast(
+        ok
+          ? shared === "failed"
+            ? "공유창을 열지 못해서 링크를 복사했어요"
+            : "링크를 복사했어요"
+          : "복사하지 못했어요. 다시 시도해 주세요",
+      );
+    } finally {
+      sharingRef.current = false;
     }
-    if (shared === "cancelled") return; // 사용자가 공유 창을 닫음: 기록하지 않고 복사로 넘어가지도 않는다
-    // 공유 시트를 쓸 수 없는 환경(PC 등)에서는 링크를 복사한다.
-    const ok = await copyText(url);
-    if (ok) track(EVENT.shareCompleted, { method: "link_copy", is_sample: draft!.isSample });
-    toast(ok ? "링크를 복사했어요" : "복사하지 못했어요. 다시 시도해 주세요");
   }
 
   async function onSaveImage() {
@@ -114,17 +157,12 @@ function ResultScreen() {
     const busy = startBusyIndicator(setSavingImage);
     // 눌림 상태는 스피너가 꺼질 때(안 떴으면 작업이 끝날 때) 같이 풀린다
     const finish = () => busy.finish().then(() => setPressedImage(false));
-    // 눌림 색이 화면에 먼저 그려진 뒤에 무거운 그리기를 시작한다(그리기가 화면을 먼저 멈추면 눌린 게 늦게 보인다)
-    await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    // 미리 만들어 둔 이미지(입력이 같을 때만)가 있으면 기다림 없이 바로 공유창으로 간다
+    const prepared = preparedImage.current?.key === view!.imageKey ? preparedImage.current.blob : null;
+    // 없으면, 눌림 색이 화면에 먼저 그려진 뒤에 무거운 그리기를 시작한다(그리기가 화면을 먼저 멈추면 눌린 게 늦게 보인다)
+    if (!prepared) await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     try {
-      const blob = await renderResultImage({
-        title,
-        result,
-        rules: draft!.rules,
-        items: draft!.items,
-        account: accountLine ? draft!.account : null,
-        rounding: draft!.rounding,
-      });
+      const blob = prepared ?? (await renderResultImage(view!.imageArgs));
       void finish(); // 이미지가 다 만들어졌다. 공유·저장은 기다리지 않고 바로 진행한다(스피너는 최소 시간만 더 남는다)
       const file = new File([blob], `mok-${title}.png`, { type: "image/png" });
       if (!isValidImageFile(file)) throw new Error("empty-image"); // 비었거나 이미지가 아니면 저장한 것처럼 알리지 않는다

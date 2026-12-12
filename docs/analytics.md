@@ -41,7 +41,7 @@
 | `receipt_diff_acked` | 합계 차이 상자의 "확인했어요"를 눌렀을 때 | `receipt_round`<br>`is_sample` | `receipt_diff_shown` 대비 비율이 상자를 읽고 넘기는 정도. 같은 차이에서는 접히므로 한 상자에서 보통 한 번 |
 | `result_viewed` | 결과 화면에 처음 들어왔을 때 (화면당 한 번) | `participant_count`<br>`total_range`: under_30k / 30k_50k / 50k_100k / 100k_200k / 200k_500k / over_500k<br>`is_sample` | 정산 완료까지 도달한 수(퍼널 끝). 모임 규모·금액대 분포 |
 | `rounding_changed` | 결과 화면에서 끝자리 단위를 바꿨을 때 (이미 선택된 값을 다시 누르면 기록 안 함) | `unit`: 1 / 10 / 100<br>`is_sample` | 반올림 옵션이 쓰이는지, 어떤 단위를 선호하는지 |
-| `share_clicked` | 결과 화면에서 공유 버튼을 눌렀을 때 (링크 생성 전) | `method`: web_share / link_copy<br>`is_sample` | 결과 → 공유 전환율(핵심 지표). 모바일 공유 시트 vs 링크 복사 비율 |
+| `share_clicked` | 결과 화면에서 공유 버튼을 눌렀을 때. `method`는 누른 시점에 공유창이 있는 환경이면 web_share, 없으면 link_copy | `method`: web_share / link_copy<br>`is_sample` | 결과 → 공유 전환율(핵심 지표). 모바일 공유 시트 vs 링크 복사 비율 |
 | `share_completed` | 공유가 실제로 끝났을 때. Web Share가 성공으로 끝났거나 링크 복사가 성공했을 때만. 사용자가 공유 창을 닫아 취소했거나 복사에 실패하면 보내지 않는다 | `method`: web_share / link_copy<br>`is_sample` | 실제 공유 완료 수. `share_clicked` 대비 비율이 공유 이탈률(공유 창에서 취소). 공유 방식별 비중 |
 | `image_saved` | "이미지로 저장하기"를 눌렀을 때 (이미지 생성 전) | `is_sample` | 이미지 저장 수요 |
 | `image_save_completed` | 이미지 저장이 실제로 끝났을 때. 폰(터치)은 공유 창이 열려 사용자가 마쳤을 때, PC(마우스)는 내려받기를 시작했을 때. 공유 창을 닫았거나 만들기·내려받기에 실패하면 보내지 않는다(인앱 브라우저에서 이미지를 띄워 길게 눌러 저장하는 경로도 보내지 않음) | `save_route`: download(PC 내려받기, 또는 공유 실패 뒤 내려받기) / share(공유 창)<br>`is_sample` | `image_saved` 대비 완료율, 경로별(PC/폰) 저장 성공. 링크 공유의 `share_completed`와는 별개 |
@@ -182,6 +182,7 @@
 | 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
 | 2026-12-04 | `formInteractions` 자동 수집을 꺼서 `[Amplitude] Form Started` / `Form Submitted`가 더 이상 들어오지 않음 (`[Amplitude] Element Changed`·`Element Clicked`는 `elementInteractions`가 꺼져 있으므로 새로 들어오지 않아야 함) |
 | 2026-12-05 | `rounding_changed`, `breakdown_opened`, `result_trust_rated`에 `is_sample` 추가. 이 날짜 이전 데이터에는 이 속성이 없어 샘플/실제 구분이 안 됨 (`result_viewed`는 원래 있음) |
+| 2026-12-13 | 링크 공유: 공유창을 열다 실패해 복사로 넘어가면 `share_clicked`는 web_share, `share_completed`는 link_copy로 기록됨(정의 변경 없음, 폴백 구분 가능) |
 | 2026-12-13 | `image_save_completed` 추가(`save_route`: download / share). `image_saved`(누른 시점)는 그대로 |
 | 2026-12-13 | 2차 UT 차트 대시보드 추가(문서 "2차 UT 차트" 절) |
 | 2026-12-13 | 2차 UT 준비: `items_confirmed`, `receipt_diff_shown`, `receipt_diff_acked` 추가. `receipt_parse_succeeded`에 `merged_line_count`·`duration_range`, `receipt_parse_failed`에 `duration_range`, `rules_preview_viewed`에 `zero_amount_only` 추가. 사용자 속성 `ut_round`(`?ut=2`), `is_tester`(`?tester=1`) 추가. `item_count`는 옵션 줄 합친 뒤의 개수로 의미가 바뀜(12/13 `f7b84be`) |
