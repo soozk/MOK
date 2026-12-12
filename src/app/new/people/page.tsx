@@ -25,6 +25,7 @@ import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
 import { addRule, replaceNlRules, sameRule } from "@/lib/nl-rules";
 import { DUPLICATE_NAME_NOTICE, nextBlocker } from "@/lib/next-blocker";
+import { zeroAmountOnly } from "@/lib/zero-amount";
 import { MENU_EXPAND_LIMIT, menuState, nlPlaceholder, selectEveryone, toggleEater } from "@/lib/menu-picker";
 import type { Rule } from "@/lib/types";
 
@@ -522,6 +523,12 @@ function PeopleScreen() {
                   ))}
                 </ul>
               </div>
+            )}
+            {appliedRules.length > 0 && zeroAmountOnly(appliedRules, draft.items) && (
+              <Alert role="status">
+                <p className="font-bold">금액이 바뀌지 않는 항목이에요</p>
+                <p className="mt-1">메뉴 이름으로 다시 말하거나 아래에서 직접 골라 주세요</p>
+              </Alert>
             )}
             {applied.rejected.length > 0 && (
               <Alert role="status">

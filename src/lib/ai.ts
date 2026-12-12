@@ -2,6 +2,7 @@ import "server-only";
 import { ApiError, GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
 import { stripCategoryTail } from "./item-name";
+import { mergeOptionLines } from "./receipt-options";
 import { AI_TOTAL_BUDGET_MS } from "./ai-limits";
 import { resolveFirstPerson } from "./first-person";
 
@@ -203,6 +204,7 @@ const RECEIPT_PROMPT = `한국 음식점·술집 영수증 사진입니다. 영�
   - category: 소주·맥주·막걸리·와인·하이볼·사케 등 주류는 "alcohol", 콜라·사이다·주스·커피 등 무알코올 음료는 "drink", 음식은 "food", 음식·술·음료가 아닌 항목(생활용품, 봉투, 휴지 등)은 "other".
   - 과자·간식·빵은 "food".
   - 항목 이름에 분류나 카테고리를 붙이지 않는다. 영수증에 적힌 상품명만 name에 쓴다(예: "감자칩:기타"가 아니라 "감자칩").
+  - 옵션 줄: 이름이 "(선택)", "[선택]", "[옵션]", "()", "+", "└", "ㄴ" 등으로 시작하거나 바로 위 메뉴에 딸린 줄은 영수증에 적힌 이름 그대로(접두 기호 포함) 위 메뉴 바로 아래에 별도 항목으로 두고, 금액을 위 메뉴에 더하지 않는다(앱이 합친다). 기호 없이 따로 나온 서비스 메뉴는 독립 항목이다.
   - 부가세·봉사료가 합계와 별도로 더해져 있으면 각각 항목으로 넣고 category는 "other".
   - 할인·쿠폰은 음수 totalPrice로, 서비스로 나온 메뉴는 0원으로 넣는다.
   - 소계·합계·받을금액·카드승인 정보·과세물품가액처럼 합계에 이미 포함된 줄은 넣지 않는다.
@@ -245,13 +247,16 @@ export async function recognizeReceipt(
   return {
     receipt: {
       ...parsed,
-      items: parsed.items.map((i) => ({
-        ...i,
-        name: stripCategoryTail(i.name), // "감자칩:기타"처럼 분류가 이름에 섞여 오면 꼬리를 뗀다
-        quantity: Math.max(1, Math.round(i.quantity)),
-        unitPrice: Math.round(i.unitPrice),
-        totalPrice: Math.round(i.totalPrice),
-      })),
+      // 옵션 줄("(선택)…", "()…" 등)은 바로 위 메뉴에 붙이고 금액을 더한다(합치는 계산은 코드 한 곳에서만 한다).
+      items: mergeOptionLines(
+        parsed.items.map((i) => ({
+          ...i,
+          name: stripCategoryTail(i.name), // "감자칩:기타"처럼 분류가 이름에 섞여 오면 꼬리를 뗀다
+          quantity: Math.max(1, Math.round(i.quantity)),
+          unitPrice: Math.round(i.unitPrice),
+          totalPrice: Math.round(i.totalPrice),
+        })),
+      ),
       total: Math.round(parsed.total),
     },
     meta,
@@ -313,6 +318,7 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - 한 사람에게 필요한 규칙이 여러 개여도 하나도 빠뜨리지 말고 모두 만듭니다.
 - "A는 술 안 마셨어" = A 한 명만 exclude_category alcohol. 다른 사람에게는 만들지 않습니다.
 - "A는 빼고 나눠줘", "A 빼고 계산해줘", "A는 안 내도 돼" = A 한 명만 exempt. ("술" 이야기가 없는 "빼고"는 술 규칙이 아니라 exempt입니다.)
+- 메뉴 이름이나 괄호 안 옵션 이름의 일부만 맞아도 그 메뉴로 봅니다. 예: 항목 "하프앤하프R (사나운버섯피자·더블치즈베이컨)"은 "피자"·"하프앤하프"·"더블치즈"로 말해도 같은 항목입니다.
 - 항목은 이름이 가장 비슷한 항목 하나를 골라 id를 씁니다. 같은 이름이 여러 개면(차수만 다르면) 모두 규칙으로 만듭니다.
 - "2차는 A 빼고" / "A는 2차 빼고"처럼 어떤 차수에서 빠진다는 말은 A가 나머지 차수만 참석한 것입니다. 2차에서 빠지면 only_round "1", 1차에서 빠지면 only_round "2"입니다. 항목에 2차가 없어도 규칙은 만듭니다(적용 여부는 앱이 판단).
 - 규칙으로 만들 수 없는 내용은 rejected에 한 항목씩 넣고 규칙은 만들지 않습니다. 원문 문장을 그대로 넣지 말고, 이름·항목 이름 하나만 subject에 씁니다.

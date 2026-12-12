@@ -348,7 +348,8 @@ function ItemRow({
               {item.name || "이름 없는 항목"}
             </p>
             <p className="tnum mt-0.5 text-[13px] text-label">
-              {item.quantity > 1 && `${won(item.unitPrice)} × ${item.quantity} · `}
+              {/* 옵션 금액을 더해 단가가 원 단위로 안 떨어지면 "단가 × 수량"이 합계와 어긋나 보이므로 숨긴다(계산은 합계만 쓴다) */}
+              {item.quantity > 1 && item.unitPrice * item.quantity === item.totalPrice && `${won(item.unitPrice)} × ${item.quantity} · `}
               {tag}
             </p>
           </div>
