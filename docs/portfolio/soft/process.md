@@ -1,6 +1,6 @@
 # 소프트케이스 UI 정리: 결정과 이유
 
-최종본: 커밋 `74c1f71`(main 기준으로 `after/` 재측정까지 포함), 2026-12-13. 이후 `ui-refresh`를 main에 합쳤다.
+최종본: 커밋 `c5ca5c8`(main 최신 기준으로 `after/` 전부 재측정), 2026-12-13. 이후 `ui-refresh`를 main에 합쳤다.
 
 작업 브랜치 `ui-refresh`(미리보기 확인 후 2026-12-13에 main에 합침). 원칙: 몬타주의 체계(투명도 단계, 크기 단계, 포커스 링 패턴)는 참고하고, 색·라운드 값은 MOK에 맞게 정한다. 출처: 원티드 몽타주 디자인 시스템 참고(`docs/design-tokens-montage.md`). 원티드 로고·이름은 화면에 쓰지 않았다. 규칙 정리는 루트 `DESIGN.md`, 전후 숫자는 `before/README.md`와 `after/README.md`.
 
