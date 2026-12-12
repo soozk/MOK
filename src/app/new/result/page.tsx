@@ -14,6 +14,7 @@ import { calculate, roundsOf } from "@/lib/calc";
 import { roundingExplanation, won } from "@/lib/format";
 import { copyText, shareNative } from "@/lib/clipboard";
 import { renderResultImage } from "@/lib/share-image";
+import { startBusyIndicator } from "@/lib/busy-indicator";
 import { MAX_LINK_CHARS, encodeShare } from "@/lib/share";
 import { EVENT, totalRange, track } from "@/lib/analytics";
 import type { Draft, RoundingUnit } from "@/lib/types";
@@ -103,12 +104,11 @@ function ResultScreen() {
   }
 
   async function onSaveImage() {
-    if (savingRef.current) return; // 만드는 중에 다시 눌러도 한 번만(중복 클릭 방지)
+    if (savingRef.current) return; // 누른 순간부터 다시 눌러도 무시한다(스피너가 보이든 안 보이든 중복 클릭 방지)
     savingRef.current = true;
     track(EVENT.imageSaved, { is_sample: draft!.isSample });
-    setSavingImage(true);
-    // 버튼이 "이미지 만드는 중…"으로 바뀐 모습이 화면에 먼저 그려진 뒤에 무거운 그리기를 시작한다
-    await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    // 0.3초 안에 끝나면 스피너를 보여 주지 않고, 넘어서 뜨면 최소 0.5초는 유지한다(깜빡임 방지)
+    const busy = startBusyIndicator(setSavingImage);
     try {
       const blob = await renderResultImage({
         title,
@@ -118,11 +118,11 @@ function ResultScreen() {
         account: accountLine ? draft!.account : null,
         rounding: draft!.rounding,
       });
-      setSavingImage(false); // 이미지가 다 만들어졌다: 이제부터는 공유·저장 창이 뜨는 단계라 로딩 표시는 끝낸다
+      void busy.finish(); // 이미지가 다 만들어졌다. 공유·저장은 기다리지 않고 바로 진행한다(스피너는 최소 시간만 더 남는다)
       const file = new File([blob], `mok-${title}.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         try {
-          await navigator.share({ files: [file], title: `${title} 정산` });
+          await navigator.share({ files: [file], title: `${title} 정산` }); // 공유 창이 뜨는 경우: 스낵바는 없다
           return;
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") return;
@@ -135,17 +135,20 @@ function ResultScreen() {
         setImageUrl(url);
         return;
       }
+      // 공유 창 없이 파일로 내려받는 경우(PC)만: 스피너가 꺼진 뒤 "저장했어요"를 알린다
       const a = document.createElement("a");
       a.href = url;
       a.download = file.name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
+      await busy.finish();
       toast("이미지를 저장했어요");
     } catch {
+      await busy.finish(); // 실패 안내도 스피너가 꺼진 뒤에
       toast("이미지를 만들지 못했어요");
     } finally {
       savingRef.current = false; // 공유 창이 닫힐 때까지 다시 시작하지 않는다
-      setSavingImage(false);
+      void busy.finish();
     }
   }
 
