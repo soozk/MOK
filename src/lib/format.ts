@@ -28,6 +28,7 @@ export function newId(): string {
     : Math.random().toString(36).slice(2, 10);
 }
 
+/** 조건 한 개의 짧은 이름. 앱 조건 칩·태그, 공유 링크 화면, 정산 이미지 태그가 모두 이 문구를 쓴다(예: 술 안 마심, 2차만). */
 export function describeRule(rule: Rule, items: Item[]): string {
   switch (rule.type) {
     case "exclude_category":
@@ -76,20 +77,6 @@ export function ruleSentence(rule: Rule, participants: Participant[], items: Ite
       return `${name}: 이번엔 내지 않아요 (0원)`;
     case "exclude_item":
       return `${name}: ${items.find((i) => i.id === rule.value)?.name ?? "항목"}은 계산하지 않아요`;
-  }
-}
-
-/** 조건 한 개의 짧은 이름 (예: 술 제외, 2차만). 요약과 정산 이미지 태그가 같이 쓴다. */
-export function ruleLabel(r: Rule, items: Item[]): string {
-  switch (r.type) {
-    case "exclude_category":
-      return `${CATEGORY_LABEL[r.value]} 제외`;
-    case "only_round":
-      return `${r.value}차만`;
-    case "exempt":
-      return "빼고 나누기";
-    case "exclude_item":
-      return `${items.find((i) => i.id === r.value)?.name ?? "항목"} 안 먹음`;
   }
 }
 

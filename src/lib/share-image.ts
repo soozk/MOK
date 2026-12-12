@@ -1,6 +1,6 @@
 import type { Account, CalcResult, Item, RoundingOption, Rule } from "./types";
 import { readDesignTokens, type DesignTokens } from "./design";
-import { roundingExplanation, ruleLabel, won } from "./format";
+import { describeRule, roundingExplanation, won } from "./format";
 import { LOGO_VIEWBOX, logoSvg } from "./logo";
 import { SITE_HOST } from "./site";
 
@@ -173,7 +173,7 @@ function layout(
     if (person.isOrganizer) chips.push({ text: "총무", kind: "organizer" });
     const seen = new Set<string>();
     for (const r of rules.filter((r) => r.participantId === person.participantId)) {
-      const label = ruleLabel(r, items);
+      const label = describeRule(r, items);
       if (!seen.has(label)) {
         seen.add(label);
         chips.push({ text: label, kind: "tag" });
