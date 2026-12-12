@@ -149,13 +149,9 @@ function layout(
   text(opts.title, left, y + titleH / 2, font(700, titlePx), t.color.ink);
   y += titleH + u(6);
 
-  // 3) 날짜 · 인원 · 합계
+  // 3) 날짜 · 인원 (합계는 맨 아래 영수증 합계 줄에)
   const metaH = u(t.text.caption * 1.6);
-  const metaLead = `${formatDate(opts.createdAt ?? new Date())} · ${result.people.length}명 · 합계 `;
-  ctx.font = font(400, t.text.caption);
-  const leadW = ctx.measureText(metaLead).width;
-  text(metaLead, left, y + metaH / 2, font(400, t.text.caption), t.color.label);
-  text(won(result.total), left + leadW, y + metaH / 2, font(600, t.text.caption), t.color.ink);
+  text(`${formatDate(opts.createdAt ?? new Date())} · ${result.people.length}명`, left, y + metaH / 2, font(400, t.text.caption), t.color.label);
   y += metaH + u(16);
 
   // 4) 점선
@@ -235,28 +231,19 @@ function layout(
     y += noteH + u(10);
   }
 
-  // 6) 점선
+  // 6) 점선 + 합계: 진짜 영수증처럼 사람별 금액 아래에 구분선을 긋고 합계 한 줄(굵게, 사람별 금액보다 작게)
   dashed(y);
   y += u(18);
+  const totalPx = 17; // 사람별 금액(22)보다 작은 몬타주 단계
+  const totalH = u(totalPx * 1.5);
+  text("합계", left, y + totalH / 2, font(600, totalPx), t.color.ink);
+  if (draw && "letterSpacing" in ctx) ctx.letterSpacing = `${-0.02 * u(totalPx)}px`;
+  text(won(result.total), right, y + totalH / 2, font(700, totalPx), t.color.ink, "right");
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  y += totalH + u(8);
 
-  // 7) 받을 계좌 (사용자가 입력했을 때만. 없으면 영역 전체 숨김)
-  const acc = opts.account;
-  if (acc && acc.number.trim()) {
-    const capH = u(t.text.caption * 1.6);
-    text("받을 계좌", left, y + capH / 2, font(400, t.text.caption), t.color.label);
-    y += capH + u(4);
-    ctx.font = font(600, t.text.name);
-    const accLines = wrap(ctx, `${acc.bank} ${acc.number} ${acc.holder}`.replace(/\s+/g, " ").trim(), innerW);
-    const lh = u(t.text.name * 1.5);
-    for (const l of accLines) {
-      text(l, left, y + lh / 2, font(600, t.text.name), t.color.ink);
-      y += lh;
-    }
-    y += u(18);
-  }
-
-  // 8) 하단 문구: 확인 문구 + 주소
-  const confirm = `모두 더하면 ${won(result.sum)}, 영수증 합계와 같아요`;
+  // 7) 확인 줄: 합계와 같은 말을 되풀이하지 않게 짧게
+  const confirm = "영수증 합계와 같아요";
   const checkSize = u(16);
   let confirmPx = 14;
   ctx.font = font(400, confirmPx);
@@ -276,7 +263,27 @@ function layout(
     ctx.restore();
   }
   text(confirm, left + checkSize + u(6), y + confirmH / 2, font(400, confirmPx), t.color.brand);
-  y += confirmH + u(12);
+  y += confirmH + u(18);
+
+  // 8) 받을 계좌 (사용자가 입력했을 때만. 없으면 영역 전체 숨김)
+  const acc = opts.account;
+  if (acc && acc.number.trim()) {
+    dashed(y);
+    y += u(18);
+    const capH = u(t.text.caption * 1.6);
+    text("받을 계좌", left, y + capH / 2, font(400, t.text.caption), t.color.label);
+    y += capH + u(4);
+    ctx.font = font(600, t.text.name);
+    const accLines = wrap(ctx, `${acc.bank} ${acc.number} ${acc.holder}`.replace(/\s+/g, " ").trim(), innerW);
+    const lh = u(t.text.name * 1.5);
+    for (const l of accLines) {
+      text(l, left, y + lh / 2, font(600, t.text.name), t.color.ink);
+      y += lh;
+    }
+    y += u(18);
+  }
+
+  // 9) 주소
   const hostH = u(t.text.tag * 1.6);
   text(SITE_HOST, left + innerW / 2, y + hostH / 2, font(400, t.text.tag), t.color.label, "center");
   y += hostH;

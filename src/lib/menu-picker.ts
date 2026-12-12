@@ -77,8 +77,20 @@ export function toggleEater(item: Item, participants: Participant[], rules: Rule
 /** 메뉴별 보기에서 메뉴가 이 개수 이하면 카드를 접지 않고 먹은 사람 칩을 처음부터 보여 준다(넘으면 접힌 카드) */
 export const MENU_EXPAND_LIMIT = 12;
 
-/** 말로 설명하기 입력 예시. 카페는 메뉴마다 먹은 사람이 다르다는 점을 보여 주는 예시를 쓴다. */
+/** 받침 유무. 한글이 아니면(영문·숫자 등) 받침이 없는 것으로 본다 */
+function hasBatchim(word: string): boolean {
+  const ch = word.trim().slice(-1).charCodeAt(0);
+  return ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 !== 0;
+}
+
+/**
+ * 말로 설명하기 입력 예시. 카페는 메뉴마다 먹은 사람이 다르다는 점을 보여 주는 예시를 쓴다.
+ * 그 밖은 실제 참석자 중 총무가 아닌 앞의 두 명 이름을 받침에 맞는 조사로 쓴다
+ * (받침 있으면 "서정이랑 ○○이만", 없으면 "선유랑 ○○만"). 이름 있는 그 두 명이 없으면 고정 예시.
+ */
 export function nlPlaceholder(kind: "cafe" | "general", participants: { name: string }[]): string {
   if (kind === "cafe") return "예: 수진은 아메리카노, 서정은 라떼 마셨어";
-  return `예: ${participants[2]?.name || "예은"}이랑 ${participants[3]?.name || "소정"}이만 술 마셨어`;
+  const [a, b] = participants.slice(1, 3).map((p) => p.name.trim());
+  if (!a || !b) return "예: 예은이랑 소정이만 술 마셨어";
+  return `예: ${a}${hasBatchim(a) ? "이랑" : "랑"} ${b}${hasBatchim(b) ? "이" : ""}만 술 마셨어`;
 }

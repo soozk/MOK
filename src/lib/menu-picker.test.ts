@@ -133,8 +133,22 @@ import { MENU_EXPAND_LIMIT, nlPlaceholder } from "./menu-picker";
 describe("nlPlaceholder / MENU_EXPAND_LIMIT", () => {
   it("카페 영수증은 메뉴별 예시, 그 밖은 기존 술 예시(참석자 이름 사용)", () => {
     expect(nlPlaceholder("cafe", [{ name: "수진" }])).toBe("예: 수진은 아메리카노, 서정은 라떼 마셨어");
-    expect(nlPlaceholder("general", [{ name: "유진" }, { name: "재은" }, { name: "석영" }, { name: "민" }])).toBe("예: 석영이랑 민이만 술 마셨어");
     expect(nlPlaceholder("general", [])).toBe("예: 예은이랑 소정이만 술 마셨어");
+  });
+  it("일반 영수증은 총무가 아닌 앞의 두 명 이름에 받침에 맞는 조사를 붙인다", () => {
+    const g = (...names: string[]) => nlPlaceholder("general", names.map((name) => ({ name })));
+    expect(g("구름", "서정", "소정")).toBe("예: 서정이랑 소정이만 술 마셨어"); // 둘 다 받침 있음
+    expect(g("구름", "선유", "서정")).toBe("예: 선유랑 서정이만 술 마셨어"); // 앞 이름 받침 없음
+    expect(g("구름", "서정", "선유")).toBe("예: 서정이랑 선유만 술 마셨어"); // 뒤 이름 받침 없음
+    expect(g("구름", "선유", "예지")).toBe("예: 선유랑 예지만 술 마셨어"); // 둘 다 받침 없음
+    expect(g("구름", "민", "재은", "석영")).toBe("예: 민이랑 재은이만 술 마셨어"); // 세 번째 이후는 안 씀
+    expect(g("구름", "Kim", "Lee")).toBe("예: Kim랑 Lee만 술 마셨어"); // 한글이 아니면 받침 없음
+  });
+  it("총무가 아닌 이름 있는 참석자가 2명 미만이면 고정 예시", () => {
+    const g = (...names: string[]) => nlPlaceholder("general", names.map((name) => ({ name })));
+    expect(g("구름")).toBe("예: 예은이랑 소정이만 술 마셨어");
+    expect(g("구름", "선유")).toBe("예: 예은이랑 소정이만 술 마셨어");
+    expect(g("구름", "선유", "  ")).toBe("예: 예은이랑 소정이만 술 마셨어"); // 이름이 비어 있으면 없는 것으로
   });
   it("메뉴가 12개까지는 펼쳐서 보여 준다", () => {
     expect(MENU_EXPAND_LIMIT).toBe(12);
