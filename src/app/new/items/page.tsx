@@ -146,8 +146,9 @@ function ItemsScreen() {
         <p className="text-[14px] text-label">총 금액</p>
         <p className="amount mt-1 text-[length:var(--text-total)]">{won(total)}</p>
         {hasRound2 && (
-          <p className="tnum mt-1 text-[13px] text-label">
-            1차 {num(roundSum(1))} · 2차 {num(roundSum(2))}
+          <p className="tnum mt-1 flex gap-3 text-[13px] text-label">
+            <span>1차 {won(roundSum(1))}</span>
+            <span>2차 {won(roundSum(2))}</span>
           </p>
         )}
       </div>
@@ -318,8 +319,15 @@ function ItemRow({
   onRemove: () => void;
 }) {
   const kind = classifyItem(item);
+  // 0원 항목은 누가 나눠도 0원이라 "전체가 나눔"이 오해를 주므로 다른 항목처럼 종류를 보여 주고 서비스로 표시한다. 음수(할인)만 "전체가 나눔".
   const tag =
-    kind === "fee" ? "균등 분배" : kind === "discount" ? "전체가 나눔" : CATEGORY_LABEL[item.category];
+    kind === "fee"
+      ? "균등 분배"
+      : kind === "discount"
+        ? item.totalPrice === 0
+          ? `${CATEGORY_LABEL[item.category]} · 서비스`
+          : "전체가 나눔"
+        : CATEGORY_LABEL[item.category];
 
   const setQty = (quantity: number) =>
     onChange({ quantity, totalPrice: item.unitPrice ? item.unitPrice * quantity : item.totalPrice });
