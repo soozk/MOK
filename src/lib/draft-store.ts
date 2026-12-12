@@ -4,6 +4,7 @@ import { useCallback, useSyncExternalStore } from "react";
 import type { Draft, Item, RecognizedReceipt, Round } from "./types";
 import { newId } from "./format";
 import { roundsOf } from "./calc";
+import { clearReceiptPhoto } from "./receipt-photos";
 
 /** 작성 중 상태는 클라이언트(localStorage)에만 보관한다. */
 const KEY = "mok:draft:v1";
@@ -69,6 +70,7 @@ export function setDraft(updater: (d: Draft) => Draft) {
 
 /** 정산을 새로 시작한다. 이전 정산의 참석자·조건·2차 영수증·원 단위·계좌와 화면 임시 상태(sessionId)를 모두 비운다. */
 export function resetDraft(partial: Partial<Draft> = {}) {
+  clearReceiptPhoto(); // 올린 사진은 메모리에만 있고, 새 정산에는 남기지 않는다
   write({ ...emptyDraft(), ...partial });
 }
 

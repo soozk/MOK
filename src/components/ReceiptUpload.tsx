@@ -50,7 +50,8 @@ const ERRORS: Record<string, { message: string; retryable: boolean }> = {
 export function useReceiptUpload(opts: {
   /** 1차/2차 영수증 구분 (이벤트 속성용) */
   round?: 1 | 2;
-  onRecognized: (receipt: RecognizedReceipt) => void;
+  /** photo: 방금 올린 사진(리사이즈한 JPEG data URL). 브라우저 메모리에서만 쓰고 서버·분석 도구에는 보내지 않는다 */
+  onRecognized: (receipt: RecognizedReceipt, photo: string) => void;
   onManual: () => void;
 }) {
   const round = opts.round ?? 1;
@@ -138,7 +139,7 @@ export function useReceiptUpload(opts: {
       opts.onRecognized({
         ...receipt,
         receipt_type: RECEIPT_TYPES.includes(data.receipt_type) ? data.receipt_type : "other",
-      } as RecognizedReceipt);
+      } as RecognizedReceipt, `data:image/jpeg;base64,${base64}`);
     } catch (e) {
       console.error("[recognize] 오류", e);
       if (e instanceof DOMException && e.name === "AbortError") fail("timeout");

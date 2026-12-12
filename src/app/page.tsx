@@ -10,6 +10,7 @@ import { PREVIEW_CARD } from "@/lib/preview";
 import { receiptToItems, resetDraft } from "@/lib/draft-store";
 import { SAMPLES, SAMPLE_PEOPLE, type SampleKind } from "@/lib/sample";
 import { newId } from "@/lib/format";
+import { setReceiptPhoto } from "@/lib/receipt-photos";
 import { EVENT, track } from "@/lib/analytics";
 
 export default function Home() {
@@ -36,7 +37,7 @@ export default function Home() {
     };
   }, []);
   const upload = useReceiptUpload({
-    onRecognized: (receipt) => {
+    onRecognized: (receipt, photo) => {
       resetDraft({
         storeName: receipt.storeName,
         receiptType: receipt.receipt_type,
@@ -44,6 +45,7 @@ export default function Home() {
         receiptTotals: { 1: receipt.total || null },
         items: receiptToItems(receipt, 1),
       });
+      setReceiptPhoto(1, photo); // 메모리에만 둔다(새로고침하면 사라짐)
       router.push("/new/items");
     },
     onManual: () => {

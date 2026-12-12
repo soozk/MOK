@@ -22,6 +22,7 @@ import { receiptToItems, useDraft } from "@/lib/draft-store";
 import { deleteItem, restoreItem } from "@/lib/item-delete";
 import { useToast } from "@/components/Toast";
 import { itemsAreReady } from "@/lib/flow-guard";
+import { clearReceiptPhoto, getReceiptPhoto, receiptViewFor, setReceiptPhoto } from "@/lib/receipt-photos";
 import { classifyItem, itemsTotal, roundsOf } from "@/lib/calc";
 import { CATEGORY_LABEL, eulReul, newId, num, won } from "@/lib/format";
 import { EVENT, track } from "@/lib/analytics";
@@ -39,15 +40,16 @@ function ItemsScreen() {
   const [draft, update] = useDraft();
   const toast = useToast();
   const [openId, setOpenId] = useState<string | null>(null);
-  const [showSample, setShowSample] = useState(false);
+  const [receiptOpenRound, setReceiptOpenRound] = useState<Round | null>(null); // 영수증을 펼쳐 둔 차수(탭을 옮기면 닫힌 상태로)
   const [tab, setTab] = useState<Round>(1);
   const [add2Open, setAdd2Open] = useState(false);
   const edited = useRef(new Set<string>());
 
   const upload2 = useReceiptUpload({
     round: 2,
-    onRecognized: (receipt) => {
+    onRecognized: (receipt, photo) => {
       track(EVENT.secondReceiptAdded, { method: "photo" });
+      setReceiptPhoto(2, photo); // 메모리에만 둔다(새로고침하면 사라짐)
       update((d) => ({
         ...d,
         items: [...d.items.map((i) => ({ ...i, round: i.round })), ...receiptToItems(receipt, 2)],
@@ -58,6 +60,7 @@ function ItemsScreen() {
     },
     onManual: () => {
       track(EVENT.secondReceiptAdded, { method: "manual" });
+      clearReceiptPhoto(2); // 이전에 올렸던 2차 사진이 남아 있으면 직접 입력한 2차에 잘못 보이지 않게
       addItem(2);
       setTab(2);
       setAdd2Open(false);
@@ -69,6 +72,8 @@ function ItemsScreen() {
   const rounds = roundsOf(draft.items);
   const hasRound2 = rounds.includes(2);
   const activeRound: Round = hasRound2 ? tab : 1;
+  const showReceipt = receiptOpenRound === activeRound;
+  const receiptView = receiptViewFor(activeRound, draft.isSample, getReceiptPhoto(activeRound));
   const invalid = draft.items.some((i) => !i.name.trim());
 
   // 합계는 "총 금액" 하나. 영수증에 적힌 합계(AI가 읽은 값)는 달라질 때만 경고로 보여준다.
@@ -218,22 +223,23 @@ function ItemsScreen() {
         )}
       </div>
 
-      {draft.isSample && (
+      {/* 영수증 보기: 지금 보고 있는 차수의 영수증 기준. 샘플인 1차는 샘플 영수증, 사진을 올린 차수는 그 사진, 보여 줄 것이 없으면 숨긴다 */}
+      {receiptView && (
         <div className="mb-6">
           <TextButton
             tone="primary"
             align="start"
             className="-ml-2"
-            onClick={() => setShowSample((v) => !v)}
-            aria-expanded={showSample}
+            onClick={() => setReceiptOpenRound(showReceipt ? null : activeRound)}
+            aria-expanded={showReceipt}
           >
-            샘플 영수증 보기 <ChevronDown open={showSample} />
+            {receiptView.kind === "sample" ? "샘플 영수증 보기" : "영수증 사진 보기"} <ChevronDown open={showReceipt} />
           </TextButton>
-          {showSample && (
+          {showReceipt && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src="/sample-receipt.svg"
-              alt="샘플 영수증: 한남동 고깃집, 합계 159,000원"
+              src={receiptView.kind === "sample" ? "/sample-receipt.svg" : receiptView.src}
+              alt={receiptView.kind === "sample" ? "샘플 영수증: 한남동 고깃집, 합계 159,000원" : `${hasRound2 ? `${activeRound}차 ` : ""}영수증 사진`}
               className="mt-2 w-full rounded-control border border-line"
             />
           )}
