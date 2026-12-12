@@ -8,8 +8,6 @@ export const COLORS = {
   brandSoft: "#F0F1FC",
   error: "#FF4242",
   errorText: "#C62828",
-  caution: "#FF9200",
-  cautionText: "#995800",
   /** 글자 #171719 기준 */
   inkBase: "#171719",
   ink: "#333335", // 88% (흰 배경 위 환산)

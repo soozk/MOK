@@ -146,10 +146,10 @@ function ItemsScreen() {
         )}
       </div>
 
-      {/* 영수증 합계와 총 금액이 다르면 총 금액 바로 아래에 안내 박스 하나만 둔다(같은 말을 두 번 하지 않는다). 일부러 항목을 지워도 생기는 상황이라 오류가 아니라 주의 색. */}
+      {/* 영수증 합계와 총 금액이 다르면 총 금액 바로 아래에 안내 박스 하나만 둔다(같은 말을 두 번 하지 않는다). 일부러 항목을 지워도 생기는 상황이라 막는 오류는 아니지만(role="status"), 놓치면 금액이 틀어지므로 색은 빨강. */}
       {mismatches.map((m) => (
         <div key={m.round} className="mb-5">
-          <Alert tone="caution">
+          <Alert role="status">
             <p className="tnum font-bold">
               {hasRound2 && `${m.round}차 `}영수증 합계와 {won(m.diff)} 달라요
             </p>

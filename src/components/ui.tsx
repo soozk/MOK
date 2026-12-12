@@ -166,15 +166,14 @@ export function StepHeader({
 
 /** 경고·오류: 핑크 + 아이콘 + 문구 (색에만 의존하지 않음) */
 /**
- * 안내 상자. 기본은 오류(빨강). tone="caution"은 오류는 아니지만 확인이 필요한 안내(주황):
- * 일부러 항목을 지워도 생기는 상황이라 빨간 오류로 보이지 않게 한다. 주의 안내는 role="status"(오류만 role="alert")로 읽힌다.
+ * 안내 상자. 상태 색은 빨강 하나(DESIGN.md): 오류든 확인이 필요한 안내든 같은 빨강으로 보여 준다.
+ * 스크린리더에는 막히는 오류만 role="alert"(기본)로, 그 밖의 안내는 role="status"로 읽히게 한다.
  */
-export function Alert({ children, action, tone = "error" }: { children: ReactNode; action?: ReactNode; tone?: "error" | "caution" }) {
-  const caution = tone === "caution";
+export function Alert({ children, action, role = "alert" }: { children: ReactNode; action?: ReactNode; role?: "alert" | "status" }) {
   return (
-    <div role={caution ? "status" : "alert"} className={`flex items-start gap-2.5 rounded-control px-4 py-3 ${caution ? "bg-caution-soft" : "bg-error-soft"}`}>
-      <WarnIcon className={`mt-0.5 shrink-0 ${caution ? "text-caution" : "text-error"}`} />
-      <div className={`flex-1 text-[14px] leading-relaxed ${caution ? "text-caution-text" : "text-error-text"}`}>
+    <div role={role} className="flex items-start gap-2.5 rounded-control bg-error-soft px-4 py-3">
+      <WarnIcon className="mt-0.5 shrink-0 text-error" />
+      <div className="flex-1 text-[14px] leading-relaxed text-error-text">
         {children}
         {action && <div className="mt-2">{action}</div>}
       </div>

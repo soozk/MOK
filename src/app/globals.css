@@ -18,10 +18,6 @@
   --color-error-text: #c62828;
   --color-error-soft: rgb(255 66 66 / 0.06);
   --color-error-ring: rgb(255 66 66 / 0.14);
-  /* 주의(Cautionary): 오류는 아니지만 확인이 필요한 안내(예: 영수증 합계와 총 금액이 다를 때). 몬타주 Orange/50 #FF9200 참고. 글자는 흰·연한 바탕에서 4.5:1을 넘도록 더 진한 값을 따로 둔다 */
-  --color-caution: #ff9200;
-  --color-caution-text: #995800;
-  --color-caution-soft: rgb(255 146 0 / 0.08);
 
   /* 글자 #171719 기준 투명도: 88 기본 / 61 보조 / 28 비활성·힌트 / 16 */
   --color-ink: rgb(23 23 25 / 0.88);
