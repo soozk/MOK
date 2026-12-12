@@ -135,7 +135,7 @@ function ResultScreen() {
       });
       if (route === "share") {
         try {
-          await navigator.share({ files: [file], title: `${title} 정산` }); // 공유 창이 결과: 스낵바는 없다
+          await navigator.share({ files: [file] }); // 파일만 넘긴다(title·text를 주면 카톡에 텍스트 메시지가 따로 간다). 공유 창이 결과: 스낵바는 없다
           track(EVENT.imageSaveCompleted, { save_route: "share", is_sample: draft!.isSample });
           return;
         } catch (e) {
