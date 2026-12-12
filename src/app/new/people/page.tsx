@@ -535,7 +535,7 @@ function PeopleScreen() {
               </div>
             )}
             {applied.rejected.length > 0 && (
-              <Alert>
+              <Alert tone="caution">
                 <p className="font-bold">반영하지 못한 부분</p>
                 <ul className="mt-1 flex flex-col gap-1.5">
                   {applied.rejected.map((r) => {
