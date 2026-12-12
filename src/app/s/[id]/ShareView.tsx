@@ -39,7 +39,7 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
       <p className="text-[14px] text-label">
         총무 {organizer?.name}님이 보낸 정산 · {s.participants.length}명
       </p>
-      <h1 className="mt-1 text-[26px] leading-tight font-bold text-ink">{s.title} 정산이 도착했어요</h1>
+      <h1 className="mt-1 text-[length:var(--text-title)] leading-tight font-bold text-ink">{s.title} 정산이 도착했어요</h1>
 
       <section className="mt-8" aria-labelledby="pick-title">
         <h2 id="pick-title" className="mb-3 text-[15px] font-bold text-ink">
@@ -49,18 +49,16 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
           {s.participants.map((p) => {
             const on = p.id === selected;
             return (
-              <button
+              <Button
                 key={p.id}
-                type="button"
+                variant={on ? "selected" : "ghost"}
                 aria-pressed={on}
                 // 선택된 이름을 다시 누르면 선택이 풀리고 처음 상태로 돌아간다.
                 onClick={() => setSelected(on ? null : p.id)}
-                className={`min-h-12 truncate rounded-xl border px-2 text-[15px] font-medium transition-colors ${
-                  on ? "border-brand bg-brand text-white" : "border-line bg-white text-ink active:bg-gray-50"
-                }`}
+                className="px-2"
               >
-                {p.name}
-              </button>
+                <span className="truncate">{p.name}</span>
+              </Button>
             );
           })}
         </div>
@@ -73,7 +71,7 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
           {me.amount === 0 && <p className="mt-1 text-[15px] text-body">보낼 돈이 없어요</p>}
 
           {/* 위쪽에는 큰 금액 아래에 항목 내역만 바로 보여 준다. (이름+금액 줄은 아래 전체 정산 내역에 있다) */}
-          <div className="receipt mt-5 rounded-sm px-5">
+          <div className="receipt mt-5 px-5">
             <PersonBreakdown
               person={me}
               rules={s.rules}
@@ -92,7 +90,7 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
       {/* 이름을 고르기 전에도 보이는 카드. 계좌를 입력하지 않은 정산이거나 내 몫이 0원이면 숨긴다. 순서: 이름 선택 → (선택 시) 내 몫 → 보낼 곳 */}
       {s.account && !(me && me.amount === 0) && (
         <section className="mt-6" aria-labelledby="account-title">
-          <div className="rounded-2xl border border-line p-4">
+          <div className="rounded-surface border border-line-soft p-4">
             <h2 id="account-title" className="text-[13px] font-normal text-label">
               보낼 곳
             </h2>

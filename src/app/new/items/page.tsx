@@ -139,15 +139,15 @@ function ItemsScreen() {
       {/* 합계: 박스 없이 라벨 아래에 금액 */}
       <div className="mb-6">
         <p className="text-[14px] text-label">총 금액</p>
-        <p className="amount mt-1 text-[30px]">{won(total)}</p>
+        <p className="amount mt-1 text-[length:var(--text-total)]">{won(total)}</p>
         {hasRound2 && (
           <p className="tnum mt-1 text-[13px] text-label">
             1차 {num(roundSum(1))} · 2차 {num(roundSum(2))}
           </p>
         )}
         {mismatches.length > 0 && (
-          <p className="tnum mt-2 flex items-center gap-1.5 text-[13px] text-warn">
-            <WarnIcon className="shrink-0 text-warn-icon" />
+          <p className="tnum mt-2 flex items-center gap-1.5 text-[13px] text-error-text">
+            <WarnIcon className="shrink-0 text-error" />
             영수증 합계와 {won(mismatches.reduce((acc, m) => acc + m.diff, 0))} 달라요
           </p>
         )}
@@ -191,7 +191,7 @@ function ItemsScreen() {
           )}
         </div>
         {!hasRound2 && add2Open && (
-          <div className="mt-3 rounded-2xl border border-dashed border-line p-4">
+          <div className="mt-3 rounded-surface border border-dashed border-line p-4">
             <p className="text-[13px] text-label">2차 영수증을 추가하면 1차/2차를 나눠 계산해요</p>
             <div className="mt-3 flex gap-2">
               <Button variant="secondary" size="action" className="flex-1" onClick={upload2.open}>
@@ -230,7 +230,7 @@ function ItemsScreen() {
             <img
               src="/sample-receipt.svg"
               alt="샘플 영수증: 한남동 고깃집, 합계 159,000원"
-              className="mt-2 w-full rounded-xl border border-line"
+              className="mt-2 w-full rounded-control border border-line"
             />
           )}
         </div>
@@ -243,7 +243,7 @@ function ItemsScreen() {
               <p className="mb-1.5 flex items-center gap-1.5 text-[13px] text-label">
                 {items.length > 0 ? (
                   <>
-                    <EditIcon size={14} /> 항목을 누르면 고칠 수 있어요
+                    <EditIcon /> 항목을 누르면 고칠 수 있어요
                   </>
                 ) : (
                   "영수증에 있는 메뉴와 금액을 넣어 주세요"
@@ -275,9 +275,9 @@ function ItemsScreen() {
         })}
 
       <BottomCTA>
-        {invalid && <p className="text-center text-[13px] text-warn">이름이 빈 항목이 있어요</p>}
+        {invalid && <p className="text-center text-[13px] text-error-text">이름이 빈 항목이 있어요</p>}
         {!invalid && draft.items.length > 0 && total <= 0 && (
-          <p className="text-center text-[13px] text-warn">총 금액이 0원이에요 · 항목 금액을 넣어 주세요</p>
+          <p className="text-center text-[13px] text-error-text">총 금액이 0원이에요 · 항목 금액을 넣어 주세요</p>
         )}
         <Button
           disabled={!itemsAreReady(draft)}
@@ -325,7 +325,7 @@ function ItemRow({
           className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 text-left"
         >
           <div className="min-w-0 flex-1">
-            <p className={`truncate text-[16px] ${item.name ? "text-ink" : "text-gray-400"}`}>
+            <p className={`truncate text-[16px] ${item.name ? "text-ink" : "text-hint"}`}>
               {item.name || "이름 없는 항목"}
             </p>
             <p className="tnum mt-0.5 text-[13px] text-label">
@@ -334,14 +334,14 @@ function ItemRow({
             </p>
           </div>
           <span className="amount text-[16px]">{won(item.totalPrice)}</span>
-          <EditIcon className={`shrink-0 ${open ? "text-brand" : "text-gray-400"}`} />
+          <EditIcon className={`shrink-0 ${open ? "text-brand" : "text-hint"}`} />
         </button>
         {/* 확인창 없이 바로 지우고, 삭제 직후 "되돌리기"를 보여 준다. 펜과 간격을 두고 터치 영역은 44px. */}
         <button
           type="button"
           onClick={onRemove}
           aria-label={`${item.name.trim() || "이름 없는 항목"} 삭제`}
-          className={`${CONTROL_CLASS.icon} ml-1 text-label active:bg-gray-100`}
+          className={`${CONTROL_CLASS.icon} ml-1 text-label active:bg-line-soft`}
         >
           <XIcon />
         </button>
@@ -472,12 +472,12 @@ function TabButton({
       aria-selected={selected}
       onClick={onClick}
       {...rest}
-      className={`${CONTROL_CLASS.chip} border px-4 font-semibold transition-colors ${
+      className={`${CONTROL_CLASS.chip} border px-3 font-medium transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-ring ${
         selected
-          ? "border-brand bg-brand text-white"
+          ? "border-brand-line bg-brand-soft text-brand"
           : plus
-            ? "border-dashed border-gray-300 bg-white text-brand active:bg-gray-50"
-            : "border-line bg-white text-body active:bg-gray-50"
+            ? "border-dashed border-line bg-paper text-brand active:bg-line-soft"
+            : "border-line bg-paper text-ink active:bg-line-soft"
       }`}
     >
       {children}

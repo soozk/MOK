@@ -1,3 +1,4 @@
+import { COLORS } from "@/lib/colors";
 const MAX_SIDE = 1600;
 const MAX_BYTES = 1_000_000; // 업로드 목표 크기 (Vercel 요청 제한 4.5MB보다 훨씬 작게)
 const START_QUALITY = 0.85;
@@ -87,7 +88,7 @@ export async function prepareReceiptImage(
     const h = Math.max(1, Math.round(decoded.height * scale));
     canvas.width = w;
     canvas.height = h;
-    ctx.fillStyle = "#fff"; // 투명 PNG가 검게 나오지 않도록
+    ctx.fillStyle = COLORS.paper; // 투명 PNG가 검게 나오지 않도록
     ctx.fillRect(0, 0, w, h);
     ctx.drawImage(decoded.source, 0, 0, w, h);
 

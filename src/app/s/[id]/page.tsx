@@ -69,13 +69,13 @@ async function ShareContent({ params }: Props) {
 function Notice({ title, body }: { title: string; body: string }) {
   return (
     <div className="flex flex-col items-center pt-24 text-center">
-      <div className="receipt w-full rounded-sm px-6 py-4">
-        <p className="text-[22px] font-bold text-ink">{title}</p>
+      <div className="receipt w-full px-6 py-4">
+        <p className="text-[length:var(--text-title)] font-bold text-ink">{title}</p>
         <p className="mt-2 text-[15px] text-label">{body}</p>
       </div>
       <Link
         href="/"
-        className="mt-10 flex min-h-12 w-full items-center justify-center rounded-2xl bg-brand text-[16px] font-semibold text-white"
+        className="mt-10 flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-[15px] font-semibold text-on-brand"
       >
         나도 정산하기
       </Link>

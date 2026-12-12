@@ -6,6 +6,7 @@ import { EVENT, aiProps, toFailReason, track } from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
 import { RECEIPT_TYPES, type RecognizedReceipt } from "@/lib/types";
+import { BottomSheet } from "@/components/ui/drawer";
 import { Alert, Button, CameraIcon, ImageIcon, TextButton, XIcon } from "./ui";
 
 type Phase =
@@ -178,39 +179,27 @@ export function useReceiptUpload(opts: {
         onChange={onPickAlbum}
       />
 
-      {phase.kind === "sheet" && (
-        <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="영수증 등록 방법">
-          <button
-            type="button"
-            className="animate-fade absolute inset-0 bg-black/40"
-            aria-label="닫기"
-            onClick={() => setPhase({ kind: "idle" })}
-          />
-          <div className="animate-sheet absolute inset-x-0 bottom-0 mx-auto max-w-[480px] rounded-t-3xl bg-white px-5 pt-3 pb-[max(20px,env(safe-area-inset-bottom))]">
-            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-gray-200" />
-            <p className="mb-3 text-[17px] font-bold text-ink">영수증을 어떻게 올릴까요?</p>
-            <div className="flex flex-col gap-2">
-              <SheetButton icon={<CameraIcon />} onClick={() => cameraRef.current?.click()}>
-                사진 찍기
-              </SheetButton>
-              <SheetButton icon={<ImageIcon />} onClick={() => albumRef.current?.click()}>
-                앨범에서 선택
-              </SheetButton>
-            </div>
-          </div>
+      <BottomSheet open={phase.kind === "sheet"} onClose={() => setPhase({ kind: "idle" })} title="영수증을 어떻게 올릴까요?">
+        <div className="flex flex-col gap-2">
+          <SheetButton icon={<CameraIcon />} onClick={() => cameraRef.current?.click()}>
+            사진 찍기
+          </SheetButton>
+          <SheetButton icon={<ImageIcon />} onClick={() => albumRef.current?.click()}>
+            앨범에서 선택
+          </SheetButton>
         </div>
-      )}
+      </BottomSheet>
 
       {(phase.kind === "loading" || phase.kind === "error") && (
-        <div className="animate-fade fixed inset-0 z-40 flex justify-center bg-white" role="dialog" aria-modal="true">
+        <div className="animate-fade fixed inset-0 z-40 flex justify-center bg-paper" role="dialog" aria-modal="true">
           <div className="flex w-full max-w-[480px] flex-col px-5 pt-6">
             {phase.kind === "loading" ? (
               <div aria-live="polite" aria-busy="true">
-                <p className="text-[22px] leading-snug font-bold text-ink">
+                <p className="text-[length:var(--text-title)] leading-snug font-bold text-ink">
                   {phase.step === "prepare" ? "사진을 준비하고 있어요" : "영수증을 읽고 있어요"}
                 </p>
                 <p className="mt-2 text-[15px] text-label">{slow ? AI_SLOW_NOTICE : "보통 10초 안에 끝나요"}</p>
-                <div className="receipt mt-8 flex flex-col gap-4 rounded-sm px-5">
+                <div className="receipt mt-8 flex flex-col gap-4 px-5">
                   <div className="skeleton h-5 w-1/2" />
                   <div className="dashed" />
                   {[0.8, 0.6, 0.7, 0.5, 0.65].map((w, i) => (
@@ -237,13 +226,13 @@ export function useReceiptUpload(opts: {
                   <button
                     type="button"
                     onClick={() => setPhase({ kind: "idle" })}
-                    className="-mr-2 flex size-11 items-center justify-center rounded-full text-ink active:bg-gray-100"
+                    className="-mr-2 flex size-11 items-center justify-center rounded-control text-ink active:bg-line-soft"
                     aria-label="닫기"
                   >
-                    <XIcon size={22} />
+                    <XIcon />
                   </button>
                 </div>
-                <p className="mt-2 text-[22px] font-bold text-ink">영수증을 읽지 못했어요</p>
+                <p className="mt-2 text-[length:var(--text-title)] font-bold text-ink">영수증을 읽지 못했어요</p>
                 <div className="mt-5">
                   <Alert>{phase.message}</Alert>
                 </div>
@@ -290,9 +279,9 @@ function SheetButton({
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-14 items-center gap-3 rounded-2xl px-4 text-left text-[16px] font-semibold text-ink active:bg-gray-50"
+      className="flex min-h-14 items-center gap-3 rounded-control px-4 text-left text-[16px] font-semibold text-ink active:bg-line-soft"
     >
-      <span className="flex size-10 items-center justify-center rounded-full bg-brand-soft text-brand">
+      <span className="flex size-10 items-center justify-center rounded-control bg-brand-soft text-brand">
         {icon}
       </span>
       {children}

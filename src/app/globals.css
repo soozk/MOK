@@ -1,24 +1,53 @@
 @import "tailwindcss";
 
 /*
- * MOK 디자인 토큰 (PRD 7장)
- * 포인트: 인디고 / 경고·오류: 핑크 / 배경: 화이트 / 본문 진한 회색, 라벨 연한 회색
+ * MOK 디자인 토큰. 색·라운드는 여기 CSS 변수로만 정의하고, 화면은 변수(Tailwind 이름 bg-brand 등)로만 쓴다.
+ * 같은 값을 서버에서 그리는 이미지(첫 화면 미리보기·로고)가 쓰도록 lib/colors.ts 에도 있고, 둘이 같은지 colors.test.ts 가 확인한다.
+ * 몽타주의 체계(투명도 단계, 크기 단계, 포커스 링 패턴)는 참고하고, 색·라운드 값은 MOK에 맞게 정했다. (docs/design-tokens-montage.md)
  */
 @theme {
-  --color-brand: var(--color-indigo-600);
-  --color-brand-strong: var(--color-indigo-700);
-  --color-brand-soft: var(--color-indigo-50);
-  --color-warn: var(--color-pink-600); /* 텍스트용: 흰 배경/pink-50 위 AA 대비 확보 */
-  --color-warn-icon: var(--color-pink-500);
-  --color-warn-soft: var(--color-pink-50);
-  --color-ink: var(--color-gray-900);
-  --color-body: var(--color-gray-700);
-  --color-label: var(--color-gray-500);
-  --color-line: var(--color-gray-200);
-  --color-surface: var(--color-gray-50);
+  /* 메인: 흰 배경 위 글자·흰 글자 위 배경 6.19:1, 연한 배경 위 5.51:1 */
+  --color-brand: #3f51d9;
+  --color-brand-strong: #3342b8; /* 눌림 */
+  --color-brand-soft: #f0f1fc; /* 선택된 칩·연한 배경 */
+  --color-brand-line: rgb(63 81 217 / 0.28); /* 선택된 칩 테두리 */
+  --color-brand-ring: rgb(63 81 217 / 0.14); /* 포커스 링 */
+
+  /* 에러: 선·아이콘·링은 #ff4242, 글자는 흰/연한 배경 위 4.5:1을 위해 더 진한 값 */
+  --color-error: #ff4242;
+  --color-error-text: #c62828;
+  --color-error-soft: rgb(255 66 66 / 0.06);
+  --color-error-ring: rgb(255 66 66 / 0.14);
+
+  /* 글자 #171719 기준 투명도: 88 기본 / 61 보조 / 28 비활성·힌트 / 16 */
+  --color-ink: rgb(23 23 25 / 0.88);
+  --color-body: rgb(23 23 25 / 0.88);
+  --color-label: rgb(23 23 25 / 0.61);
+  --color-hint: rgb(23 23 25 / 0.28);
+  --color-faint: rgb(23 23 25 / 0.16);
+
+  /* 테두리 #70737c: 16 기본 / 8 카드·약한 구분선 */
+  --color-line: rgb(112 115 124 / 0.16);
+  --color-line-soft: rgb(112 115 124 / 0.08);
+
+  --color-paper: #ffffff;
+  --color-on-brand: #ffffff;
+  --color-surface: #f7f7f8; /* 영수증 카드 바탕 */
+  --color-disabled: #f4f4f5; /* 비활성 버튼 바탕. 글자는 faint (몽타주 disable 토큰 방식) */
+  --color-dim: rgb(23 23 25 / 0.22); /* 시트·미리보기 뒤 딤 */
+  --color-snackbar: rgb(23 23 25 / 0.92);
+
+  /* 라운드는 3단계만 쓴다 */
+  --radius-chip: 10px; /* 칩 */
+  --radius-control: 12px; /* 버튼·입력칸·세그먼트·스낵바 */
+  --radius-surface: 16px; /* 시트 위쪽·드롭다운 목록·카드 */
+  --radius-inset: 8px; /* 세그먼트 안쪽 칸 하나만: 바깥 12 − 안쪽 여백 4 (바깥 모서리와 같은 중심) */
+
+  --shadow-segment: 0 1px 2px -1px rgb(23 23 25 / 0.1);
+  --shadow-surface: 0 1px 2px rgb(23 23 25 / 0.04); /* 드롭다운 목록 */
 
   --font-sans:
-    "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+    var(--font-pretendard), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
     "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
 
   --animate-toast: toast-in 200ms ease-out;
@@ -60,7 +89,7 @@
   --receipt-tooth: 8px; /* 가장자리 물결(톱니) 한 칸의 너비 */
   --dash-width: 1.5px; /* 점선 굵기 */
   --text-title: 24px;
-  --text-total: 30px;
+  --text-total: 32px;
   --text-name: 16px;
   --text-amount: 22px;
   --text-caption: 13px;
@@ -73,7 +102,7 @@ html {
 }
 
 body {
-  background: #fff;
+  background: var(--color-paper);
   color: var(--color-body);
   font-family: var(--font-sans);
   word-break: keep-all;
@@ -110,10 +139,10 @@ body {
 
 /* 스켈레톤 */
 .skeleton {
-  background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 37%, #f3f4f6 63%);
+  background: linear-gradient(90deg, var(--color-line-soft) 25%, var(--color-line) 37%, var(--color-line-soft) 63%);
   background-size: 400% 100%;
   animation: shimmer 1.4s ease infinite;
-  border-radius: 8px;
+  border-radius: var(--radius-chip);
 }
 @keyframes shimmer {
   0% { background-position: 100% 50%; }

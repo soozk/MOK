@@ -36,12 +36,12 @@ export const CONTROL_CLASS = {
   inputButton: "h-12",
   /** 칩·탭: 36px + 위아래 4px 확장 = 44px. 가로 패딩은 쓰는 곳에서 정한다. */
   chip:
-    "relative inline-flex h-9 items-center justify-center gap-1 rounded-full text-[14px] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
-  /** 보조 버튼: 40px + 위아래 2px 확장 = 44px */
+    "relative inline-flex h-9 items-center justify-center gap-1 rounded-chip text-[14px] after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
+  /** 보조 버튼(참고용. 실제 모양은 components/ui/button.tsx): 40px + 위아래 2px 확장 = 44px */
   action:
-    "relative inline-flex h-10 items-center justify-center gap-1 rounded-xl px-4 text-[14px] font-semibold after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-['']",
-  /** 동그란 아이콘 버튼(40px): 사방 2px 확장 = 44px */
-  icon: "relative flex size-10 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-0.5 after:content-['']",
+    "relative inline-flex h-10 items-center justify-center gap-1 rounded-control px-4 text-[14px] font-semibold after:absolute after:inset-x-0 after:-inset-y-0.5 after:content-['']",
+  /** 아이콘 버튼(40px, 라운드 12): 사방 2px 확장 = 44px */
+  icon: "relative flex size-10 shrink-0 items-center justify-center rounded-control after:absolute after:-inset-0.5 after:content-['']",
 } as const;
 
 export interface DesignTokens {
@@ -49,6 +49,7 @@ export interface DesignTokens {
     brand: string;
     brandStrong: string;
     brandSoft: string;
+    paper: string;
     ink: string;
     body: string;
     label: string;
@@ -82,6 +83,7 @@ export function readDesignTokens(): DesignTokens {
       brand: color("brand"),
       brandStrong: color("brand-strong"),
       brandSoft: color("brand-soft"),
+      paper: color("paper"),
       ink: color("ink"),
       body: color("body"),
       label: color("label"),

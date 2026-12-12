@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { cacheLife } from "next/cache";
 import { ImageResponse } from "next/og";
+import { COLORS } from "@/lib/colors";
 import { logoSvg } from "@/lib/logo";
 import { PREVIEW_CARD } from "@/lib/preview";
 
@@ -16,16 +17,16 @@ export const alt = "MOK(몫) · 영수증을 찍으면 각자 몫만 알려드�
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-// 서비스 색 (globals.css 의 토큰과 같은 값)
+// 서비스 색 (globals.css 의 토큰과 같은 값: lib/colors.ts)
 const COLOR = {
-  bg: "#EEF2FF", // brand-soft (indigo-50)
-  brand: "#4F46E5", // brand (indigo-600)
-  ink: "#111827", // gray-900
-  body: "#374151", // gray-700
-  label: "#6B7280", // gray-500
-  line: "#E5E7EB", // gray-200
-  card: "#FFFFFF", // 카드 바탕 (화면은 gray-50이지만 연보라 배경 위에서 윤곽이 보이도록 흰색)
-  tag: "#F3F4F6", // gray-100
+  bg: COLORS.brandSoft,
+  brand: COLORS.brand,
+  ink: COLORS.ink,
+  body: COLORS.ink,
+  label: COLORS.label,
+  line: COLORS.line,
+  card: COLORS.paper, // 카드 바탕 (연한 배경 위에서 윤곽이 보이도록 흰색)
+  tag: COLORS.lineSoft,
 };
 
 /** 화면의 첫 화면 카드를 이 배율로 키워 그린다 */

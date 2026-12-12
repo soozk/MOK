@@ -1,6 +1,9 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
+import { createContext, useContext } from "react";
+import { Toaster, toast } from "sonner";
+import { Snackbar } from "@/components/ui/snackbar";
 
 /** 알림에 붙이는 동작 버튼 (예: 삭제 후 "되돌리기"). 동작이 있는 알림은 눌러 볼 시간이 필요해 더 오래 보인다. */
 export interface ToastAction {
@@ -12,41 +15,36 @@ export interface ToastAction {
 
 const ToastContext = createContext<(message: string, action?: ToastAction) => void>(() => {});
 
-export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<{ message: string; action?: ToastAction } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+/** 화면 아래 고정 버튼 영역 위에 뜨게 하는 간격 (ui.tsx BottomCTA 위) */
+const OFFSET = { bottom: 128, left: 16, right: 16 };
 
-  const show = useCallback((msg: string, action?: ToastAction) => {
-    if (timer.current) clearTimeout(timer.current);
-    setToast({ message: msg, action });
-    timer.current = setTimeout(() => setToast(null), action ? 6000 : 2000);
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const show = useCallback((message: string, action?: ToastAction) => {
+    toast.dismiss(); // 알림은 한 번에 하나만
+    toast.custom(
+      (id) => (
+        <Snackbar
+          message={message}
+          action={
+            action && {
+              label: action.label,
+              ariaLabel: action.ariaLabel,
+              onClick: () => {
+                action.onClick();
+                toast.dismiss(id);
+              },
+            }
+          }
+        />
+      ),
+      { duration: action ? 6000 : 2000 },
+    );
   }, []);
 
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div aria-live="polite" className="pointer-events-none">
-        {toast && (
-          <div className="animate-toast fixed bottom-32 left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-1 rounded-full bg-gray-900/90 py-1 pr-1.5 pl-4 text-[14px] font-medium text-white">
-            <span className="min-w-0 truncate py-1.5">{toast.message}</span>
-            {toast.action && <span aria-hidden="true">·</span>}
-            {toast.action && (
-              <button
-                type="button"
-                aria-label={toast.action.ariaLabel}
-                onClick={() => {
-                  toast.action?.onClick();
-                  if (timer.current) clearTimeout(timer.current);
-                  setToast(null);
-                }}
-                className="pointer-events-auto min-h-11 shrink-0 rounded-full px-3 font-semibold text-indigo-200 underline underline-offset-2 active:bg-white/10"
-              >
-                {toast.action.label}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <Toaster position="bottom-center" offset={OFFSET} mobileOffset={OFFSET} visibleToasts={1} />
     </ToastContext.Provider>
   );
 }

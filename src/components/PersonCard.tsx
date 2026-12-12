@@ -36,7 +36,7 @@ export function PersonCard({
   const tags = describeRuleSet(mine, items, !open);
 
   return (
-    <li className={`receipt rounded-sm px-5 ${highlight ? "ring-0" : ""}`}>
+    <li className={`receipt px-5 ${highlight ? "ring-0" : ""}`}>
       <button
         type="button"
         onClick={() => {

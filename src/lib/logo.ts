@@ -2,7 +2,9 @@
  * MOK 로고. 화면(components/Logo.tsx)과 정산 이미지(lib/share-image.ts)가 이 파일의 같은 마크업을 쓴다.
  * 글자 M·K와 가운데 O를 한 가지 색으로 그린다. O는 코인이 쌓여 있는 모양이다.
  */
-export const BRAND = "#4F46E5";
+import { COLORS } from "@/lib/colors";
+
+export const BRAND = COLORS.brand;
 
 export const LOGO_VIEWBOX = { width: 82, height: 32 } as const;
 

@@ -74,7 +74,7 @@ export default function Home() {
       </header>
 
       <section className="flex flex-1 flex-col justify-center pb-6">
-        <h1 className="text-[30px] leading-[1.3] font-extrabold tracking-tight text-ink">
+        <h1 className="text-[32px] leading-[1.3] font-bold tracking-tight text-ink">
           영수증을 찍으면
           <br />
           <span className="text-brand">각자 몫</span>만 알려드릴게요
@@ -105,19 +105,18 @@ export default function Home() {
         </p>
       </BottomCTA>
       {upload.element}
-      {pickingSample && (
-        <SampleSheet
-          onClose={() => {
-            setPickingSample(false);
-            // 닫으면 열었던 버튼으로 포커스를 돌려준다 (키보드·스크린리더 사용자가 위치를 잃지 않게)
-            requestAnimationFrame(() => sampleTrigger.current?.focus());
-          }}
-          onPick={(kind) => {
-            setPickingSample(false);
-            startSample(kind);
-          }}
-        />
-      )}
+      <SampleSheet
+        open={pickingSample}
+        onClose={() => {
+          setPickingSample(false);
+          // 닫으면 열었던 버튼으로 포커스를 돌려준다 (키보드·스크린리더 사용자가 위치를 잃지 않게)
+          requestAnimationFrame(() => sampleTrigger.current?.focus());
+        }}
+        onPick={(kind) => {
+          setPickingSample(false);
+          startSample(kind);
+        }}
+      />
     </main>
   );
 }
@@ -125,7 +124,7 @@ export default function Home() {
 /** 첫 화면 일러스트: 결과 카드 미리보기 (이미지 없이 그려 LCP를 가볍게). 내용은 lib/preview.ts */
 function ReceiptPreview() {
   return (
-    <div className="receipt mt-10 rounded-sm px-5" aria-hidden="true">
+    <div className="receipt mt-10 px-5" aria-hidden="true">
       <p className="text-[13px] font-medium text-label">{PREVIEW_CARD.title}</p>
       <div className="dashed my-3" />
       <ul className="flex flex-col gap-3">
@@ -134,7 +133,7 @@ function ReceiptPreview() {
             <span className="text-[15px] text-ink">
               {r.name}
               {r.note && (
-                <span className="ml-2 rounded-md bg-white px-1.5 py-0.5 text-[12px] text-label">{r.note}</span>
+                <span className="ml-2 rounded-chip bg-paper px-1.5 py-0.5 text-[12px] text-label">{r.note}</span>
               )}
             </span>
             <span className="amount text-[17px]">{r.amount}</span>

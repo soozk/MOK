@@ -432,13 +432,9 @@ function PeopleScreen() {
               setNameError(null);
             }}
           />
-          <button
-            type="submit"
-            disabled={!name.trim()}
-            className={`${CONTROL_CLASS.inputButton} shrink-0 rounded-xl bg-brand px-4 text-[15px] font-semibold text-white disabled:bg-gray-200 disabled:text-gray-500`}
-          >
+          <Button type="submit" disabled={!name.trim()} className="w-auto shrink-0">
             추가
-          </button>
+          </Button>
         </form>
         {nameError && (
           <div className="mt-3">
@@ -453,7 +449,7 @@ function PeopleScreen() {
         <h2 id="rules-title" className="mb-2 text-[15px] font-bold text-ink">
           말로 설명하기 <span className="text-[13px] font-normal text-label">(선택)</span>
         </h2>
-        <div className="rounded-2xl border border-line focus-within:border-brand focus-within:ring-2 focus-within:ring-indigo-100">
+        <div className="rounded-control border border-line bg-paper focus-within:border-brand focus-within:ring-4 focus-within:ring-brand-ring">
           <label htmlFor="nl" className="sr-only">
             예외 조건 설명
           </label>
@@ -465,7 +461,7 @@ function PeopleScreen() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={nlPlaceholder(receiptKind, draft.participants)}
-            className="block w-full resize-none rounded-2xl bg-transparent px-4 pt-3 text-[16px] text-ink placeholder:text-gray-400 focus:outline-none"
+            className="block w-full resize-none rounded-control bg-transparent px-4 pt-3 text-[16px] text-ink placeholder:text-hint focus:outline-none"
           />
           <div className="flex justify-end p-2">
             <Button size="action" onClick={interpret} disabled={!text.trim() || loading || hasEmpty}>
@@ -511,7 +507,7 @@ function PeopleScreen() {
         {applied && (appliedRules.length > 0 || applied.rejected.length > 0) && (
           <div className="mt-3 flex flex-col gap-3" aria-live="polite">
             {appliedRules.length > 0 && (
-              <div className="rounded-2xl bg-brand-soft p-4">
+              <div className="rounded-surface bg-brand-soft p-4">
                 <p className="text-[14px] font-bold text-brand-strong">이렇게 반영했어요</p>
                 <ul className="mt-1.5 flex flex-col gap-1.5">
                   {summaryLines.map((l) => (
@@ -520,7 +516,7 @@ function PeopleScreen() {
                       <button
                         type="button"
                         onClick={() => removeApplied(l.rules)}
-                        className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-gray-100`}
+                        className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-line-soft`}
                         aria-label={`${l.label} 빼기`}
                       >
                         <XIcon />
@@ -608,7 +604,7 @@ function PeopleScreen() {
               return (
                 <li key={it.id}>
                   {showRound && <p className="mb-2 text-[13px] font-medium text-label">{it.round}차</p>}
-                  <div id={`menu-card-${it.id}`} className="scroll-mb-40 rounded-2xl border border-line px-4">
+                  <div id={`menu-card-${it.id}`} className="scroll-mb-40 rounded-surface border border-line-soft px-4">
                     {expandAll ? (
                       <div className="flex min-h-14 w-full items-center gap-3 py-2.5">{head}</div>
                     ) : (
@@ -683,18 +679,18 @@ function PeopleScreen() {
             return (
               <li
                 key={p.id}
-                className={`rounded-2xl border px-4 py-2.5 ${dup ? "border-pink-300 bg-warn-soft" : "border-line"}`}
+                className={`rounded-surface border px-4 py-2.5 ${dup ? "border-error bg-error-soft" : "border-line-soft"}`}
               >
                 <div className="flex items-center gap-2">
                   {i === 0 ? (
-                    <p className={`flex h-10 min-w-0 flex-1 items-center truncate text-[16px] ${p.name.trim() ? "font-semibold text-ink" : "text-gray-400"}`}>
+                    <p className={`flex h-10 min-w-0 flex-1 items-center truncate text-[16px] ${p.name.trim() ? "font-semibold text-ink" : "text-hint"}`}>
                       {p.name.trim() || "내 이름을 위에 입력해 주세요"}
                     </p>
                   ) : (
                     <input
                       aria-label={`${i + 1}번째 참석자 이름`}
                       placeholder="이름"
-                      className="h-10 min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-ink placeholder:font-normal placeholder:text-gray-400 focus:outline-none"
+                      className="h-10 min-w-0 flex-1 bg-transparent text-[16px] font-semibold text-ink placeholder:font-normal placeholder:text-hint focus:outline-none"
                       value={p.name}
                       onChange={(e) => rename(p.id, e.target.value)}
                     />
@@ -705,7 +701,7 @@ function PeopleScreen() {
                     <button
                       type="button"
                       onClick={() => remove(p.id)}
-                      className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-gray-100`}
+                      className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-line-soft`}
                       aria-label={`${p.name || "참석자"} 빼기`}
                     >
                       <XIcon />
@@ -788,7 +784,7 @@ function PeopleScreen() {
                             className={`${CONTROL_CLASS.chip} bg-surface px-3 text-body`}
                             aria-label={`${describeRule(r, draft.items)} 조건 지우기`}
                           >
-                            {describeRule(r, draft.items)} <XIcon size={14} />
+                            {describeRule(r, draft.items)} <XIcon />
                           </button>
                         </li>
                       ))}
@@ -808,7 +804,7 @@ function PeopleScreen() {
       )}
 
       <BottomCTA>
-        {showBlocker && <p className="mb-2 text-center text-[13px] font-medium text-warn">{blocker}</p>}
+        {showBlocker && <p className="mb-2 text-center text-[13px] font-medium text-error-text">{blocker}</p>}
         {guard && (
           <div className="mb-3">
             <Alert
@@ -848,8 +844,7 @@ function PeopleScreen() {
         <Button
           disabled={!canNext && !nameMissing}
           aria-disabled={nameMissing ? true : undefined}
-          className="aria-disabled:bg-gray-200 aria-disabled:text-gray-500"
-          onClick={goResult}
+                    onClick={goResult}
         >
           결과 보기
         </Button>

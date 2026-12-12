@@ -263,21 +263,21 @@ function ResultScreen() {
       </BottomCTA>
 
       {imageUrl && (
-        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/80 p-6" role="dialog" aria-modal="true" aria-label="결과 이미지">
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-snackbar p-6" role="dialog" aria-modal="true" aria-label="결과 이미지">
           <button
             type="button"
             onClick={() => {
               URL.revokeObjectURL(imageUrl);
               setImageUrl(null);
             }}
-            className="absolute top-4 right-4 flex size-11 items-center justify-center rounded-full text-white"
+            className="absolute top-4 right-4 flex size-11 items-center justify-center rounded-control text-on-brand"
             aria-label="닫기"
           >
-            <XIcon size={24} />
+            <XIcon />
           </button>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={imageUrl} alt={`${title} 정산 결과 이미지`} className="max-h-[75vh] w-auto rounded-lg" />
-          <p className="mt-4 text-[15px] text-white">이미지를 길게 눌러 저장해 주세요</p>
+          <img src={imageUrl} alt={`${title} 정산 결과 이미지`} className="max-h-[75vh] w-auto rounded-surface" />
+          <p className="mt-4 text-[15px] text-on-brand">이미지를 길게 눌러 저장해 주세요</p>
         </div>
       )}
     </main>
