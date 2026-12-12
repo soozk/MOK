@@ -16,6 +16,17 @@
 | 5 | Button 변형 Large·Solid·Primary `16215:37603` | 성공: 라운드, 좌우 여백, 글자 |
 | 6 | Textfield 변형 Large·Negative·Focus `16215:31562` | 성공: 라운드, 에러 테두리, 포커스 링, 안쪽 여백, 글자. 자동완성 목록 스타일도 함께 옴 |
 
+**3차(남은 '못 읽음' 보완, 교육용 팀이라 한도 없음):** 대표 변형 노드 6번, 재시도 없음.
+
+| 순서 | 노드 | 결과 |
+|---|---|---|
+| 7 | Button Medium·Outlined·Primary `16215:38028` | 성공 |
+| 8 | Button Medium·Outlined·Assistive `16215:38118` | 성공 |
+| 9 | Button Medium·Solid·Assistive `16215:37711` | 성공(요청 밖이지만 Assistive 기본형이라 함께 읽음) |
+| 10 | Textfield Large·Normal·기본 `16215:31386` | 성공 |
+| 11 | Textfield Large·Normal·Focus `16215:31426` | 성공 |
+| 12 | Select 변형 Active·Focus·메뉴 열림 `16215:33183` | 성공(응답이 커서 파일로 저장해 필요한 값만 뽑음) |
+
 세트가 큰 컴포넌트는 변형 하나만 읽을 수 있어서, 읽은 변형 이외의 크기·상태(Button Medium/Small/XSmall·Outlined, Textfield 기본/일반 포커스, Select 전체)는 **못 읽음**이다. 아래 표에서 값 옆에 어느 변형인지 적었다.
 
 ## 1. 색
@@ -88,7 +99,13 @@
 | 〃 좌우 여백 | **20px** (`spacing-20`), 위아래 13px | 읽음 |
 | 〃 글자 | **15px · 600** (Body 2/Normal Bold), 줄높이 1.467, 흰색 | 읽음 |
 | 〃 색 | 채움 `surface-brand-primary` `#0066FF`, 글자 흰색. 눌림은 `foreground-neutral-primary` 오버레이(투명도로 처리) | 읽음 |
-| Medium · Small · XSmall, Outlined, Assistive의 라운드·여백·글자 | **못 읽음** | 세트가 커서 대표 변형 하나만 읽음 |
+| **Medium · Outlined · Primary** 라운드 | **12px** (`radius-12`) | 읽음(`16215:38028`) |
+| 〃 좌우·위아래 여백 | **16px** (`spacing-16`) · 10px, 최소 높이 40, 아이콘 18, 아이콘 간격 4 | 읽음 |
+| 〃 글자 | **14px · 600** (Label 1 Bold), 줄높이 1.429, 자간 1.45% | 읽음 |
+| 〃 테두리·글자 색 | 테두리 1px `line-neutral-secondary` `#70737C` · 16%, 글자 `surface-brand-primary` `#0066FF`, 배경 없음 | 읽음 |
+| **Medium · Outlined · Assistive** | 위와 같고 글자만 `foreground-neutral-primary` `#171719` | 읽음(`16215:38118`) |
+| **Medium · Solid · Assistive** | 라운드 12, 여백 16/10, 글자 14·600, 배경 `surface-neutral-secondary` `#70737C` · 8%, 글자 `foreground-neutral-secondary` `#2E2F33` · 88% | 읽음(`16215:37711`) |
+| Small · XSmall, Large Outlined, Negative, 비활성, 로딩 | **못 읽음** | |
 
 텍스트 버튼(Text Button) 높이는 32(Medium)·28(Small)로 **추정**한다.
 
@@ -123,23 +140,30 @@ Large의 글자 크기는 코드에서 확인했고, Medium 이하는 코드에 
 | 〃 글자 | **15px · 400** (Body 2/Normal Regular), 입력 전 글자색 `foreground-neutral-tertiary` `#37383C` · 61% | 읽음 |
 | 〃 **에러** 테두리 | 1px `line-negative-strong` `#FF4242` · 52% | 읽음 |
 | 〃 **에러 + 포커스** | 위 테두리 + 바깥 4px 링 `line-negative-focus` `#FF4242` · 12% (`Shadow/Ring/Negative`) | 읽음 |
-| 〃 **기본** 테두리 | **못 읽음** | 이 변형에 없음 |
-| 〃 **일반 포커스** 테두리·링 | **못 읽음** | 후보: `line-brand-strong` `#0066FF` · 43%, 링 `line-brand-focus` `#0066FF` · 12%. 어느 값인지 확인 못 함 |
+| 〃 **기본** 테두리 | 1px `status/border` `#70737C` · 16% (라운드 14, 포커스 링 없음) | 읽음(`16215:31386`) |
+| 〃 **일반 포커스** 테두리·링 | 1px `status/border-focus` `#0066FF` · 43% + 바깥 4px 링 `#0066FF` · 12% | 읽음(`16215:31426`) |
 | Medium 크기, Positive, 비활성의 값 | **못 읽음** | |
-| 드롭다운(Select) 라운드·여백·테두리 | **못 읽음** | Select 세트가 구조만 와서 값 없음 |
+| **Select** (Active·Focus·메뉴 열림 변형) 라운드 | **14px** (`radius-14`) | 읽음(`16215:33183`) |
+| 〃 안쪽 여백 | 8px 전체(내용 좌우 4px 추가), 최소 높이 24 내용 | 읽음 |
+| 〃 포커스 테두리 | Textfield와 같음: 1px `#0066FF` 43% + 4px 링 12% | 읽음 |
+| 〃 기본(포커스 아님) 테두리 | **못 읽음** (Textfield 기본과 같을 것으로 **추정**) | 이 변형은 포커스 상태 |
+| 〃 글자 | 15px, 값 Regular(400), 선택 항목 Medium(500) `#171719`, 자간 0.144px | 읽음 |
+| 〃 **열린 목록** | 흰 배경 `surface-elevated-primary`, 테두리 1px `#EAEBEC`, 라운드 **16px**, 그림자 `0 1px 2px #0000000A`, 최대 높이 400, 좌우 여백 20 · 위아래 8 | 읽음 |
+| 〃 목록 항목 | 위아래 8px, 항목 사이 간격 4, 글자 15·500, 눌림 오버레이 라운드 16 | 읽음 |
+| 〃 다중선택 체크박스 | 18px, 라운드 5, 테두리 1.5px `line-neutral-primary` `#70737C` · 22% | 읽음 |
 
-참고: Textfield 코드에 함께 들어온 **자동완성 목록**(입력칸 아래 뜨는 목록)의 값은 읽었다. Select 자체의 목록이 아니라 같은 계열 목록의 참고값이다: 컨테이너 배경 `surface-elevated-primary` 흰색, 테두리 1px `line-neutral-secondaryOpaque` `#EAEBEC`, 라운드 **16px**, 그림자 `0 1px 2px #0000000A`, 좌우 여백 20px, 항목 위아래 8px, 항목 글자 16px(작성 부분 600 / 자동완성 부분 400), 제목 12px·600 `#37383C` · 61%.
+참고(이전 읽기): Textfield 코드에 함께 들어온 **자동완성 목록**(입력칸 아래 뜨는 목록)의 값은 읽었다. Select 자체의 목록이 아니라 같은 계열 목록의 참고값이다: 컨테이너 배경 `surface-elevated-primary` 흰색, 테두리 1px `line-neutral-secondaryOpaque` `#EAEBEC`, 라운드 **16px**, 그림자 `0 1px 2px #0000000A`, 좌우 여백 20px, 항목 위아래 8px, 항목 글자 16px(작성 부분 600 / 자동완성 부분 400), 제목 12px·600 `#37383C` · 61%.
 
 ## 라운드 변수 10 / 12 / 14 / 16 이 쓰이는 곳
 | 변수 | 값 | 쓰인 곳(읽은 범위) |
 |---|---|---|
 | `radius-8` | 8 | Chip XSmall |
 | `radius-10` | 10 | Chip Small · Medium |
-| `radius-12` | 12 | Chip Large, 액션 영역 버튼의 눌림 오버레이 |
-| `radius-14` | 14 | Button Large·Solid·Primary, Textfield Large (배경·테두리·포커스 링) |
-| `radius-16` | 16 | 자동완성 목록 컨테이너, 목록 항목 눌림 오버레이 |
+| `radius-12` | 12 | Chip Large, Button Medium(Outlined·Solid 모두), 자동완성 액션 항목 눌림 오버레이 |
+| `radius-14` | 14 | Button Large·Solid·Primary, Textfield Large, Select (배경·테두리·포커스 링) |
+| `radius-16` | 16 | 자동완성·Select 열린 목록 컨테이너(값 `16px` 직접), 목록 항목 눌림 오버레이(`radius-16`) |
 
-버튼 Medium 이하와 Select의 라운드는 못 읽어서 이 표에 없다.
+버튼 Small·XSmall의 라운드는 못 읽어서 이 표에 없다. 요약: 칩 8·10·12, 버튼 12(Medium)·14(Large), 입력칸·Select 14, 열린 목록 16.
 
 ## 5. 글자 (Pretendard JP)
 글꼴은 **Pretendard JP**다. 굵기 열: Bold 스타일은 Display·Title이 700, Heading 이하는 SemiBold 600이다. 자간은 원값 그대로이며 **%** 단위다(칩 코드에서 확인: 14px 글자 자간 1.45 → 실제 0.203px). `*` Label 2의 Medium은 3번 링크에서 읽은 값이다.
