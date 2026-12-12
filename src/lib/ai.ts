@@ -238,25 +238,28 @@ const RECEIPT_RESPONSE_SCHEMA = {
 export async function recognizeReceipt(
   base64: string,
   mediaType: "image/jpeg" | "image/png" | "image/webp",
-): Promise<{ receipt: ReceiptOutput; meta: AiMeta }> {
+): Promise<{ receipt: ReceiptOutput; meta: AiMeta; mergedLines: number }> {
   const { value: parsed, meta } = await generateJson(ReceiptSchema, { responseSchema: RECEIPT_RESPONSE_SCHEMA }, [
     { inlineData: { mimeType: mediaType, data: base64 } },
     { text: RECEIPT_PROMPT },
   ]);
   if (parsed.items.length === 0) throw new AiError("읽은 항목이 없어요", "unreadable", meta.retries);
+  // 옵션 줄("(선택)…", "()…" 등)은 바로 위 메뉴에 붙이고 금액을 더한다(합치는 계산은 코드 한 곳에서만 한다).
+  const items = mergeOptionLines(
+    parsed.items.map((i) => ({
+      ...i,
+      name: stripCategoryTail(i.name), // "감자칩:기타"처럼 분류가 이름에 섞여 오면 꼬리를 뗀다
+      quantity: Math.max(1, Math.round(i.quantity)),
+      unitPrice: Math.round(i.unitPrice),
+      totalPrice: Math.round(i.totalPrice),
+    })),
+  );
   return {
+    mergedLines: parsed.items.length - items.length, // 옵션 줄이라 위 메뉴에 합친 줄 수(분석용, 개수만)
     receipt: {
       ...parsed,
       // 옵션 줄("(선택)…", "()…" 등)은 바로 위 메뉴에 붙이고 금액을 더한다(합치는 계산은 코드 한 곳에서만 한다).
-      items: mergeOptionLines(
-        parsed.items.map((i) => ({
-          ...i,
-          name: stripCategoryTail(i.name), // "감자칩:기타"처럼 분류가 이름에 섞여 오면 꼬리를 뗀다
-          quantity: Math.max(1, Math.round(i.quantity)),
-          unitPrice: Math.round(i.unitPrice),
-          totalPrice: Math.round(i.totalPrice),
-        })),
-      ),
+      items,
       total: Math.round(parsed.total),
     },
     meta,

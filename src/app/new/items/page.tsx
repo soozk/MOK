@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useReceiptUpload } from "@/components/ReceiptUpload";
 import {
@@ -44,6 +44,11 @@ function ItemsScreen() {
   const [tab, setTab] = useState<Round>(1);
   const [add2Open, setAdd2Open] = useState(false);
   const edited = useRef(new Set<string>());
+  // items_confirmed 집계용(개수만 센다). baseline: 사용자가 추가한 게 아닌 항목(인식·샘플·2차 영수증), added: 직접 추가, editedBase: baseline 항목 중 고친 것
+  const baselineIds = useRef(new Set<string>());
+  const addedIds = useRef(new Set<string>());
+  const editedBase = useRef(new Set<string>());
+  const diffShown = useRef(new Set<number>());
 
   const upload2 = useReceiptUpload({
     round: 2,
@@ -67,6 +72,27 @@ function ItemsScreen() {
     },
   });
 
+  useEffect(() => {
+    for (const i of draft?.items ?? []) if (!addedIds.current.has(i.id)) baselineIds.current.add(i.id);
+  }, [draft?.items]);
+
+  // 합계 차이 상자가 뜨면 차수별로 한 번만 기록한다(차이 금액은 보내지 않는다)
+  const diffRounds = draft
+    ? roundsOf(draft.items).filter((r) => {
+        const t = draft.receiptTotals[r];
+        return t != null && t > 0 && t !== itemsTotal(draft.items.filter((i) => i.round === r));
+      })
+    : [];
+  const diffKey = diffRounds.join(",");
+  const isSample = draft?.isSample ?? false;
+  useEffect(() => {
+    for (const r of diffKey ? diffKey.split(",").map(Number) : []) {
+      if (diffShown.current.has(r)) continue;
+      diffShown.current.add(r);
+      track(EVENT.receiptDiffShown, { receipt_round: r === 2 ? 2 : 1, is_sample: isSample });
+    }
+  }, [diffKey, isSample]);
+
   if (!draft) return <DraftSkeleton />;
 
   const rounds = roundsOf(draft.items);
@@ -88,6 +114,7 @@ function ItemsScreen() {
   });
 
   function patchItem(id: string, patch: Partial<Item>) {
+    if (!addedIds.current.has(id)) editedBase.current.add(id);
     if (!edited.current.has(id)) {
       edited.current.add(id);
       track(EVENT.itemEdited, { is_sample: draft!.isSample });
@@ -98,6 +125,7 @@ function ItemsScreen() {
   function addItem(round: Round) {
     const id = newId();
     edited.current.add(id);
+    addedIds.current.add(id);
     update((d) => ({
       ...d,
       items: [
@@ -172,7 +200,10 @@ function ItemsScreen() {
                     size="action"
                     variant="outlineError"
                     className="mt-3"
-                    onClick={() => update((d) => ({ ...d, receiptDiffAck: { ...d.receiptDiffAck, [m.round]: m.diff } }))}
+                    onClick={() => {
+                      track(EVENT.receiptDiffAcked, { receipt_round: m.round, is_sample: draft.isSample });
+                      update((d) => ({ ...d, receiptDiffAck: { ...d.receiptDiffAck, [m.round]: m.diff } }));
+                    }}
                   >
                     확인했어요
                   </Button>
@@ -299,7 +330,19 @@ function ItemsScreen() {
         )}
         <Button
           disabled={!itemsAreReady(draft)}
-          onClick={() => router.push("/new/people")}
+          onClick={() => {
+            // 이름·금액 없이 개수만. 삭제 후 되돌린 항목은 삭제로 세지 않고, 추가했다가 지운 항목은 추가로 세지 않는다.
+            const now = new Set(draft.items.map((i) => i.id));
+            track(EVENT.itemsConfirmed, {
+              is_sample: draft.isSample,
+              item_count: draft.items.length,
+              edited_count: [...editedBase.current].filter((id) => now.has(id)).length,
+              deleted_count: [...baselineIds.current].filter((id) => !now.has(id)).length,
+              added_count: [...addedIds.current].filter((id) => now.has(id)).length,
+              has_receipt_diff: mismatches.length > 0,
+            });
+            router.push("/new/people");
+          }}
         >
           다음
         </Button>

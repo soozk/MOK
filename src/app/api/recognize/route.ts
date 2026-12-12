@@ -44,8 +44,8 @@ export async function POST(request: Request) {
 
   try {
     // 영수증 이미지는 인식에만 쓰고 저장하지 않는다.
-    const { receipt, meta } = await recognizeReceipt(image, mediaType);
-    return Response.json({ ...receipt, ai: meta });
+    const { receipt, meta, mergedLines } = await recognizeReceipt(image, mediaType);
+    return Response.json({ ...receipt, ai: meta, merged_lines: mergedLines });
   } catch (error) {
     const e = toAiError(error, `recognize image=${Math.round(image.length / 1024)}KB`);
     return Response.json({ error: e.code, retries: e.retries }, { status: STATUS[e.code] });

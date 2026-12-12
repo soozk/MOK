@@ -258,6 +258,7 @@ function PeopleScreen() {
         understood_count: rules.length,
         rejected_count: rejected.length,
         rejected_reasons: reasons,
+        zero_amount_only: zeroAmountOnly(rules, draft.items),
         is_sample: draft.isSample,
         ...ai,
       });

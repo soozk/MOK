@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ImageError, prepareReceiptImage } from "@/lib/image";
-import { EVENT, aiProps, toFailReason, track } from "@/lib/analytics";
+import { EVENT, aiProps, durationRange, toFailReason, track } from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, RECEIPT_READING, RECEIPT_SLOW_NOTICE, RECEIPT_SLOW_NOTICE_MS } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
 import { RECEIPT_TYPES, type RecognizedReceipt } from "@/lib/types";
@@ -90,6 +90,7 @@ export function useReceiptUpload(opts: {
       receipt_round: round,
       reason: toFailReason(code === "default" ? "unknown" : code),
       duration_ms: Math.round(performance.now() - startedAt.current),
+      duration_range: durationRange(performance.now() - startedAt.current),
       ...aiProps(null, retries),
     });
     const e = ERRORS[code] ?? ERRORS.default;
@@ -154,11 +155,14 @@ export function useReceiptUpload(opts: {
         receipt_round: round,
         receipt_type: RECEIPT_TYPES.includes(data.receipt_type) ? data.receipt_type : "other",
         item_count: Array.isArray(data.items) ? data.items.length : 0,
+        merged_line_count: typeof data.merged_lines === "number" ? Math.max(0, Math.min(50, Math.round(data.merged_lines))) : 0,
         duration_ms: Math.round(performance.now() - startedAt.current),
+        duration_range: durationRange(performance.now() - startedAt.current),
         ...aiProps(data.ai),
       });
       const receipt = { ...data };
       delete receipt.ai; // 분석용 정보는 영수증 데이터에 넣지 않는다
+      delete receipt.merged_lines
       // 다른 화면으로 넘어가는 경우(첫 화면)는 넘어갈 때까지 로딩 화면을 그대로 두어 첫 화면이 다시 비치지 않게 한다.
       // 화면이 바뀌지 않는 경우(2차 추가)만 바로 닫는다. 넘어가지 않고 남아 있을 때를 대비해 늦게라도 닫는다.
       if (opts.navigates) setTimeout(() => setPhase({ kind: "idle" }), 5_000);

@@ -24,8 +24,8 @@
 | --- | --- | --- | --- |
 | `sample_started` | 홈에서 "고깃집 샘플 체험" 또는 "카페 샘플 체험"을 눌렀을 때 | `sample_type`: restaurant / cafe | 영수증 없이 둘러보는 사람 비율. 샘플 → `result_viewed` 도달률로 체험이 끝까지 가는지 본다 |
 | `receipt_upload_started` | 사진을 고른 직후 (인식 요청 전). "같은 사진으로 다시 시도"도 새로 센다 | `source`: camera / album<br>`receipt_round`: 1 / 2 | 촬영 vs 앨범 비율. 업로드 시작 대비 `receipt_parse_succeeded` 비율이 인식 성공률 |
-| `receipt_parse_succeeded` | 영수증 인식이 성공해 항목을 받았을 때 | `receipt_round`: 1 / 2<br>`receipt_type`: restaurant / cafe / mart / other<br>`item_count`: 항목 수<br>`duration_ms`: 걸린 시간 | 인식 성공률, 평균·p90 소요시간. `receipt_type`이 cafe·mart 비중이 크면 MOK 대상이 아닌 영수증이 많이 들어온다는 뜻 |
-| `receipt_parse_failed` | 영수증 인식이 실패했을 때 | `receipt_round`: 1 / 2<br>`reason`: missing_key / rate_limited / overloaded / unsupported / unreadable / too_large / refusal / timeout / busy / parse / upstream / network / unknown<br>`duration_ms` | 실패 원인 분포. `unreadable`이 많으면 촬영 안내 개선, `rate_limited`·`overloaded`·`timeout`이 많으면 AI 용량·모델 변경 검토, `missing_key`가 보이면 서버 설정 오류 |
+| `receipt_parse_succeeded` | 영수증 인식이 성공해 항목을 받았을 때 | `receipt_round`: 1 / 2<br>`receipt_type`: restaurant / cafe / mart / other<br>`item_count`: 항목 수(2026-12-13부터 옵션 줄을 합친 뒤의 개수)<br>`merged_line_count`: 옵션 줄이라 위 메뉴에 합친 줄 수(개수만, 없으면 0)<br>`duration_ms`: 걸린 시간<br>`duration_range`: under_5s / 5_10s / 10_20s / over_20s | 인식 성공률, 평균·p90 소요시간. `receipt_type`이 cafe·mart 비중이 크면 MOK 대상이 아닌 영수증이 많이 들어온다는 뜻 |
+| `receipt_parse_failed` | 영수증 인식이 실패했을 때 | `receipt_round`: 1 / 2<br>`reason`: missing_key / rate_limited / overloaded / unsupported / unreadable / too_large / refusal / timeout / busy / parse / upstream / network / unknown<br>`duration_ms`<br>`duration_range` | 실패 원인 분포. `unreadable`이 많으면 촬영 안내 개선, `rate_limited`·`overloaded`·`timeout`이 많으면 AI 용량·모델 변경 검토, `missing_key`가 보이면 서버 설정 오류 |
 | `manual_entry_selected` | 인식 실패 화면에서 "직접 입력하기"를 눌렀을 때 (1차·2차 모두) | 없음 | 실패했을 때 직접 입력으로 이어지는 비율(이탈 vs 폴백). 2차 영수증 실패 때는 `second_receipt_added`(manual)도 같이 기록된다 |
 | `second_receipt_added` | 2차 영수증을 추가했을 때. photo는 2차 사진 인식이 성공했을 때, manual은 직접 입력을 시작했을 때 | `method`: photo / manual | 1차·2차 정산 사용 비율, 2차를 사진으로 넣는지 직접 입력하는지 |
 | `item_edited` | 항목을 처음 고쳤을 때 (항목당 한 번) | `is_sample` | 인식 결과를 그대로 쓰는지 고치는지. 수정이 많으면 인식 품질 문제 |
@@ -33,9 +33,12 @@
 | `condition_applied` | 조건을 적용했을 때. 칩은 켤 때만(끄는 건 기록 안 함), 말로 설명하기는 해석이 반영됐을 때 | `method`: chip / menu_picker(참석자 화면의 "메뉴별 먹은 사람" 보기에서 칩으로 건 조건) / natural_language<br>`rule_count`: 이번에 적용한 규칙 수<br>`condition_types`: exclude_alcohol / exclude_food / exclude_drink / exclude_other / first_round_only / second_round_only / exempt / exclude_item<br>`is_sample`: 샘플 사용 여부 | 조건 정산이 실제로 쓰이는지(핵심 가치). 어떤 조건이 많은지, 칩 vs 말로 설명하기 비율 |
 | `eating_mode_changed` | 참석자 화면에서 "사람별 조건 / 메뉴별 먹은 사람" 보기를 바꿨을 때 (이미 선택된 보기를 다시 누르면 기록 안 함) | `mode`: by_person / by_menu<br>`is_default`: 바꾼 보기가 영수증 종류의 기본값(카페는 by_menu, 그 외 by_person)인지<br>`receipt_type`: cafe / general<br>`is_sample` | 메뉴별 보기가 쓰이는지, 카페에서 기본 보기를 얼마나 바꾸는지. 항목 이름·사람 이름·선택한 인원 수는 보내지 않는다 |
 | `natural_language_parse_failed` | 말로 설명하기에서 실패·이해 못 함 안내("아래 조건 버튼으로 직접 선택해 주세요")가 뜰 때마다 시도당 한 번 (원문은 보내지 않음) | `is_sample`: 샘플 사용 여부<br>`reason`: no_rules(규칙을 하나도 못 만듦) / not_understood(일부만 이해. 적용된 부분은 `condition_applied`도 기록) / round_unavailable(1차·2차 조건인데 2차 영수증이 없음) / request_failed / rate_limited / overloaded / timeout / … (인식 실패 원인과 같은 값) | 말로 설명하기 성공률(`condition_applied`의 natural_language 대비). `no_rules`·`not_understood`가 많으면 프롬프트·안내 문구 개선. `not_understood`는 참석자 이름이 목록과 달라서 못 찾은 경우가 많다 |
-| `rules_preview_viewed` | 말로 설명하기를 적용한 뒤 결과 박스("이렇게 반영했어요" / "반영하지 못한 부분")가 뜰 때. 규칙이 0개여도 기록 | `understood_count`: 바로 반영한 규칙 수<br>`rejected_count`: 반영하지 못한 부분 수<br>`rejected_reasons`: unsupported_amount(금액·비율 지정) / unsupported_late(늦게 옴·일찍 감) / unsupported_condition(그 밖의 미지원 조건) / person_not_found / item_not_found / round_unavailable / no_alcohol(영수증에 술 항목이 없음) / invalid_value / not_understood (이유 종류만, 이름·원문 없음)<br>`is_sample`<br>`ai_retry_count`·`ai_model` | 0개·일부 반영 비율, 어떤 이유로 반영하지 못하는지 |
+| `rules_preview_viewed` | 말로 설명하기를 적용한 뒤 결과 박스("이렇게 반영했어요" / "반영하지 못한 부분")가 뜰 때. 규칙이 0개여도 기록 | `understood_count`: 바로 반영한 규칙 수<br>`zero_amount_only`: 반영한 조건이 모두 0원 항목의 "안 먹음"이라 금액이 안 바뀌는지(true면 "금액이 바뀌지 않는 항목이에요" 안내가 뜸. 규칙이 0개면 false)<br>`rejected_count`: 반영하지 못한 부분 수<br>`rejected_reasons`: unsupported_amount(금액·비율 지정) / unsupported_late(늦게 옴·일찍 감) / unsupported_condition(그 밖의 미지원 조건) / person_not_found / item_not_found / round_unavailable / no_alcohol(영수증에 술 항목이 없음) / invalid_value / not_understood (이유 종류만, 이름·원문 없음)<br>`is_sample`<br>`ai_retry_count`·`ai_model` | 0개·일부 반영 비율, 어떤 이유로 반영하지 못하는지 |
 | `rules_preview_edited` | "이렇게 반영했어요" 목록에서 ×로 한 줄을 뺄 때. "콜라: 서정만 먹음"처럼 묶인 줄은 한 번에 규칙 여러 개가 빠진다 | `rule_type`: 뺀 조건 종류(`condition_types`와 같은 값, 묶음이면 묶음의 규칙 종류)<br>`removed_count`: 이번 ×로 빠진 규칙 수(개별 줄은 1, 묶음 줄은 2 이상)<br>`remaining_count`: 목록에 남은 규칙 수(줄이 아니라 규칙 기준)<br>`is_sample` | AI 해석을 사용자가 고치는 비율, 어떤 조건을 자주 고치는지 (확인 단계가 없어져 `action`·`removed_count`는 제거) |
 | `rules_input_retried` | 직전 시도가 규칙 0개 또는 일부만 반영으로 끝난 뒤 사용자가 다시 "적용하기"를 눌렀을 때(문장을 고치지 않고 누른 경우도 포함, `text_changed`로 구분) | `trigger`: zero_rules(직전이 규칙 0개) / partial(직전이 일부만 반영)<br>`text_changed`: 직전 적용 때와 문장이 달라졌는지(true) 그대로 다시 눌렀는지(false). 문장 자체는 보내지 않음<br>`is_sample` | 반영 실패 뒤 다시 쓰는 비율 |
+| `items_confirmed` | 항목 확인 화면에서 "다음"을 눌렀을 때(누를 때마다 한 번. 뒤로 갔다 다시 눌러도 기록) | `is_sample`<br>`item_count`: 최종 항목 수<br>`edited_count`: 인식·샘플 항목 중 고친 수(직접 추가한 항목은 제외)<br>`deleted_count`: 지운 수(삭제 후 되돌린 건 제외)<br>`added_count`: 직접 추가한 수(추가했다 지운 건 제외)<br>`has_receipt_diff`: 합계 차이 상자가 떠 있는지(있음/없음만) | 인식 결과를 얼마나 고치는지(수정·삭제·추가 분포). 이름·금액은 보내지 않는다. `item_edited`는 1차와 비교용으로 그대로 둔다 |
+| `receipt_diff_shown` | 영수증 합계와 달라서 합계 차이 상자가 떴을 때(화면 진입당 차수별 한 번) | `receipt_round`: 1 / 2<br>`is_sample` | 합계가 어긋나는 영수증 비율. 차이 금액은 보내지 않는다 |
+| `receipt_diff_acked` | 합계 차이 상자의 "확인했어요"를 눌렀을 때 | `receipt_round`<br>`is_sample` | `receipt_diff_shown` 대비 비율이 상자를 읽고 넘기는 정도. 같은 차이에서는 접히므로 한 상자에서 보통 한 번 |
 | `result_viewed` | 결과 화면에 처음 들어왔을 때 (화면당 한 번) | `participant_count`<br>`total_range`: under_30k / 30k_50k / 50k_100k / 100k_200k / 200k_500k / over_500k<br>`is_sample` | 정산 완료까지 도달한 수(퍼널 끝). 모임 규모·금액대 분포 |
 | `rounding_changed` | 결과 화면에서 끝자리 단위를 바꿨을 때 (이미 선택된 값을 다시 누르면 기록 안 함) | `unit`: 1 / 10 / 100<br>`is_sample` | 반올림 옵션이 쓰이는지, 어떤 단위를 선호하는지 |
 | `share_clicked` | 결과 화면에서 공유 버튼을 눌렀을 때 (링크 생성 전) | `method`: web_share / link_copy<br>`is_sample` | 결과 → 공유 전환율(핵심 지표). 모바일 공유 시트 vs 링크 복사 비율 |
@@ -46,6 +49,32 @@
 | `sample_to_real_clicked` | 샘플로 만든 정산의 결과 화면에서 "내 영수증으로 해 보기"를 눌렀을 때 (이후 첫 화면으로 이동) | `sample_type`: restaurant / cafe (시작한 샘플 종류) | 샘플 → 실제 영수증 전환의 첫 단계. 이어지는 `receipt_upload_started`까지 도달하는 비율이 전환율. 실제 영수증 정산에는 이 버튼이 없어 기록되지 않는다 |
 | `breakdown_opened` | 결과 화면에서 참석자 이름 카드를 눌러 계산 근거를 펼칠 때 (닫을 때는 보내지 않음. 공유 페이지에서는 보내지 않음) | `is_payer`: 총무인지<br>`has_condition`: 그 사람에게 조건이 적용돼 있는지<br>`is_sample` | 계산 근거를 실제로 열어 보는 비율(결과 화면 `result_viewed` 대비). 조건이 있는 사람(`has_condition`=true)의 근거를 더 많이 여는지 보면, 조건 정산의 결과를 검증하려는 수요를 알 수 있다 |
 | `result_trust_rated` | 결과 화면의 "이 계산, 믿을 만한가요?"에 답했을 때 (화면당 한 번). "잘 모르겠어요"는 이유까지 고른 뒤에 기록 | `answer`: yes / unsure<br>`reason`(unsure일 때만): amount_off(금액이 이상해요) / condition_missing(조건이 반영 안 됐어요) / basis_not_found(정산 내역을 못 찾겠어요)<br>`is_sample` | `yes` 비율이 "믿을 만하다고 느끼는" 정도. `unsure`의 reason 분포로 개선 방향을 정한다: amount_off는 계산·반올림 설명, condition_missing은 말로 설명하기·칩 확인, basis_not_found는 근거 펼치기 발견성. 답하지 않은 사람은 기록되지 않으므로 `result_viewed` 대비 응답률도 같이 본다 |
+
+## 사용자 속성 (UT 참여자·테스트 기기)
+
+이벤트 속성이 아니라 **사용자 속성**이라, 한 번 설정되면 그 기기의 이후 모든 이벤트에 자동으로 따라붙습니다. 값은 기기(`localStorage`)에 저장해 두고 앱을 열 때마다 다시 보냅니다. 사람 정보가 아니라 숫자·불리언 하나씩입니다.
+
+| 속성 | 설정 방법 | 값 | 쓰는 법 |
+| --- | --- | --- | --- |
+| `ut_round` | 링크에 `?ut=2`를 붙여 들어오기(1~9 한 자리) | 2 | 2차 UT 참여자만 보려면 모든 차트에 `ut_round = 2`를 건다 |
+| `is_tester` | 링크에 `?tester=1`을 붙여 들어오기(`?tester=0`이면 해제) | true | 개발자 본인의 테스트 기기. 모든 차트에서 `is_tester ≠ true`로 뺀다 |
+
+- 들어오자마자 주소에서 `ut`·`tester`만 지웁니다(다른 값은 유지). 저장된 값은 새로고침·재방문에도 유지됩니다.
+- 본인 기기는 `?tester=1`로 한 번 들어가 둡니다(핸드폰, 노트북 각각). **본인 기기에서 `?ut=2`로 들어가면 안 됩니다.** 참여자로 섞입니다.
+- 로컬 개발에서는 전송하지 않으므로(콘솔만) 설정만 저장됩니다. 운영·미리보기 배포는 `app_env`로도 구분됩니다.
+- 속성이 붙기 전의 과거 이벤트(12/3~12/12 개발·테스트 포함)에는 `ut_round`가 없습니다. 2차 UT 차트는 `ut_round = 2`와 날짜 범위를 함께 걸어야 합니다.
+
+## 1차 UT 데이터와 비교할 때의 한계
+
+1차 UT 기간은 2026-12-03 ~ 12-10입니다. 아래 이벤트는 그 기간에 `is_sample` 속성이 없거나 중간에 생겨서, 샘플과 실제를 나눈 1차↔2차 비교에 한계가 있습니다.
+
+- `condition_applied`, `natural_language_parse_failed`: 12/11에 `is_sample` 추가. **1차 전체에 없음.**
+- `rounding_changed`, `breakdown_opened`, `result_trust_rated`: 12/5에 `is_sample` 추가. **12/3~12/4 데이터에 없음.**
+- 영수증 인식 이벤트(`receipt_upload_started` 등)는 샘플이 거치지 않는 단계라 `is_sample`을 붙이지 않습니다(항상 false). 샘플/실제 구분은 `sample_started`를 한 사용자인지로 합니다.
+- `sample_started`의 `sample_type`은 12/11부터입니다. 이전은 모두 고깃집.
+- `receipt_parse_succeeded.item_count`는 12/13부터 옵션 줄을 합친 뒤의 개수라 1차보다 작게 나올 수 있습니다(`merged_line_count`로 보정).
+- 12/11 이후에만 있는 이벤트(`rules_preview_*`, `rules_input_retried`, `eating_mode_changed`, `sample_to_real_clicked`)와 12/13 이후의 새 이벤트(`items_confirmed`, `receipt_diff_*`)는 1차 데이터가 없어 비교할 수 없습니다.
+- 1차 데이터는 `ut_round`가 없습니다. 1차 참여자와 개발 테스트를 분리하려면 날짜(12/3~12/10)와 사용자 목록으로 가려야 합니다.
 
 ## 자동 수집 이벤트 (Amplitude SDK)
 
@@ -89,6 +118,7 @@
 | 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
 | 2026-12-04 | `formInteractions` 자동 수집을 꺼서 `[Amplitude] Form Started` / `Form Submitted`가 더 이상 들어오지 않음 (`[Amplitude] Element Changed`·`Element Clicked`는 `elementInteractions`가 꺼져 있으므로 새로 들어오지 않아야 함) |
 | 2026-12-05 | `rounding_changed`, `breakdown_opened`, `result_trust_rated`에 `is_sample` 추가. 이 날짜 이전 데이터에는 이 속성이 없어 샘플/실제 구분이 안 됨 (`result_viewed`는 원래 있음) |
+| 2026-12-13 | 2차 UT 준비: `items_confirmed`, `receipt_diff_shown`, `receipt_diff_acked` 추가. `receipt_parse_succeeded`에 `merged_line_count`·`duration_range`, `receipt_parse_failed`에 `duration_range`, `rules_preview_viewed`에 `zero_amount_only` 추가. 사용자 속성 `ut_round`(`?ut=2`), `is_tester`(`?tester=1`) 추가. `item_count`는 옵션 줄 합친 뒤의 개수로 의미가 바뀜(12/13 `f7b84be`) |
 
 ## 읽을 때 주의할 점
 

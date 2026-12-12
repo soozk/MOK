@@ -42,6 +42,10 @@ export const EVENT = {
   manualEntrySelected: "manual_entry_selected",
   itemEdited: "item_edited",
   imageSaved: "image_saved",
+  // 2차 UT 전 추가 (2026-12-13)
+  itemsConfirmed: "items_confirmed",
+  receiptDiffShown: "receipt_diff_shown",
+  receiptDiffAcked: "receipt_diff_acked",
 } as const;
 
 /* ------------------------------------------------------------------ */
@@ -114,6 +118,16 @@ export function conditionKind(rule: Rule): string {
 
 type Round = 1 | 2;
 
+/** 영수증 인식에 걸린 시간 구간(초). 정확한 값은 duration_ms로 따로 보낸다. */
+export type DurationRange = "under_5s" | "5_10s" | "10_20s" | "over_20s";
+
+export function durationRange(ms: number): DurationRange {
+  if (ms < 5_000) return "under_5s";
+  if (ms < 10_000) return "5_10s";
+  if (ms < 20_000) return "10_20s";
+  return "over_20s";
+}
+
 /** AI 호출 결과 정보. 재시도(모델 전환 포함) 횟수와 실제로 응답한 모델. 실패하면 모델은 없다. */
 export interface AiProps {
   ai_retry_count?: number;
@@ -133,8 +147,8 @@ export function aiProps(ai: unknown, retries?: unknown): AiProps {
 
 interface EventMap {
   receipt_upload_started: { source: "camera" | "album"; receipt_round: Round };
-  receipt_parse_succeeded: { receipt_round: Round; receipt_type: ReceiptType; item_count: number; duration_ms: number } & AiProps;
-  receipt_parse_failed: { receipt_round: Round; reason: FailReason; duration_ms: number } & AiProps;
+  receipt_parse_succeeded: { receipt_round: Round; receipt_type: ReceiptType; item_count: number; merged_line_count: number; duration_ms: number; duration_range: DurationRange } & AiProps;
+  receipt_parse_failed: { receipt_round: Round; reason: FailReason; duration_ms: number; duration_range: DurationRange } & AiProps;
   second_receipt_added: { method: "photo" | "manual" };
   participants_added: { added_count: number; participant_count: number };
   condition_applied: {
@@ -150,6 +164,8 @@ interface EventMap {
     understood_count: number;
     rejected_count: number;
     rejected_reasons: RulesRejectReason[];
+    /** 반영된 조건이 모두 0원 항목의 "안 먹음"이라 금액이 안 바뀌는 경우 */
+    zero_amount_only: boolean;
     is_sample: boolean;
   } & AiProps;
   rules_preview_edited: { rule_type: string; removed_count: number; remaining_count: number; is_sample: boolean };
@@ -169,6 +185,18 @@ interface EventMap {
   manual_entry_selected: Record<string, never>;
   item_edited: { is_sample: boolean };
   image_saved: { is_sample: boolean };
+  /** 항목 확인 화면에서 "다음"을 누를 때 한 번. 이름·금액은 보내지 않고 개수만 */
+  items_confirmed: {
+    is_sample: boolean;
+    item_count: number;
+    edited_count: number;
+    deleted_count: number;
+    added_count: number;
+    has_receipt_diff: boolean;
+  };
+  /** 영수증 합계와 달라서 합계 차이 상자가 떴을 때(차수별, 화면당 한 번). 차이 금액은 보내지 않는다 */
+  receipt_diff_shown: { receipt_round: Round; is_sample: boolean };
+  receipt_diff_acked: { receipt_round: Round; is_sample: boolean };
 }
 
 /* ------------------------------------------------------------------ */
@@ -185,6 +213,58 @@ const ENABLED =
 // 공유 링크 주소(/s/...)에는 정산 데이터가 담겨 있어서 Amplitude로 보내지 않는다.
 const SHARE_URL = /\/s\/[A-Za-z0-9_-]{8,}/g;
 const redactShareUrl = (v: unknown) => (typeof v === "string" ? v.replace(SHARE_URL, "/s/[id]") : v);
+
+/* ------------------------------------------------------------------ */
+/* UT 참여자·테스트 기기 표시 (사용자 속성)                               */
+/* ------------------------------------------------------------------ */
+
+const UT_KEY = "mok_ut_round";
+const TESTER_KEY = "mok_is_tester";
+
+/** 주소의 ?ut=2, ?tester=1(켜기)/?tester=0(끄기)를 읽는다. 알 수 없는 값은 무시한다. */
+export function parseUserFlags(search: string): { utRound?: number; tester?: boolean } {
+  const q = new URLSearchParams(search);
+  const ut = q.get("ut");
+  const tester = q.get("tester");
+  return {
+    ...(ut && /^[1-9]$/.test(ut) ? { utRound: Number(ut) } : {}),
+    ...(tester === "1" ? { tester: true } : tester === "0" ? { tester: false } : {}),
+  };
+}
+
+/** 저장된 UT 회차·테스트 기기 표시를 읽는다. */
+export function readUserFlags(): { utRound?: number; tester?: boolean } {
+  try {
+    const ut = Number(localStorage.getItem(UT_KEY));
+    return {
+      ...(Number.isInteger(ut) && ut >= 1 && ut <= 9 ? { utRound: ut } : {}),
+      ...(localStorage.getItem(TESTER_KEY) === "1" ? { tester: true } : {}),
+    };
+  } catch {
+    return {}; // 저장소를 못 쓰는 환경
+  }
+}
+
+/**
+ * 링크의 ?ut=·?tester=를 기기에 저장하고 주소에서 지운다. initAnalytics 전에 한 번 부른다.
+ * 저장된 값은 이후 앱을 열 때마다 사용자 속성(ut_round, is_tester)으로 다시 보낸다.
+ */
+export function captureUserFlags() {
+  if (typeof window === "undefined") return;
+  const found = parseUserFlags(window.location.search);
+  try {
+    if (found.utRound !== undefined) localStorage.setItem(UT_KEY, String(found.utRound));
+    if (found.tester === true) localStorage.setItem(TESTER_KEY, "1");
+    if (found.tester === false) localStorage.removeItem(TESTER_KEY);
+  } catch {
+    /* 저장소를 못 쓰면 이번 방문에서만 쓰지 못한다 */
+  }
+  if (found.utRound === undefined && found.tester === undefined) return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("ut");
+  url.searchParams.delete("tester");
+  window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+}
 
 let ready: Promise<Sdk> | null = null;
 
@@ -208,6 +288,14 @@ export function initAnalytics(): Promise<Sdk> | null {
         performanceTracking: false,
       },
     });
+    // UT 참여자(ut_round)·테스트 기기(is_tester)는 사용자 속성으로 붙여서 이후 모든 이벤트에 따라간다.
+    const flags = readUserFlags();
+    if (flags.utRound !== undefined || flags.tester) {
+      const id = new amplitude.Identify();
+      if (flags.utRound !== undefined) id.set("ut_round", flags.utRound);
+      if (flags.tester) id.set("is_tester", true);
+      amplitude.identify(id);
+    }
     amplitude.add({
       name: "mok-privacy-and-env",
       type: "enrichment",
