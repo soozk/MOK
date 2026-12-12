@@ -1,6 +1,6 @@
 import type { Account, CalcResult, Item, RoundingOption, Rule } from "./types";
 import { readDesignTokens, type DesignTokens } from "./design";
-import { describeRule, roundingExplanation, won } from "./format";
+import { describeRulesForImage, roundingExplanation, won } from "./format";
 import { LOGO_VIEWBOX, logoSvg } from "./logo";
 import { SITE_HOST } from "./site";
 
@@ -171,13 +171,8 @@ function layout(
   for (const person of result.people) {
     const chips: Chip[] = [];
     if (person.isOrganizer) chips.push({ text: "총무", kind: "organizer" });
-    const seen = new Set<string>();
-    for (const r of rules.filter((r) => r.participantId === person.participantId)) {
-      const label = describeRule(r, items);
-      if (!seen.has(label)) {
-        seen.add(label);
-        chips.push({ text: label, kind: "tag" });
-      }
+    for (const label of describeRulesForImage(rules.filter((r) => r.participantId === person.participantId), items)) {
+      chips.push({ text: label, kind: "tag" });
     }
 
     ctx.font = font(700, t.text.amount);
@@ -201,7 +196,8 @@ function layout(
       const label = fit(ctx, chip.text, nameMax - chipPad * 2);
       const w = ctx.measureText(label).width + chipPad * 2;
       const lineStart = line === 0 ? firstStart : left;
-      if (cx + w > left + nameMax && cx > lineStart) {
+      // 이름 옆 자리에 안 들어가면(긴 태그도) 다음 줄로 내린다. 금액과 겹치지 않게 첫 줄에서도 내린다.
+      if (cx + w > left + nameMax && (cx > lineStart || line === 0)) {
         line += 1;
         cx = left;
       }

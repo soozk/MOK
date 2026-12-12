@@ -80,6 +80,33 @@ export function ruleSentence(rule: Rule, participants: Participant[], items: Ite
   }
 }
 
+const MAX_ITEM_NAMES = 3;
+
+/**
+ * 정산 이미지에 쓸 한 사람의 조건 태그. 받는 사람이 금액 근거를 확인하는 그림이라 안 먹은 메뉴는 앱 접힌 카드처럼 "메뉴 3개 안 먹음"으로 줄이지 않고
+ * 이름을 하나씩 보여 준다("삼겹살 (200g) 안 먹음"). 다만 3개를 넘으면 한 태그로 묶어 이름 3개까지만 쓰고 "삼겹살·목살·냉면 외 2개 안 먹음"처럼 나머지는 개수로 쓴다
+ * (반영 박스의 "가·나·다 외 2명"과 같은 방식). 다른 조건은 앱 칩·태그와 같은 describeRule 문구.
+ */
+export function describeRulesForImage(rules: Rule[], items: Item[]): string[] {
+  const names = rules.filter((r) => r.type === "exclude_item").map((r) => describeRule(r, items).replace(/ 안 먹음$/, ""));
+  // 묶음 태그는 한 줄에 들어가야 "외 N개 안 먹음"이 잘리지 않으므로, 이름 뒤 규격 표기 "(200g)"는 뺀다. 하나씩 보여 줄 때는 이름 그대로.
+  const short = (n: string) => n.replace(/\s*\([^)]*\)\s*$/, "") || n;
+  const out: string[] = [];
+  let itemsDone = false;
+  for (const r of rules) {
+    if (r.type === "exclude_item" && names.length > MAX_ITEM_NAMES) {
+      if (!itemsDone) {
+        out.push(`${names.slice(0, MAX_ITEM_NAMES).map(short).join("·")} 외 ${names.length - MAX_ITEM_NAMES}개 안 먹음`);
+        itemsDone = true;
+      }
+      continue;
+    }
+    const label = describeRule(r, items);
+    if (!out.includes(label)) out.push(label);
+  }
+  return out;
+}
+
 /** 조건을 "서정·수진: 술 안 마심"처럼 같은 조건끼리 묶어 한 줄씩 요약 */
 export function summarizeRules(rules: Rule[], participants: Participant[], items: Item[]): string[] {
   const groups = new Map<string, { label: string; names: string[] }>();
