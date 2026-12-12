@@ -1,6 +1,7 @@
 import "server-only";
 import { ApiError, GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
+import { stripCategoryTail } from "./item-name";
 import { AI_TOTAL_BUDGET_MS } from "./ai-limits";
 import { resolveFirstPerson } from "./first-person";
 
@@ -200,6 +201,8 @@ const RECEIPT_PROMPT = `한국 음식점·술집 영수증 사진입니다. 영�
 - items: 주문 항목을 영수증 순서대로. 금액은 원 단위 정수.
   - quantity, unitPrice, totalPrice는 영수증에 적힌 값. 단가가 없으면 totalPrice / quantity.
   - category: 소주·맥주·막걸리·와인·하이볼·사케 등 주류는 "alcohol", 콜라·사이다·주스·커피 등 무알코올 음료는 "drink", 음식은 "food", 음식·술·음료가 아닌 항목(생활용품, 봉투, 휴지 등)은 "other".
+  - 과자·간식·빵은 "food".
+  - 항목 이름에 분류나 카테고리를 붙이지 않는다. 영수증에 적힌 상품명만 name에 쓴다(예: "감자칩:기타"가 아니라 "감자칩").
   - 부가세·봉사료가 합계와 별도로 더해져 있으면 각각 항목으로 넣고 category는 "other".
   - 할인·쿠폰은 음수 totalPrice로, 서비스로 나온 메뉴는 0원으로 넣는다.
   - 소계·합계·받을금액·카드승인 정보·과세물품가액처럼 합계에 이미 포함된 줄은 넣지 않는다.
@@ -244,6 +247,7 @@ export async function recognizeReceipt(
       ...parsed,
       items: parsed.items.map((i) => ({
         ...i,
+        name: stripCategoryTail(i.name), // "감자칩:기타"처럼 분류가 이름에 섞여 오면 꼬리를 뗀다
         quantity: Math.max(1, Math.round(i.quantity)),
         unitPrice: Math.round(i.unitPrice),
         totalPrice: Math.round(i.totalPrice),
