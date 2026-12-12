@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { cn } from "@/lib/utils"
-import { XIconLg } from "@/components/icons"
+import { XIcon } from "@/components/icons"
 import { Drawer as DrawerPrimitive } from "vaul"
 
 function Drawer({
@@ -148,7 +148,7 @@ export function BottomSheet({
   open: boolean
   onClose: () => void
   title: React.ReactNode
-  /** 제목 줄 오른쪽에 × 닫기 버튼(24, 눌리는 영역 44)을 둔다 */
+  /** 제목 줄 오른쪽에 × 닫기 버튼(아이콘 20, 눌리는 영역 44)을 둔다 */
   showClose?: boolean
   children: React.ReactNode
   className?: string
@@ -165,7 +165,7 @@ export function BottomSheet({
               onClick={onClose}
               className="-mr-2.5 flex size-11 shrink-0 items-center justify-center rounded-control text-ink outline-none active:bg-line-soft focus-visible:ring-4 focus-visible:ring-brand-ring"
             >
-              <XIconLg />
+              <XIcon />
             </button>
           </div>
         ) : (

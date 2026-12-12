@@ -27,8 +27,6 @@ function make(Icon: typeof X, size: number) {
 
 /** 닫기·삭제 ×: 어디서나 20 */
 export const XIcon = make(X, ICON_SIZE.md);
-/** 시트 제목 줄의 닫기 ×: 24 (제목 줄 오른쪽 터치 영역 44 안에서 크게 보이도록. 시트 제목 줄에서만 쓴다) */
-export const XIconLg = make(X, ICON_SIZE.lg);
 /** 아래 화살표(펼치기·은행 선택): 어디서나 20 */
 export const ChevronDown = ({ open, className = "" }: Props & { open?: boolean }) => (
   <LucideChevronDown
