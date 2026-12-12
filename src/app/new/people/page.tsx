@@ -491,9 +491,9 @@ function PeopleScreen() {
             <Alert
               action={
                 nlRetryable ? (
-                  <TextButton tone="inherit" align="start" className="-ml-2" onClick={interpret} disabled={loading}>
+                  <Button size="action" variant="outlineError" onClick={interpret} disabled={loading}>
                     다시 시도
-                  </TextButton>
+                  </Button>
                 ) : undefined
               }
             >
@@ -821,9 +821,11 @@ function PeopleScreen() {
           <div className="mb-3">
             <Alert
               action={
-                <div className="flex flex-wrap items-center gap-x-4">
-                  <TextButton
-                    tone="inherit"
+                // 상자 안 Outlined 버튼(투명 배경, 테두리·글자는 상자 글자색)과 텍스트 버튼
+                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <Button
+                    size="action"
+                    variant="outlineError"
                     onClick={() => {
                       // 아직 적용하지 않은 문장이면 바로 적용하고, 이미 적용한 문장이면 입력창으로 보낸다.
                       if (guard === "unapplied") void interpret();
@@ -835,16 +837,15 @@ function PeopleScreen() {
                     disabled={loading}
                   >
                     적용하기
-                  </TextButton>
+                  </Button>
                   <TextButton tone="inherit" onClick={() => router.push("/new/result")}>
                     적용 없이 넘어가기
                   </TextButton>
                 </div>
               }
             >
-              {guard === "unapplied"
-                ? "말로 설명한 내용이 아직 적용되지 않았어요. 이대로 넘어가면 이 내용은 반영되지 않아요."
-                : "적용된 조건이 없어요. 이대로 넘어가면 모두 똑같이 나눠요."}
+              <p className="font-bold">{guard === "unapplied" ? "말로 설명한 내용이 아직 적용되지 않았어요" : "적용된 조건이 없어요"}</p>
+              <p className="mt-1">{guard === "unapplied" ? "이대로 넘어가면 이 내용은 반영되지 않아요" : "이대로 넘어가면 모두 똑같이 나눠요"}</p>
             </Alert>
           </div>
         )}

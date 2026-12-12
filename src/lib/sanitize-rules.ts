@@ -1,4 +1,5 @@
 import type { RuleGroup } from "./eating-groups";
+import { matchItemsByName } from "./item-match";
 import type { Category, Rule } from "./types";
 
 const CATEGORIES: Category[] = ["food", "alcohol", "drink", "other"];
@@ -86,13 +87,16 @@ export function expandOnlyEaters(
   groups: OnlyEaters[],
   participantIds: string[],
   itemIds: Set<string>,
+  /** 있으면 AI가 항목 id를 못 골랐을 때 말한 메뉴 이름이 항목 이름에 일부라도 들어 있는 항목으로 찾는다 */
+  itemList: { id: string; name: string }[] = [],
 ): { raw: RawRule[]; rejected: RejectedRule[]; groups: RuleGroup[] } {
   const raw: RawRule[] = [];
   const rejected: RejectedRule[] = [];
   const out: RuleGroup[] = [];
   for (const g of groups) {
     const subject = g.item.trim().slice(0, 20) || undefined;
-    const items = g.itemIds.filter((id) => itemIds.has(id));
+    let items = g.itemIds.filter((id) => itemIds.has(id));
+    if (items.length === 0 && itemList.length > 0) items = matchItemsByName(g.item, itemList);
     if (items.length === 0) {
       rejected.push({ reason: "item_not_found", subject });
       continue;

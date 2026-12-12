@@ -53,7 +53,12 @@ export async function POST(request: Request) {
     if (out.onlyDrinkers.length > 0 && countUnknown(out.onlyDrinkers, participantIds) > 0) {
       expansionRejected.push({ reason: "person_not_found" });
     }
-    const eaters = expandOnlyEaters(out.onlyEaters, participantIds, itemIdSet);
+    const eaters = expandOnlyEaters(
+      out.onlyEaters,
+      participantIds,
+      itemIdSet,
+      body.items.map((i) => ({ id: String(i.id), name: String(i.name) })),
+    );
     expansionRejected.push(...eaters.rejected);
     const { rules, rejected: dropped } = sanitizeRules(
       [...out.rules, ...expandOnlyDrinkers(out.onlyDrinkers, participantIds), ...eaters.raw],

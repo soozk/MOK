@@ -20,6 +20,7 @@
 - **나/내/저 = 총무:** 서버에 보내기 전에 1인칭을 총무 이름으로 치환한다(`src/lib/first-person.ts`). 모델이 낸 결과에 대한 서버 쪽 검증은 없다(한계).
 - **모델이 빠뜨린 개인 규칙:** `onlyDrinkers` 형태로 오면 코드에서 사람별 규칙으로 펼친다(`expandOnlyDrinkers`). 규칙은 `sanitizeRules`로 참석자·항목·2차·술 유무에 맞는지 걸러 내고 같은 사유는 `dedupeRejected`로 합친다(`src/lib/sanitize-rules.ts`).
 - **○○만 [메뉴] 먹음/마심:** 술의 `onlyDrinkers`처럼 메뉴는 `onlyEaters`(`{item, itemIds, eaterIds}`)로 받고, 나머지 참석자에게 코드가 `exclude_item`을 붙인다(`expandOnlyEaters`). 같은 메뉴가 차수별로 여러 개면 모두 뺀다. 메뉴를 영수증에서 못 찾으면(itemIds 없음·없는 id) `item_not_found`(메뉴 이름 표시), 먹은 사람이 목록에 없으면 `person_not_found`.
+- **메뉴 이름 일부 매칭(2026-12-13):** 서버는 AI가 준 `itemIds`가 비었거나 없는 id뿐일 때 말한 메뉴 이름이 항목 이름에 일부라도 들어 있으면(공백·괄호·기호 무시, 서술어 "먹었어" 등 제거, 두 글자 이상) 그 항목으로 찾는다(`src/lib/item-match.ts`, `expandOnlyEaters`). AI가 준 유효한 id가 있으면 그대로 쓴다.
 - **조용히 사라지지 않게:** 반영하지 못한 부분은 항상 안내한다. 막은 경로: (1) AI 응답의 `rejected` 형식이 어긋나면 통째로 버리던 것 → "이해하지 못함"으로 안내, (2) `onlyDrinkers`에 참석자 목록에 없는 id가 섞이면 버리던 것 → `person_not_found`, (3) 프롬프트에 "문장의 모든 부분을 rules/onlyDrinkers/onlyEaters/rejected 중 하나에 넣기" 추가. **한계:** 모델이 일부 절을 아무 데도 안 넣고 빠뜨린 경우는 서버가 알 수 없다(프롬프트로만 줄임).
 - **'안 먹은 메뉴' 칩 표시:** 켜진 표시는 실제로 뺀 항목(exclude_item 규칙)이 있을 때만. 목록만 펼친 상태는 `aria-expanded`로만 알리고 켜진 것처럼 보이지 않게 했다(전에는 펼치기만 해도 칩이 켜져 보여서 "선택된 항목 없이 켜진" 것처럼 보였다).
 - **반영 박스는 말한 단위로 묶어 보여 준다:** 서버가 `/api/parse-rules` 응답에 `groups`(`kind`: only_eaters / only_drinkers, `itemIds`, `memberIds`)를 함께 보내고, 화면(`groupLines`, `src/lib/eating-groups.ts`)이 "콜라: 서정만 먹음", "술: 수진·예은만 마심"처럼 한 줄로 보여 준다. ×를 누르면 그 묶음의 규칙 전체가 빠진다(`rules_preview_edited.removed_count`). 사용자가 칩으로 묶음의 일부 규칙을 고치면 묶지 않고 남은 규칙을 하나씩 보여 준다. 같은 이름의 항목(차수만 다름)은 한 줄.
@@ -58,6 +59,7 @@
 - **단계 진입 가드** (`src/lib/flow-guard.ts`): 주소 직접 입력, 새로고침, 뒤로 가기, 저장된 상태 복원으로 조건을 못 채운 채 들어오면 `router.replace`로 돌려보낸다(뒤로 가기 기록에 안 남음).
   - `/new/people`: 항목이 있고, 이름이 모두 있고, 총 금액 > 0이 아니면 `/new/items`로.
   - `/new/result`: 위 조건 + `nextBlocker`가 null이 아니면 `/new/people`(또는 `/new/items`)로.
+- "적용된 조건이 없어요"·"아직 적용되지 않았어요" 상자(결과 보기를 누를 때): 두 줄("적용된 조건이 없어요" / "이대로 넘어가면 모두 똑같이 나눠요"), "적용하기"는 상자 안 Outlined, "적용 없이 넘어가기"는 텍스트 버튼.
 - 항목 화면의 "다음"은 총 금액 0원이면 꺼지고 안내 상자 "총 금액이 0원이에요" / "항목 금액을 넣어 주세요"가 나온다. 이름이 빈 항목이 있으면 "이름이 빈 항목이 있어요".
 - 공유 링크(`/s/[id]`)는 저장된 입력이 아니라 링크 안의 데이터를 읽어서 이 가드의 대상이 아니다.
 
