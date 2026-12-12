@@ -37,6 +37,7 @@ export default function Home() {
     };
   }, []);
   const upload = useReceiptUpload({
+    navigates: true,
     onRecognized: (receipt, photo) => {
       resetDraft({
         storeName: receipt.storeName,

@@ -203,7 +203,7 @@ function ItemsScreen() {
           <div className="mt-3 rounded-surface border border-dashed border-line p-4">
             <p className="text-[13px] text-label">2차 영수증을 추가하면 1차/2차를 나눠 계산해요</p>
             <div className="mt-3 flex gap-2">
-              <Button variant="outline" size="action" className="flex-1" onClick={upload2.open}>
+              <Button variant="outline" size="action" className="flex-1" onClick={upload2.open} disabled={upload2.busy}>
                 2차 영수증 사진
               </Button>
               <Button
