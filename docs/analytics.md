@@ -95,6 +95,8 @@
 
 내 기록이 필터에서 빠지는 것을 확인했습니다. 그래서 지금 2차 차트는 모두 0이고, 참여자가 들어오면 채워집니다. 2차 차트가 0인 것은 정상입니다(정의 오류 아님). 속성 `ut_round`·`is_tester`와 새 이벤트 3개(`items_confirmed`, `receipt_diff_shown`, `receipt_diff_acked`)가 Amplitude에 들어오는 것도 확인했습니다. 1차 차트는 실제 숫자가 나옵니다(예: 퍼널 A 16 → 11 → 7 → 6).
 
+테스트용 차트(이름 앞 `[테스트용]`, 필터 `ut_round = 2` AND `is_tester = True`)는 차트 동작 확인용이며 결과 분석에 쓰지 않음.
+
 | 차트 (2차 / 1차) | 보는 법 | 1차와 비교 |
 | --- | --- | --- |
 | 퍼널 A: 샘플 체험 → 결과 → 공유<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/uqvd0lbr) · [1차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/1s2cq9ru) | 샘플 시작 → `result_viewed` → `share_clicked` → `share_completed`(1일 안). 단계별 전환율과 어디서 빠지는지 | 가능(같은 정의) |
