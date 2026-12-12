@@ -282,7 +282,13 @@ function ItemsScreen() {
         })}
 
       <BottomCTA>
-        {invalid && <p className="text-center text-[13px] text-error-text">이름이 빈 항목이 있어요</p>}
+        {invalid && (
+          <div className="mb-3">
+            <Alert>
+              <p className="font-bold">이름이 빈 항목이 있어요</p>
+            </Alert>
+          </div>
+        )}
         {!invalid && draft.items.length > 0 && total <= 0 && (
           <div className="mb-3">
             <Alert>

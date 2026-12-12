@@ -812,18 +812,15 @@ function PeopleScreen() {
       )}
 
       <BottomCTA>
-        {showBlocker &&
-          (blocker.hint ? (
-            // 문제와 할 일이 함께 있는 안내는 상자로(첫 줄 문제, 둘째 줄 할 일). 결과 보기가 막히는 상황이라 접기 버튼은 없다.
-            <div className="mb-3">
-              <Alert>
-                <p className="font-bold">{blocker.text}</p>
-                <p className="mt-1">{blocker.hint}</p>
-              </Alert>
-            </div>
-          ) : (
-            <p className="mb-2 text-center text-[13px] font-medium text-error-text">{blocker.text}</p>
-          ))}
+        {showBlocker && (
+          // 막힌 버튼 바로 위 안내는 문장 수와 상관없이 항상 빨간 안내 상자(첫 줄 굵게, 할 일이 있으면 둘째 줄). 접기 버튼은 없다.
+          <div className="mb-3">
+            <Alert>
+              <p className="font-bold">{blocker.text}</p>
+              {blocker.hint && <p className="mt-1">{blocker.hint}</p>}
+            </Alert>
+          </div>
+        )}
         {guard && (
           <div className="mb-3">
             <Alert
