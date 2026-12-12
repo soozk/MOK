@@ -15,6 +15,7 @@ import { roundingExplanation, won } from "@/lib/format";
 import { copyText, shareNative } from "@/lib/clipboard";
 import { renderResultImage } from "@/lib/share-image";
 import { startBusyIndicator } from "@/lib/busy-indicator";
+import { chooseSaveRoute, downloadFile, isValidImageFile } from "@/lib/save-image";
 import { MAX_LINK_CHARS, encodeShare } from "@/lib/share";
 import { EVENT, totalRange, track } from "@/lib/analytics";
 import type { Draft, RoundingUnit } from "@/lib/types";
@@ -126,27 +127,28 @@ function ResultScreen() {
       });
       void finish(); // 이미지가 다 만들어졌다. 공유·저장은 기다리지 않고 바로 진행한다(스피너는 최소 시간만 더 남는다)
       const file = new File([blob], `mok-${title}.png`, { type: "image/png" });
-      if (navigator.canShare?.({ files: [file] })) {
+      if (!isValidImageFile(file)) throw new Error("empty-image"); // 비었거나 이미지가 아니면 저장한 것처럼 알리지 않는다
+      // 폰(터치)은 공유 창, PC(마우스)는 공유 창 없이 바로 다운로드. 브라우저 이름(UA)이 아니라 입력 방식으로 가른다.
+      const route = chooseSaveRoute({
+        coarsePointer: window.matchMedia("(pointer: coarse)").matches,
+        canShareFiles: typeof navigator.canShare === "function" && navigator.canShare({ files: [file] }),
+      });
+      if (route === "share") {
         try {
-          await navigator.share({ files: [file], title: `${title} 정산` }); // 공유 창이 뜨는 경우: 스낵바는 없다
+          await navigator.share({ files: [file], title: `${title} 정산` }); // 공유 창이 결과: 스낵바는 없다
           return;
         } catch (e) {
-          if (e instanceof DOMException && e.name === "AbortError") return;
+          if (e instanceof DOMException && e.name === "AbortError") return; // 사용자가 공유 창을 닫음: 안내 없이 원래대로
+          // 그 밖의 공유 실패는 아래 다운로드로 넘어간다
         }
       }
-      const url = URL.createObjectURL(blob);
-      const inApp = /KAKAOTALK|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent);
-      if (inApp) {
-        // 인앱 브라우저는 다운로드가 막히는 경우가 많아 길게 눌러 저장하도록 안내
-        setImageUrl(url);
+      if (/KAKAOTALK|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)) {
+        // 인앱 브라우저는 다운로드가 막히는 경우가 많아 길게 눌러 저장하도록 안내(화면에 이미지를 띄운다)
+        setImageUrl(URL.createObjectURL(file));
         return;
       }
-      // 공유 창 없이 파일로 내려받는 경우(PC)만: 스피너가 꺼진 뒤 "저장했어요"를 알린다
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      // 파일로 내려받기: 내려받기를 시작하지 못하면 실패로 알린다. 성공 스낵바는 스피너가 꺼진 뒤에
+      if (!downloadFile(file)) throw new Error("download-failed");
       await finish();
       toast("이미지를 저장했어요");
     } catch {
