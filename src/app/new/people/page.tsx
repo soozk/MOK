@@ -48,7 +48,7 @@ function PeopleScreen() {
   const router = useRouter();
   const [draft, update] = useDraft();
   const [name, setName] = useState("");
-  const [nameError, setNameError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<{ text: string; hint: string } | null>(null);
   /** "내 이름을 넣어 주세요" 안내를 보여 줄지. 처음엔 숨기고, 이름 없이 결과 보기를 누르거나 넣었던 이름을 지웠을 때만 켠다. */
   const [nameNudge, setNameNudge] = useState(false);
   const [text, setText] = useState("");
@@ -138,7 +138,7 @@ function PeopleScreen() {
     // "서정, 예은 소정" 처럼 여러 명을 한 번에 넣을 수 있다. 내 이름이 비어 있어도 추가된다(입력 순서 제한 없음).
     const res = addPeople(draft!.participants, name, newId);
     if (!res.ok) {
-      if (res.reason === "duplicate") setNameError(`'${res.name}'은(는) 이미 있어요. 이름 뒤에 구분자를 붙여 주세요 (예: ${res.name}A)`);
+      if (res.reason === "duplicate") setNameError({ text: `'${res.name}'은(는) 이미 있어요`, hint: `이름 뒤에 글자를 붙여 구분해 주세요 (예: ${res.name}A)` });
       return;
     }
     update((d) => ({ ...d, participants: res.participants }));
@@ -439,7 +439,10 @@ function PeopleScreen() {
         </p>
         {nameError && (
           <div className="mt-3">
-            <Alert>{nameError}</Alert>
+            <Alert>
+              <p className="font-bold">{nameError.text}</p>
+              <p className="mt-1">{nameError.hint}</p>
+            </Alert>
           </div>
         )}
 
