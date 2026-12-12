@@ -10,10 +10,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-brand text-on-brand active:bg-brand-strong",
-        /** 연한 메인 배경 (카드 안 "계좌번호 복사하기") */
-        secondary: "bg-brand-soft text-brand active:bg-brand/15",
+        /** Outlined Primary: 흰 배경 + 메인색 글자 + 메인색 테두리(보조 강조: 항목 "완료", "계좌번호 복사하기"). 연한 배경만 있는 버튼은 만들지 않는다(선택 상태와 헷갈린다) */
+        outline: "border border-brand bg-paper text-brand active:bg-brand-soft",
+        /** Outlined Assistive: 흰 배경 + 테두리 16% (일반 버튼) */
         ghost: "border border-line bg-paper text-ink active:bg-line-soft",
-        /** 고른 답. 칩의 선택 색과 같다(연한 배경 + 메인색 28% 테두리 + 메인색 글자) */
+        /** 선택 상태 전용(신뢰 질문·이름 고르기). 버튼 스타일이 아니다. 칩의 선택 색과 같다(연한 배경 + 메인색 28% 테두리 + 메인색 글자) */
         selected: "border border-brand-line bg-brand-soft text-brand",
       },
       size: {

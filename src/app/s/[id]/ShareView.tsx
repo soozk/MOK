@@ -98,7 +98,7 @@ export function ShareView({ settlement: s }: { settlement: Settlement }) {
               {s.account.bank} {s.account.number}
             </p>
             {s.account.holder && <p className="text-[14px] text-body">{s.account.holder}</p>}
-            <Button variant="secondary" className="mt-3" onClick={copyAccount}>
+            <Button variant="outline" className="mt-3" onClick={copyAccount}>
               계좌번호 복사하기
             </Button>
           </div>

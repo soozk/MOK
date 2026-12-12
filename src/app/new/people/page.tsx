@@ -13,7 +13,7 @@ import {
 } from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
-import { Alert, BottomCTA, Button, ChevronDown, Chip, OrganizerBadge, SegmentedControl, StepHeader, XIcon, inputClass } from "@/components/ui";
+import { Alert, BottomCTA, Button, ChevronDown, Chip, OrganizerBadge, SegmentedControl, StepHeader, TextButton, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
 import { peopleStepRedirect } from "@/lib/flow-guard";
@@ -486,14 +486,9 @@ function PeopleScreen() {
             <Alert
               action={
                 nlRetryable ? (
-                  <button
-                    type="button"
-                    onClick={interpret}
-                    disabled={loading}
-                    className="min-h-11 text-[14px] font-semibold underline underline-offset-2 disabled:opacity-50"
-                  >
+                  <TextButton tone="inherit" align="start" className="-ml-2" onClick={interpret} disabled={loading}>
                     다시 시도
-                  </button>
+                  </TextButton>
                 ) : undefined
               }
             >
@@ -808,8 +803,8 @@ function PeopleScreen() {
             <Alert
               action={
                 <div className="flex flex-wrap items-center gap-x-4">
-                  <button
-                    type="button"
+                  <TextButton
+                    tone="inherit"
                     onClick={() => {
                       // 아직 적용하지 않은 문장이면 바로 적용하고, 이미 적용한 문장이면 입력창으로 보낸다.
                       if (guard === "unapplied") void interpret();
@@ -819,17 +814,12 @@ function PeopleScreen() {
                       }
                     }}
                     disabled={loading}
-                    className="min-h-11 text-[14px] font-semibold underline underline-offset-2 disabled:opacity-50"
                   >
                     적용하기
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => router.push("/new/result")}
-                    className="min-h-11 text-[14px] underline underline-offset-2"
-                  >
+                  </TextButton>
+                  <TextButton tone="inherit" onClick={() => router.push("/new/result")}>
                     적용 없이 넘어가기
-                  </button>
+                  </TextButton>
                 </div>
               }
             >

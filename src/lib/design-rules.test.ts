@@ -50,4 +50,13 @@ describe("디자인 규칙", () => {
     const bad = code.filter((f) => !allowed.has(rel(f)) && /<svg\b/.test(read(f))).map(rel);
     expect(bad).toEqual([]);
   });
+
+  it("버튼은 정해진 다섯 가지만: 밑줄 글자 금지, 연한 배경만 있는 버튼(secondary) 금지", () => {
+    const bad: string[] = [];
+    for (const f of code.filter((f) => f.endsWith(".tsx"))) {
+      const text = codeOnly(f);
+      for (const m of text.matchAll(/\bunderline\b|variant="secondary"/g)) bad.push(`${rel(f)}: ${m[0]}`);
+    }
+    expect(bad).toEqual([]);
+  });
 });

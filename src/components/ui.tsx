@@ -14,20 +14,22 @@ export { SegmentedControl } from "@/components/ui/segmented-control";
 export { CameraIcon, CheckIcon, ChevronDown, ChevronLeft, EditIcon, ImageIcon, PlusIcon, WarnIcon, XIcon } from "@/components/icons";
 
 /**
- * 눈에 덜 띄는 텍스트 버튼 (회색 글자 + 밑줄). 글자는 작아도 누르는 영역은 44px 이상.
- * "이미지로 저장하기", 신뢰 질문의 답 버튼처럼 보조 동작에 쓴다.
+ * 텍스트 버튼: 배경·테두리·밑줄 없이 글자만(15px·600). 눌리는 영역은 44px 이상.
+ * tone: assistive(기본, 보조 글자색) / primary(메인색) / inherit(안내 상자 안에서 상자 글자색을 따른다).
+ * "이미지로 저장하기", "직접 입력하기", "항목 추가", 안내 상자의 "다시 시도"에 쓴다.
  */
 export function TextButton({
   align = "center",
+  tone = "assistive",
   className = "",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { align?: "center" | "start" }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { align?: "center" | "start"; tone?: "assistive" | "primary" | "inherit" }) {
   return (
     <button
       type="button"
-      className={`inline-flex min-h-11 min-w-11 items-center px-2 text-[14px] text-label underline underline-offset-2 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-ring rounded-control ${
-        align === "start" ? "justify-start" : "justify-center text-center"
-      } ${className}`}
+      className={`inline-flex min-h-11 min-w-11 items-center gap-1.5 px-2 text-[15px] font-semibold disabled:opacity-40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-ring rounded-control ${
+        tone === "primary" ? "text-brand" : tone === "inherit" ? "" : "text-label"
+      } ${align === "start" ? "justify-start" : "justify-center text-center"} ${className}`}
       {...props}
     />
   );

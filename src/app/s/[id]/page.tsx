@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { readShare } from "@/lib/share-server";
 import { Logo } from "@/components/Logo";
+import { Button } from "@/components/ui";
 import { OG_SHARE_IMAGE, SITE_TITLE } from "@/lib/site";
 import { ShareView } from "./ShareView";
 
@@ -73,12 +74,9 @@ function Notice({ title, body }: { title: string; body: string }) {
         <p className="text-[length:var(--text-title)] font-bold text-ink">{title}</p>
         <p className="mt-2 text-[15px] text-label">{body}</p>
       </div>
-      <Link
-        href="/"
-        className="mt-10 flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-[15px] font-semibold text-on-brand"
-      >
-        나도 정산하기
-      </Link>
+      <Button asChild className="mt-10">
+        <Link href="/">나도 정산하기</Link>
+      </Button>
     </div>
   );
 }

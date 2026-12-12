@@ -13,6 +13,7 @@ import {
   Label,
   PlusIcon,
   StepHeader,
+  TextButton,
   XIcon,
   inputClass,
 } from "@/components/ui";
@@ -188,7 +189,7 @@ function ItemsScreen() {
           <div className="mt-3 rounded-surface border border-dashed border-line p-4">
             <p className="text-[13px] text-label">2차 영수증을 추가하면 1차/2차를 나눠 계산해요</p>
             <div className="mt-3 flex gap-2">
-              <Button variant="secondary" size="action" className="flex-1" onClick={upload2.open}>
+              <Button variant="outline" size="action" className="flex-1" onClick={upload2.open}>
                 2차 영수증 사진
               </Button>
               <Button
@@ -211,14 +212,15 @@ function ItemsScreen() {
 
       {draft.isSample && (
         <div className="mb-6">
-          <button
-            type="button"
+          <TextButton
+            tone="primary"
+            align="start"
+            className="-ml-2"
             onClick={() => setShowSample((v) => !v)}
-            className="flex min-h-11 items-center gap-1 text-[14px] font-medium text-brand"
             aria-expanded={showSample}
           >
             샘플 영수증 보기 <ChevronDown open={showSample} />
-          </button>
+          </TextButton>
           {showSample && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -256,13 +258,9 @@ function ItemsScreen() {
                   />
                 ))}
               </ul>
-              <button
-                type="button"
-                onClick={() => addItem(round)}
-                className="mt-1 flex min-h-12 w-full items-center gap-1.5 text-[15px] font-medium text-brand"
-              >
+              <TextButton tone="primary" align="start" className="mt-1 -ml-2 min-h-12" onClick={() => addItem(round)}>
                 <PlusIcon /> 항목 추가
-              </button>
+              </TextButton>
 
             </section>
           );
@@ -399,7 +397,7 @@ function ItemRow({
             <Button variant="ghost" size="action" className="flex-1 text-label" onClick={onRemove}>
               삭제
             </Button>
-            <Button variant="secondary" size="action" className="flex-1" onClick={onToggle}>
+            <Button variant="outline" size="action" className="flex-1" onClick={onToggle}>
               완료
             </Button>
           </div>
