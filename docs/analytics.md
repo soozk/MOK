@@ -44,6 +44,7 @@
 | `share_clicked` | 결과 화면에서 공유 버튼을 눌렀을 때 (링크 생성 전) | `method`: web_share / link_copy<br>`is_sample` | 결과 → 공유 전환율(핵심 지표). 모바일 공유 시트 vs 링크 복사 비율 |
 | `share_completed` | 공유가 실제로 끝났을 때. Web Share가 성공으로 끝났거나 링크 복사가 성공했을 때만. 사용자가 공유 창을 닫아 취소했거나 복사에 실패하면 보내지 않는다 | `method`: web_share / link_copy<br>`is_sample` | 실제 공유 완료 수. `share_clicked` 대비 비율이 공유 이탈률(공유 창에서 취소). 공유 방식별 비중 |
 | `image_saved` | "이미지로 저장하기"를 눌렀을 때 (이미지 생성 전) | `is_sample` | 이미지 저장 수요 |
+| `image_save_completed` | 이미지 저장이 실제로 끝났을 때. 폰(터치)은 공유 창이 열려 사용자가 마쳤을 때, PC(마우스)는 내려받기를 시작했을 때. 공유 창을 닫았거나 만들기·내려받기에 실패하면 보내지 않는다(인앱 브라우저에서 이미지를 띄워 길게 눌러 저장하는 경로도 보내지 않음) | `save_route`: download(PC 내려받기, 또는 공유 실패 뒤 내려받기) / share(공유 창)<br>`is_sample` | `image_saved` 대비 완료율, 경로별(PC/폰) 저장 성공. 링크 공유의 `share_completed`와는 별개 |
 | `share_link_opened` | 공유 링크 페이지를 열었을 때 (화면당 한 번) | `participant_count`<br>`is_sample` | 공유받은 사람이 실제로 여는 수. `share_clicked` 대비 열람 수가 공유 효과. 바이럴(받는 사람이 다시 시작)은 이후 `sample_started`·`receipt_upload_started`로 본다 |
 | `share_page_cta_clicked` | 공유 페이지(`/s/…`) 맨 아래 "MOK으로 나도 정산하기" 버튼을 눌렀을 때 (홈으로 이동하기 직전) | `is_sample` | 공유받은 사람이 MOK을 직접 써 보려는 전환. `share_link_opened` 대비 비율이 바이럴 효과. 이후 `sample_started`·`receipt_upload_started`로 실제 사용까지 이어지는지 본다 |
 | `sample_to_real_clicked` | 샘플로 만든 정산의 결과 화면에서 "내 영수증으로 해 보기"를 눌렀을 때 (이후 첫 화면으로 이동) | `sample_type`: restaurant / cafe (시작한 샘플 종류) | 샘플 → 실제 영수증 전환의 첫 단계. 이어지는 `receipt_upload_started`까지 도달하는 비율이 전환율. 실제 영수증 정산에는 이 버튼이 없어 기록되지 않는다 |
@@ -95,7 +96,23 @@
 
 내 기록이 필터에서 빠지는 것을 확인했습니다. 그래서 지금 2차 차트는 모두 0이고, 참여자가 들어오면 채워집니다. 2차 차트가 0인 것은 정상입니다(정의 오류 아님). 속성 `ut_round`·`is_tester`와 새 이벤트 3개(`items_confirmed`, `receipt_diff_shown`, `receipt_diff_acked`)가 Amplitude에 들어오는 것도 확인했습니다. 1차 차트는 실제 숫자가 나옵니다(예: 퍼널 A 16 → 11 → 7 → 6).
 
-테스트용 차트(이름 앞 `[테스트용]`, 필터 `ut_round = 2` AND `is_tester = True`)는 차트 동작 확인용이며 결과 분석에 쓰지 않음.
+테스트용 차트(이름 앞 `[테스트용]`, 필터 `ut_round = 2` AND `is_tester = True`)는 12/13 확인 후 삭제(Amplitude 화면에서 직접), 결과는 아래 표로 기록. 결과 분석에는 쓰지 않음.
+
+| 테스트용 차트 (12/13, 내 시크릿 창 기록) | 확인한 값 | 판단 |
+| --- | --- | --- |
+| 퍼널 A (샘플) | 샘플 시작 1 → 결과 1 → 공유 누름 1 → 공유 완료 0 | 정의 정상. 완료 0 이유는 아래 "이미지 저장과 공유 완료" |
+| 퍼널 B (사진) | 업로드 1 → 인식 1 → 결과 1 → 공유 누름 0 | 정상 |
+| 신뢰 질문 | yes 1 | 정상 |
+| 말로 설명하기 | 적용 6, 실패 1, 미리보기 3, 다시 시도 0 | 정상 |
+| 영수증 인식 | 업로드 1, 성공 1, 실패 0 | 정상 |
+| 샘플→실제 전환 | 1 → 1 → 1 → 1 | 정상 (저장 한도로 저장하지 못한 채 확인만 함) |
+| 항목 확인·합계 차이 상자 | `items_confirmed` 6, `receipt_diff_shown` 3, `receipt_diff_acked` 4, `item_edited` 0 | 정상 (위와 같음) |
+| 항목 수정·삭제·추가 평균 (샘플) | 수정 0, 삭제 0.17, 추가 0.33 | 정상 (저장하지 않고 확인만 함) |
+
+**이미지 저장과 공유 완료 (퍼널 A·B의 공유 완료 0)**
+- 퍼널의 `share_clicked` → `share_completed`는 **"정산 내역 공유하기"(링크 공유)** 버튼의 이벤트입니다. "이미지로 저장하기"는 이 이벤트를 보내지 않습니다(이미지 저장이 완료로 세어지지 않음).
+- 이미지 저장은 `image_saved`(누른 시점)만 있었고 완료 이벤트가 어느 경로에도 없었습니다. 2026-12-13에 `image_save_completed`(`save_route`: download / share)를 추가했습니다. 퍼널 A·B의 정의(이벤트 이름·의미)는 바꾸지 않았으므로 1차와 같은 정의로 비교됩니다.
+- 테스트에서 완료가 0이었던 가능성이 큰 이유: Mac 크롬에서는 `navigator.share`가 끝나지도 실패하지도 않고 멈춥니다(2026-12-13 확인: 파일 공유뿐 아니라 `{url}`만 넘겨도 6초 뒤에도 대기). 링크 공유(`shareNative`)가 PC에서 멈추면 `share_completed`도, 링크 복사 대체도 일어나지 않습니다. 테스트 기기에서 실제로 그랬는지는 확인하지 못했습니다.
 
 | 차트 (2차 / 1차) | 보는 법 | 1차와 비교 |
 | --- | --- | --- |
@@ -154,6 +171,7 @@
 | 2026-12-03 | `share_page_cta_clicked` 추가 (공유 페이지 하단 "MOK으로 나도 정산하기" 버튼) |
 | 2026-12-04 | `formInteractions` 자동 수집을 꺼서 `[Amplitude] Form Started` / `Form Submitted`가 더 이상 들어오지 않음 (`[Amplitude] Element Changed`·`Element Clicked`는 `elementInteractions`가 꺼져 있으므로 새로 들어오지 않아야 함) |
 | 2026-12-05 | `rounding_changed`, `breakdown_opened`, `result_trust_rated`에 `is_sample` 추가. 이 날짜 이전 데이터에는 이 속성이 없어 샘플/실제 구분이 안 됨 (`result_viewed`는 원래 있음) |
+| 2026-12-13 | `image_save_completed` 추가(`save_route`: download / share). `image_saved`(누른 시점)는 그대로 |
 | 2026-12-13 | 2차 UT 차트 대시보드 추가(문서 "2차 UT 차트" 절) |
 | 2026-12-13 | 2차 UT 준비: `items_confirmed`, `receipt_diff_shown`, `receipt_diff_acked` 추가. `receipt_parse_succeeded`에 `merged_line_count`·`duration_range`, `receipt_parse_failed`에 `duration_range`, `rules_preview_viewed`에 `zero_amount_only` 추가. 사용자 속성 `ut_round`(`?ut=2`), `is_tester`(`?tester=1`) 추가. `item_count`는 옵션 줄 합친 뒤의 개수로 의미가 바뀜(12/13 `f7b84be`) |
 

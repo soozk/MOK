@@ -136,6 +136,7 @@ function ResultScreen() {
       if (route === "share") {
         try {
           await navigator.share({ files: [file], title: `${title} 정산` }); // 공유 창이 결과: 스낵바는 없다
+          track(EVENT.imageSaveCompleted, { save_route: "share", is_sample: draft!.isSample });
           return;
         } catch (e) {
           if (e instanceof DOMException && e.name === "AbortError") return; // 사용자가 공유 창을 닫음: 안내 없이 원래대로
@@ -149,6 +150,7 @@ function ResultScreen() {
       }
       // 파일로 내려받기: 내려받기를 시작하지 못하면 실패로 알린다. 성공 스낵바는 스피너가 꺼진 뒤에
       if (!downloadFile(file)) throw new Error("download-failed");
+      track(EVENT.imageSaveCompleted, { save_route: "download", is_sample: draft!.isSample });
       await finish();
       toast("이미지를 저장했어요");
     } catch {

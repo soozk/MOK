@@ -42,6 +42,7 @@ export const EVENT = {
   manualEntrySelected: "manual_entry_selected",
   itemEdited: "item_edited",
   imageSaved: "image_saved",
+  imageSaveCompleted: "image_save_completed",
   // 2차 UT 전 추가 (2026-12-13)
   itemsConfirmed: "items_confirmed",
   receiptDiffShown: "receipt_diff_shown",
@@ -185,6 +186,11 @@ interface EventMap {
   manual_entry_selected: Record<string, never>;
   item_edited: { is_sample: boolean };
   image_saved: { is_sample: boolean };
+  /**
+   * 이미지가 실제로 저장·공유 창까지 갔을 때. 폰(터치)은 공유 창이 열려 사용자가 끝냈을 때(share), PC(마우스)는 내려받기를 시작했을 때(download).
+   * 공유 창을 닫았거나 만들기·내려받기에 실패하면 보내지 않는다. 링크 공유의 share_completed와는 별개다.
+   */
+  image_save_completed: { save_route: "download" | "share"; is_sample: boolean };
   /** 항목 확인 화면에서 "다음"을 누를 때 한 번. 이름·금액은 보내지 않고 개수만 */
   items_confirmed: {
     is_sample: boolean;
