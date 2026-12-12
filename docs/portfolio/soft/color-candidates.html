@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>MOK 메인 색 후보</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;margin:0;padding:24px;background:#F7F7F8;color:#171719}
+h1{font-size:20px;margin:0 0 4px} .note{font-size:13px;color:#555;margin:0 0 20px;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.col{background:#fff;border:1px solid #E5E7EB;border-radius:16px;padding:18px} .col.ref{background:#FAFAFB;border-style:dashed}
+h2{font-size:15px;margin:0 0 8px} h3{font-size:12px;color:#6B6F76;margin:18px 0 8px;font-weight:600}
+.hex{font-size:11.5px;color:#444;line-height:1.6;margin:0 0 4px}
+.btn{display:block;width:100%;height:48px;border:0;border-radius:14px;background:var(--m);color:#fff;font-size:15px;font-weight:600;margin-bottom:8px;cursor:pointer}
+.btn:active,.btn.pressed{background:var(--p)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:36px;padding:0 12px;border-radius:12px;display:inline-flex;align-items:center;font-size:14px;font-weight:500;border:1px solid #D9DADD;color:#171719;background:#fff}
+.chip.on{background:var(--l);border-color:var(--m);color:var(--m)}
+.inp{display:block;width:100%;box-sizing:border-box;height:48px;border-radius:14px;border:1px solid #D9DADD;padding:0 16px;font-size:15px;margin-bottom:10px;outline:none;background:#fff;font-family:inherit}
+.inp:focus,.inp.focus{border-color:var(--m);box-shadow:0 0 0 4px color-mix(in srgb,var(--m) 14%,transparent)}
+.link{font-size:15px;font-weight:600;color:var(--m);margin:0} .link span{font-weight:400;font-size:12px;color:#777}
+</style></head><body>
+<h1>MOK 메인 색 후보 (미리보기)</h1>
+<p class="note">앱 코드는 바뀌지 않았고 이 파일에서만 적용해 본 모습입니다. 점선 칸은 비교용 기준(#0066FF)입니다. 버튼의 "눌림 상태"는 눌림 색을 고정해 보여주는 것이고, 입력칸 포커스는 메인색 테두리 + 4px 링(메인색 14%)입니다. 대비는 WCAG 상대 휘도로 계산했습니다.</p>
+<div class="grid"><section class="col ref" style="--m:#0066FF;--p:#0052CC;--l:#EBF3FF">
+<h2>기준 · 몽타주 #0066FF</h2>
+<p class="hex"><b>메인</b> #0066FF · <b>눌림</b> #0052CC · <b>연한 배경</b> #EBF3FF</p>
+<p class="hex">흰 배경 위 글자 4.83:1 · 흰 글자 위 배경 4.83:1 · 눌림 6.82:1 · 연한 배경 위 메인 글자 4.33:1</p>
+<h3>메인 버튼</h3>
+<button class="btn">정산 시작하기</button>
+<button class="btn pressed">눌림 상태</button>
+<h3>칩</h3>
+<div class="chips"><span class="chip on">고기</span><span class="chip">사이드</span><span class="chip on">안 먹은 메뉴</span><span class="chip">음료</span></div>
+<h3>입력칸 포커스</h3>
+<input class="inp" placeholder="기본 상태" />
+<input class="inp focus" value="포커스 상태" />
+<h3>글자 링크</h3>
+<p class="link">결과 보기 <span>(메인색 글자)</span></p>
+</section><section class="col" style="--m:#0B6FA8;--p:#095B8B;--l:#EBF3F8">
+<h2>A · 세룰리안 블루</h2>
+<p class="hex"><b>메인</b> #0B6FA8 · <b>눌림</b> #095B8B · <b>연한 배경</b> #EBF3F8</p>
+<p class="hex">흰 배경 위 글자 5.45:1 · 흰 글자 위 배경 5.45:1 · 눌림 7.29:1 · 연한 배경 위 메인 글자 4.85:1</p>
+<h3>메인 버튼</h3>
+<button class="btn">정산 시작하기</button>
+<button class="btn pressed">눌림 상태</button>
+<h3>칩</h3>
+<div class="chips"><span class="chip on">고기</span><span class="chip">사이드</span><span class="chip on">안 먹은 메뉴</span><span class="chip">음료</span></div>
+<h3>입력칸 포커스</h3>
+<input class="inp" placeholder="기본 상태" />
+<input class="inp focus" value="포커스 상태" />
+<h3>글자 링크</h3>
+<p class="link">결과 보기 <span>(메인색 글자)</span></p>
+</section><section class="col" style="--m:#3F51D9;--p:#3342B8;--l:#F0F1FC">
+<h2>B · 인디고 블루</h2>
+<p class="hex"><b>메인</b> #3F51D9 · <b>눌림</b> #3342B8 · <b>연한 배경</b> #F0F1FC</p>
+<p class="hex">흰 배경 위 글자 6.19:1 · 흰 글자 위 배경 6.19:1 · 눌림 8.04:1 · 연한 배경 위 메인 글자 5.51:1</p>
+<h3>메인 버튼</h3>
+<button class="btn">정산 시작하기</button>
+<button class="btn pressed">눌림 상태</button>
+<h3>칩</h3>
+<div class="chips"><span class="chip on">고기</span><span class="chip">사이드</span><span class="chip on">안 먹은 메뉴</span><span class="chip">음료</span></div>
+<h3>입력칸 포커스</h3>
+<input class="inp" placeholder="기본 상태" />
+<input class="inp focus" value="포커스 상태" />
+<h3>글자 링크</h3>
+<p class="link">결과 보기 <span>(메인색 글자)</span></p>
+</section><section class="col" style="--m:#0A7490;--p:#085F76;--l:#EBF4F6">
+<h2>C · 틸 블루</h2>
+<p class="hex"><b>메인</b> #0A7490 · <b>눌림</b> #085F76 · <b>연한 배경</b> #EBF4F6</p>
+<p class="hex">흰 배경 위 글자 5.37:1 · 흰 글자 위 배경 5.37:1 · 눌림 7.22:1 · 연한 배경 위 메인 글자 4.80:1</p>
+<h3>메인 버튼</h3>
+<button class="btn">정산 시작하기</button>
+<button class="btn pressed">눌림 상태</button>
+<h3>칩</h3>
+<div class="chips"><span class="chip on">고기</span><span class="chip">사이드</span><span class="chip on">안 먹은 메뉴</span><span class="chip">음료</span></div>
+<h3>입력칸 포커스</h3>
+<input class="inp" placeholder="기본 상태" />
+<input class="inp focus" value="포커스 상태" />
+<h3>글자 링크</h3>
+<p class="link">결과 보기 <span>(메인색 글자)</span></p>
+</section></div>
+</body></html>
