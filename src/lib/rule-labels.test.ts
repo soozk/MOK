@@ -32,22 +32,28 @@ describe("조건 표시 문구: 앱 칩·공유 링크 화면·정산 이미지�
   const named = ["삼겹살", "목살", "냉면", "된장찌개", "소주"].map((n, i) => item(`i${i}`, n));
   const ex = (...ids: string[]) => ids.map((id) => rule({ type: "exclude_item", value: id }));
 
-  describe("정산 이미지 태그: 안 먹은 메뉴는 하나씩, 3개를 넘으면 이름 3개 + 외 N개", () => {
-    it("3개까지는 하나씩 그대로", () => {
+  describe("정산 이미지 조건 줄: 안 먹은 메뉴는 메뉴마다 한 줄, 최대 3줄, 넘으면 마지막 줄이 '외 N개'", () => {
+    it("3개까지는 한 줄씩 그대로", () => {
       expect(describeRulesForImage(ex("i0", "i1", "i2"), named)).toEqual(["삼겹살 안 먹음", "목살 안 먹음", "냉면 안 먹음"]);
     });
-    it("4개 이상이면 이름 3개까지 보여 주고 나머지는 개수", () => {
-      expect(describeRulesForImage(ex("i0", "i1", "i2", "i3"), named)).toEqual(["삼겹살·목살·냉면 외 1개 안 먹음"]);
-      expect(describeRulesForImage(ex("i0", "i1", "i2", "i3", "i4"), named)).toEqual(["삼겹살·목살·냉면 외 2개 안 먹음"]);
+    it("4개 이상이면 앞 2개 + 마지막 줄 '외 N개 안 먹음' (총 3줄)", () => {
+      expect(describeRulesForImage(ex("i0", "i1", "i2", "i3"), named)).toEqual(["삼겹살 안 먹음", "목살 안 먹음", "외 2개 안 먹음"]);
+      expect(describeRulesForImage(ex("i0", "i1", "i2", "i3", "i4"), named)).toEqual(["삼겹살 안 먹음", "목살 안 먹음", "외 3개 안 먹음"]);
     });
-    it("다른 조건은 앱 문구 그대로, 안 먹은 메뉴 묶음은 처음 나온 자리에 한 번만", () => {
+    it("다른 조건은 앱 문구 그대로, 안 먹은 메뉴 줄은 처음 나온 자리에 모아서", () => {
       const rules = [rule({ type: "exclude_category", value: "alcohol" }), ...ex("i0", "i1", "i2", "i3"), rule({ type: "only_round", value: 2 })];
-      expect(describeRulesForImage(rules, named)).toEqual(["술 안 마심", "삼겹살·목살·냉면 외 1개 안 먹음", "2차만"]);
+      expect(describeRulesForImage(rules, named)).toEqual(["술 안 마심", "삼겹살 안 먹음", "목살 안 먹음", "외 2개 안 먹음", "2차만"]);
     });
-    it("묶을 때는 이름 뒤 규격 표기를 빼고, 하나씩 보일 때는 그대로", () => {
-      const withSpec = ["삼겹살 (200g)", "목살 (200g)", "냉면", "된장찌개", "소주"].map((n, i) => item(`i${i}`, n));
+    it("메뉴 이름 뒤 규격 표기는 그대로(줄이 넘치면 그림에서 같은 들여쓰기로 줄바꿈)", () => {
+      const withSpec = ["삼겹살 (200g)", "목살 (200g)"].map((n, i) => item(`i${i}`, n));
       expect(describeRulesForImage(ex("i0", "i1"), withSpec)).toEqual(["삼겹살 (200g) 안 먹음", "목살 (200g) 안 먹음"]);
-      expect(describeRulesForImage(ex("i0", "i1", "i2", "i3", "i4"), withSpec)).toEqual(["삼겹살·목살·냉면 외 2개 안 먹음"]);
     });
+  });
+
+  it("정산 이미지는 조건을 칩 배경 없이 이름 아래 한 줄씩 그린다(회색 글자, 칩 그리기 코드 없음)", () => {
+    const img = src("src/lib/share-image.ts");
+    expect(img).toContain("CONDITION_PX");
+    expect(img).toContain("personGap");
+    expect(img).not.toMatch(/kind: "tag"|chipBg|chipH/);
   });
 });

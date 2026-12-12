@@ -13,6 +13,7 @@ import { SITE_HOST } from "./site";
 const WIDTH = 1080; // 레이아웃 기준 가로(px)
 const SCALE = WIDTH / 400; // 화면(약 400px 폭)의 CSS px → 이미지 px 배율
 const LOGO_HEIGHT = 24; // 화면 헤더 로고와 같은 비율(CSS px)
+const CONDITION_PX = 14; // 조건 줄 글자(CSS px). 이미지 본문(이름 16)보다 한 단계 작은 "보조" 단계
 
 export interface ResultImageOptions {
   title: string;
@@ -25,11 +26,6 @@ export interface ResultImageOptions {
   rounding?: RoundingOption;
   createdAt?: Date;
   pixelRatio?: number;
-}
-
-interface Chip {
-  text: string;
-  kind: "organizer" | "tag";
 }
 
 function formatDate(d: Date) {
@@ -53,17 +49,32 @@ function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): str
   return `${s}…`;
 }
 
-/** 공백 기준으로 줄바꿈 */
+/** 공백 기준으로 줄바꿈. 공백 없이 한 덩어리가 너무 길면 글자 단위로 자른다. */
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = text.split(" ");
   const lines: string[] = [];
   let line = "";
+  const push = (word: string) => {
+    const next = line ? `${line} ${word}` : word;
+    if (!line || ctx.measureText(next).width <= maxWidth) {
+      line = next;
+      return;
+    }
+    lines.push(line);
+    line = word;
+  };
   for (const w of words) {
-    const next = line ? `${line} ${w}` : w;
-    if (line && ctx.measureText(next).width > maxWidth) {
-      lines.push(line);
-      line = w;
-    } else line = next;
+    if (ctx.measureText(w).width <= maxWidth) {
+      push(w);
+      continue;
+    }
+    // 한 단어가 한 줄보다 길다: 글자 단위로 채운다
+    for (const ch of w) {
+      if (line && ctx.measureText(`${line}${ch}`).width > maxWidth) {
+        lines.push(line);
+        line = ch;
+      } else line = `${line}${ch}`;
+    }
   }
   if (line) lines.push(line);
   return lines;
@@ -158,19 +169,16 @@ function layout(
   dashed(y);
   y += u(16);
 
-  // 5) 사람별 금액 (이름 옆에 총무·조건 태그)
-  const chipFont = () => font(500, t.text.tag);
-  const chipH = u(t.text.tag + 12);
-  const chipPad = u(8); // 조건 태그
+  // 5) 사람별 금액: 영수증 스타일. 이름(+총무 배지)과 금액은 한 줄, 조건은 그 아래 줄부터 들여써서 한 줄에 하나씩(칩 배경 없이 회색 글자).
   const badgePad = u(6); // 총무 배지(몬타주 Content Badge Small: 좌우 6)
-  const chipGap = u(6);
-  const rowGap = u(16);
+  const badgeH = u(t.text.tag + 12);
+  const condPx = CONDITION_PX; // 이미지 본문(이름 16)보다 한 단계 작은 글자
+  const condLineH = u(condPx * 1.5);
+  const condGap = u(2); // 조건 줄 사이(같은 사람 안)
+  const condIndent = u(12);
+  const personGap = u(20); // 사람 사이: 조건 줄 사이보다 넓게 해서 한 사람 단위로 묶여 보이게
   for (const person of result.people) {
-    const chips: Chip[] = [];
-    if (person.isOrganizer) chips.push({ text: "총무", kind: "organizer" });
-    for (const label of describeRulesForImage(rules.filter((r) => r.participantId === person.participantId), items)) {
-      chips.push({ text: label, kind: "tag" });
-    }
+    const conds = describeRulesForImage(rules.filter((r) => r.participantId === person.participantId), items);
 
     ctx.font = font(700, t.text.amount);
     const amountStr = won(person.amount);
@@ -180,47 +188,38 @@ function layout(
     ctx.font = font(600, t.text.name);
     const name = fit(ctx, person.name, nameMax);
     const nameW = ctx.measureText(name).width;
-    const lineH = Math.max(u(t.text.name * 1.5), chipH);
-    const lineGap = u(6);
-
-    // 이름 옆에 태그를 이어 붙이고, 자리가 모자라면 다음 줄로 내린다.
-    const firstStart = left + nameW + u(8);
-    let cx = firstStart;
-    let line = 0;
-    const placed: { kind: Chip["kind"]; label: string; x: number; line: number; w: number }[] = [];
-    for (const chip of chips) {
-      ctx.font = chipFont();
-      const pad = chip.kind === "organizer" ? badgePad : chipPad;
-      const label = fit(ctx, chip.text, nameMax - pad * 2);
-      const w = ctx.measureText(label).width + pad * 2;
-      const lineStart = line === 0 ? firstStart : left;
-      // 이름 옆 자리에 안 들어가면(긴 태그도) 다음 줄로 내린다. 금액과 겹치지 않게 첫 줄에서도 내린다.
-      if (cx + w > left + nameMax && (cx > lineStart || line === 0)) {
-        line += 1;
-        cx = left;
-      }
-      placed.push({ kind: chip.kind, label, x: cx, line, w });
-      cx += w + chipGap;
-    }
-    const lines = line + 1;
-    const rowH = lineH * lines + lineGap * (lines - 1);
+    const lineH = Math.max(u(t.text.name * 1.5), person.isOrganizer ? badgeH : 0);
 
     const cy0 = y + lineH / 2;
     text(name, left, cy0, font(600, t.text.name), t.color.ink);
     if (draw && "letterSpacing" in ctx) ctx.letterSpacing = `${-0.02 * u(t.text.amount)}px`;
     text(amountStr, right, cy0, font(700, t.text.amount), t.color.ink, "right");
     if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-    for (const p of placed) {
-      const cy = y + p.line * (lineH + lineGap) + lineH / 2;
+    if (person.isOrganizer) {
+      ctx.font = font(500, t.text.tag);
+      const label = "총무";
+      const w = ctx.measureText(label).width + badgePad * 2;
+      const bx = left + nameW + u(8);
       if (draw) {
-        ctx.fillStyle = p.kind === "organizer" ? t.color.brandSoft : t.color.paper;
+        ctx.fillStyle = t.color.brandSoft;
         ctx.beginPath();
-        ctx.roundRect(p.x, cy - chipH / 2, p.w, chipH, u(p.kind === "organizer" ? t.radius.inset : t.radius.chip));
+        ctx.roundRect(bx, cy0 - badgeH / 2, w, badgeH, u(t.radius.inset));
         ctx.fill();
       }
-      text(p.label, p.x + (p.kind === "organizer" ? badgePad : chipPad), cy, chipFont(), p.kind === "organizer" ? t.color.brand : t.color.label);
+      text(label, bx + badgePad, cy0, font(500, t.text.tag), t.color.brand);
     }
-    y += rowH + rowGap;
+    y += lineH;
+
+    // 조건: 한 줄에 하나. 길어서 넘치면 두 번째 줄도 같은 들여쓰기
+    for (const cond of conds) {
+      ctx.font = font(400, condPx);
+      y += condGap;
+      for (const piece of wrap(ctx, cond, innerW - condIndent)) {
+        text(piece, left + condIndent, y + condLineH / 2, font(400, condPx), t.color.label);
+        y += condLineH;
+      }
+    }
+    y += personGap;
   }
 
   // 원 단위 처리 설명 (결과 화면과 같은 문구, 항상 표시)
