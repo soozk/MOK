@@ -9,11 +9,18 @@ const it_ = (id: string, name: string, totalPrice: number, category: Item["categ
 });
 const items = [it_("i1", "삼겹살", 40000, "food"), it_("i2", "소주", 8000, "alcohol")];
 const run = (participants: Participant[], rules: Rule[] = [], its = items) =>
-  nextBlocker({
+  (nextBlocker({
     participants,
     items: its,
     result: calculate(its, participants, rules),
     hasAlcoholExclusion: rules.some((r) => r.type === "exclude_category" && r.value === "alcohol"),
+  })?.text ?? null);
+const runFull = (participants: Participant[], rules: Rule[]) =>
+  nextBlocker({
+    participants,
+    items,
+    result: calculate(items, participants, rules),
+    hasAlcoholExclusion: true,
   });
 
 describe("nextBlocker: 결과 보기가 꺼지는 모든 경우", () => {
@@ -35,7 +42,12 @@ describe("nextBlocker: 결과 보기가 꺼지는 모든 경우", () => {
   it("전원이 술 안 마심이라 술값을 낼 사람이 없다", () => {
     const people = P("수진", "서정");
     const rules: Rule[] = people.map((p) => ({ participantId: p.id, type: "exclude_category", value: "alcohol" }));
-    expect(run(people, rules)).toMatch(/모두 '술 안 마심'/);
+    expect(run(people, rules)).toBe("술값을 낼 사람이 없어요");
+    // 문제(첫 줄)와 할 일(둘째 줄)이 함께 있어 안내 상자로 보인다
+    expect(runFull(people, rules)).toEqual({
+      text: "술값을 낼 사람이 없어요",
+      hint: "술을 마신 사람의 '술 안 마심'을 눌러 해제해 주세요",
+    });
   });
   it("모두 빠진 항목이 술이 아니면 항목 이름을 알려 준다", () => {
     const people = P("수진", "서정");

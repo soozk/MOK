@@ -16,6 +16,7 @@
   /* 에러: 선·아이콘·링은 #ff4242, 글자는 흰/연한 배경 위 4.5:1을 위해 더 진한 값 */
   --color-error: #ff4242;
   --color-error-text: #c62828;
+  --color-error-line: rgb(198 40 40 / 0.28); /* 빨간 안내 상자 안 Outlined 버튼 테두리 */
   --color-error-soft: rgb(255 66 66 / 0.06);
   --color-error-ring: rgb(255 66 66 / 0.14);
 

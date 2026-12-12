@@ -63,6 +63,8 @@ export interface Draft {
   receiptType?: ReceiptType;
   /** 영수증에 찍힌 합계. 직접 입력이면 null */
   receiptTotals: Partial<Record<Round, number | null>>;
+  /** 합계 차이 안내에서 "확인했어요"를 누른 차수별 차이 금액. 같은 금액이면 안내가 한 줄로 접히고, 차이가 바뀌면 다시 펼쳐진다 */
+  receiptDiffAck?: Partial<Record<Round, number>>;
   items: Item[];
   participants: Participant[];
   rules: Rule[];

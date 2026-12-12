@@ -14,6 +14,8 @@ const buttonVariants = cva(
         outline: "border border-brand bg-paper text-brand active:bg-brand-soft",
         /** Outlined Assistive: 흰 배경 + 테두리 16% (일반 버튼) */
         ghost: "border border-line bg-paper text-ink active:bg-line-soft",
+        /** 색 상자(빨간 안내 상자) 안의 Outlined: 배경 투명 + 테두리·글자는 상자 글자색(테두리 28%). 높이·글자 크기는 size가 정한다 */
+        outlineError: "border border-error-line bg-transparent text-error-text active:bg-error-soft",
         /** 선택 상태 전용(신뢰 질문·이름 고르기). 버튼 스타일이 아니다. 칩의 선택 색과 같다(연한 배경 + 메인색 28% 테두리 + 메인색 글자) */
         selected: "border border-brand-line bg-brand-soft text-brand",
       },

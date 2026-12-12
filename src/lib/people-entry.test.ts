@@ -36,7 +36,7 @@ describe("참석자 입력: 순서 제한 없음", () => {
 
 describe("내 이름은 결과 보기에서만 필수", () => {
   const run = (participants: Participant[]) =>
-    nextBlocker({ participants, items, result: calculate(items, participants, []), hasAlcoholExclusion: false });
+    nextBlocker({ participants, items, result: calculate(items, participants, []), hasAlcoholExclusion: false })?.text ?? null;
 
   it("내 이름 없이 함께한 사람만 있으면 결과 보기가 막히고 안내 문구는 그대로", () => {
     expect(run(P("", "서정", "예은"))).toBe("친구들이 알아볼 수 있게 내 이름을 넣어 주세요");

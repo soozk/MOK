@@ -148,26 +148,33 @@ function ItemsScreen() {
       </div>
 
       {/* 영수증 합계와 총 금액이 다르면 총 금액 바로 아래에 안내 박스 하나만 둔다(같은 말을 두 번 하지 않는다). 일부러 항목을 지워도 생기는 상황이라 막는 오류는 아니지만(role="status"), 놓치면 금액이 틀어지므로 색은 빨강. */}
-      {mismatches.map((m) => (
-        <div key={m.round} className="mb-5">
-          <Alert role="status">
-            <p className="tnum font-bold">
-              {hasRound2 && `${m.round}차 `}영수증 합계와 {won(m.diff)} 달라요
-            </p>
-            <p className="tnum mt-1">
-              영수증 합계 {won(m.receiptTotal)} · 지금 {hasRound2 ? `${m.round}차 ` : ""}총 금액 {won(m.sum)}. 빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요.
-            </p>
-            <Button
-              size="action"
-              variant="ghost"
-              className="mt-3"
-              onClick={() => update((d) => ({ ...d, receiptTotals: { ...d.receiptTotals, [m.round]: null } }))}
-            >
-              이대로 진행할게요
-            </Button>
-          </Alert>
-        </div>
-      ))}
+      {mismatches.map((m) => {
+        const label = `${hasRound2 ? `${m.round}차 ` : ""}영수증 합계와 ${won(m.diff)} 달라요`;
+        // "확인했어요"를 누른 차이 금액과 같으면 첫 줄만 남기고, 항목을 고쳐 차이가 바뀌면 다시 펼친다(차이가 0이면 mismatches에서 빠져 사라진다).
+        const acked = draft.receiptDiffAck?.[m.round] === m.diff;
+        return (
+          <div key={m.round} className="mb-5">
+            <Alert role="status">
+              <p className="tnum font-bold">{label}</p>
+              {!acked && (
+                <>
+                  <p className="tnum mt-1">
+                    영수증 합계 {won(m.receiptTotal)} · 지금 {hasRound2 ? `${m.round}차 ` : ""}총 금액 {won(m.sum)}. 빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요.
+                  </p>
+                  <Button
+                    size="action"
+                    variant="outlineError"
+                    className="mt-3"
+                    onClick={() => update((d) => ({ ...d, receiptDiffAck: { ...d.receiptDiffAck, [m.round]: m.diff } }))}
+                  >
+                    확인했어요
+                  </Button>
+                </>
+              )}
+            </Alert>
+          </div>
+        );
+      })}
 
       {/* 1차/2차 탭: 영수증이 길어도 스크롤 없이 바로 찾을 수 있게 위쪽에 둔다 */}
       <div className="mb-5">
