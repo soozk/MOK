@@ -132,7 +132,7 @@ import { MENU_EXPAND_LIMIT, nlPlaceholder } from "./menu-picker";
 
 describe("nlPlaceholder / MENU_EXPAND_LIMIT", () => {
   it("카페 영수증은 메뉴별 예시, 그 밖은 기존 술 예시(참석자 이름 사용)", () => {
-    expect(nlPlaceholder("cafe", [{ name: "수진" }])).toBe("예: 수진은 아메리카노, 서정은 라떼 마셨어");
+    expect(nlPlaceholder("cafe", [{ name: "수진" }])).toBe("예: 수진은 아메리카노, 서정은 라떼 마셨어"); // 참석자·메뉴가 없으면 고정 예시
     expect(nlPlaceholder("general", [])).toBe("예: 예은이랑 소정이만 술 마셨어");
   });
   it("일반 영수증은 총무가 아닌 앞의 두 명 이름에 받침에 맞는 조사를 붙인다", () => {
@@ -149,6 +149,36 @@ describe("nlPlaceholder / MENU_EXPAND_LIMIT", () => {
     expect(g("구름")).toBe("예: 예은이랑 소정이만 술 마셨어");
     expect(g("구름", "선유")).toBe("예: 예은이랑 소정이만 술 마셨어");
     expect(g("구름", "선유", "  ")).toBe("예: 예은이랑 소정이만 술 마셨어"); // 이름이 비어 있으면 없는 것으로
+  });
+  describe("카페: 실제 참석자 이름과 메뉴", () => {
+    const P = (...n: string[]) => n.map((name) => ({ name }));
+    const M = (...m: [string, number?][]) => m.map(([name, totalPrice]) => ({ name, totalPrice: totalPrice ?? 5000 }));
+    it("총무가 아닌 앞의 두 명 + 앞의 메뉴 두 개, 받침에 맞게 은/는", () => {
+      expect(nlPlaceholder("cafe", P("구름", "서정", "선유"), M(["아이스 아메리카노"], ["카페라떼"], ["딸기 라떼"]))).toBe(
+        "예: 서정은 아이스 아메리카노, 선유는 카페라떼 마셨어",
+      );
+      expect(nlPlaceholder("cafe", P("구름", "선유", "서정"), M(["라떼"], ["에이드"]))).toBe("예: 선유는 라떼, 서정은 에이드 마셨어");
+    });
+    it("괄호 안 옵션은 빼고, 10자를 넘는 메뉴는 건너뛴다", () => {
+      expect(nlPlaceholder("cafe", P("구름", "서정", "선유"), M(["라떼 (샷 추가·바닐라)"], ["청포도에이드 블루베리 스무디"], ["딸기 케이크"]))).toBe(
+        "예: 서정은 라떼, 선유는 딸기 케이크 마셨어",
+      );
+      expect(nlPlaceholder("cafe", P("구름", "서정", "선유"), M(["가나다라마바사아자차"], ["가나다라마바사아자차카"], ["카푸치노"]))).toBe(
+        "예: 서정은 가나다라마바사아자차, 선유는 카푸치노 마셨어", // 10자는 쓰고 11자는 건너뜀
+      );
+    });
+    it("0원 메뉴·수수료·같은 이름은 메뉴로 안 쓴다", () => {
+      expect(nlPlaceholder("cafe", P("구름", "서정", "선유"), M(["서비스 쿠키", 0], ["부가세", 500], ["라떼"], ["라떼"], ["스콘"]))).toBe(
+        "예: 서정은 라떼, 선유는 스콘 마셨어",
+      );
+    });
+    it("참석자가 2명 미만이거나 쓸 만한 메뉴가 2개 미만이면 고정 예시", () => {
+      const fixed = "예: 수진은 아메리카노, 서정은 라떼 마셨어";
+      expect(nlPlaceholder("cafe", P("구름", "서정"), M(["라떼"], ["에이드"]))).toBe(fixed);
+      expect(nlPlaceholder("cafe", P("구름", "서정", "선유"), M(["라떼"]))).toBe(fixed);
+      expect(nlPlaceholder("cafe", P("구름", "서정", "선유"), M(["가나다라마바사아자차카"], ["라떼"]))).toBe(fixed);
+      expect(nlPlaceholder("cafe", P("구름", "서정", ""), M(["라떼"], ["에이드"]))).toBe(fixed);
+    });
   });
   it("메뉴가 12개까지는 펼쳐서 보여 준다", () => {
     expect(MENU_EXPAND_LIMIT).toBe(12);

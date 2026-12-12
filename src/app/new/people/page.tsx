@@ -465,7 +465,7 @@ function PeopleScreen() {
             maxLength={500}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={nlPlaceholder(receiptKind, draft.participants)}
+            placeholder={nlPlaceholder(receiptKind, draft.participants, draft.items)}
             className="block w-full resize-none rounded-control bg-transparent px-4 pt-3 text-[16px] text-ink placeholder:text-hint focus:outline-none"
           />
           <div className="flex justify-end p-2">

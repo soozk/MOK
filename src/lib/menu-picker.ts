@@ -1,4 +1,5 @@
 import { eatingSummary } from "./eating-groups";
+import { classifyItem } from "./calc";
 import { CATEGORY_LABEL } from "./format";
 import type { Item, Participant, Rule } from "./types";
 
@@ -83,14 +84,42 @@ function hasBatchim(word: string): boolean {
   return ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 !== 0;
 }
 
+/** 메뉴 이름에서 괄호 안(옵션 등)을 뺀다. 예: "하프앤하프R (사나운버섯피자)" → "하프앤하프R" */
+function plainMenuName(name: string): string {
+  return name.replace(/\s*[([][^)\]]*[)\]]/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** 예시에 쓸 메뉴 이름 앞에서부터 두 개: 금액 있는 메뉴만, 괄호 안은 빼고, 10자를 넘으면 건너뛴다. 같은 이름은 한 번만 */
+const EXAMPLE_MENU_MAX = 10;
+function exampleMenus(items: Pick<Item, "name" | "totalPrice">[]): string[] {
+  const out: string[] = [];
+  for (const item of items) {
+    if (classifyItem(item) !== "item") continue;
+    const name = plainMenuName(item.name);
+    if (!name || name.length > EXAMPLE_MENU_MAX || out.includes(name)) continue;
+    out.push(name);
+    if (out.length === 2) break;
+  }
+  return out;
+}
+
 /**
- * 말로 설명하기 입력 예시. 카페는 메뉴마다 먹은 사람이 다르다는 점을 보여 주는 예시를 쓴다.
- * 그 밖은 실제 참석자 중 총무가 아닌 앞의 두 명 이름을 받침에 맞는 조사로 쓴다
- * (받침 있으면 "서정이랑 ○○이만", 없으면 "선유랑 ○○만"). 이름 있는 그 두 명이 없으면 고정 예시.
+ * 말로 설명하기 입력 예시. 실제 참석자 중 총무가 아닌 앞의 두 명(이름 있는 사람)의 이름을 받침에 맞는 조사로 쓴다.
+ * - 카페: "예: 서정은 아이스 아메리카노, 선유는 카페라떼 마셨어" (이 영수증의 실제 메뉴 앞의 두 개. 괄호 안 옵션은 빼고,
+ *   10자를 넘는 메뉴는 건너뛴다). 참석자나 쓸 만한 메뉴가 2개 미만이면 고정 예시.
+ * - 그 밖: "예: 서정이랑 예은이만 술 마셨어"(받침 있으면 "이랑/이만", 없으면 "랑/만"). 참석자가 2명 미만이면 고정 예시.
  */
-export function nlPlaceholder(kind: "cafe" | "general", participants: { name: string }[]): string {
-  if (kind === "cafe") return "예: 수진은 아메리카노, 서정은 라떼 마셨어";
+export function nlPlaceholder(
+  kind: "cafe" | "general",
+  participants: { name: string }[],
+  items: Pick<Item, "name" | "totalPrice">[] = [],
+): string {
   const [a, b] = participants.slice(1, 3).map((p) => p.name.trim());
+  if (kind === "cafe") {
+    const menus = exampleMenus(items);
+    if (!a || !b || menus.length < 2) return "예: 수진은 아메리카노, 서정은 라떼 마셨어";
+    return `예: ${a}${hasBatchim(a) ? "은" : "는"} ${menus[0]}, ${b}${hasBatchim(b) ? "은" : "는"} ${menus[1]} 마셨어`;
+  }
   if (!a || !b) return "예: 예은이랑 소정이만 술 마셨어";
   return `예: ${a}${hasBatchim(a) ? "이랑" : "랑"} ${b}${hasBatchim(b) ? "이" : ""}만 술 마셨어`;
 }
