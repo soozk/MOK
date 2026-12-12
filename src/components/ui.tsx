@@ -33,22 +33,28 @@ export function TextButton({
   );
 }
 
-/** 총무 표시 칩 (참석자 목록·결과 카드에서 같은 모양으로 쓴다) */
-/** 공유 화면에서 "내 줄"을 알아보게 하는 작은 표시 (총무 배지와 같은 모양) */
-export function MeBadge() {
+/**
+ * 배지: 누를 수 없는 "표시"(총무·나). 선택 칩(36 높이, 라운드 10, 테두리, 누르면 켜짐)과 구분되게 작고(24) 테두리가 없다.
+ * 몬타주 Content Badge(Solid·Small)의 체계를 참고: 높이 24 = 글자 12px·500 + 위아래 4, 좌우 6, 라운드 8. 색은 MOK(연한 메인 배경 + 메인 글자).
+ */
+export function Badge({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center rounded-chip bg-brand-soft px-2 py-1.5 text-[length:var(--text-tag)] leading-none font-semibold text-brand">
-      나
+    <span
+      className={`inline-flex shrink-0 items-center rounded-inset bg-brand-soft px-1.5 py-1 text-[length:var(--text-tag)] leading-[1.334] font-medium tracking-[0.025em] text-brand ${className}`}
+    >
+      {children}
     </span>
   );
 }
 
-export function OrganizerBadge() {
-  return (
-    <span className="inline-flex shrink-0 items-center rounded-chip bg-brand-soft px-2 py-1.5 text-[length:var(--text-tag)] leading-none font-semibold text-brand">
-      총무
-    </span>
-  );
+/** 공유 화면에서 "내 줄"을 알아보게 하는 표시 */
+export function MeBadge() {
+  return <Badge>나</Badge>;
+}
+
+/** 총무 표시 (참석자 입력·참석자 카드·결과 카드가 같은 모양) */
+export function OrganizerBadge({ className }: { className?: string }) {
+  return <Badge className={className}>총무</Badge>;
 }
 
 /**

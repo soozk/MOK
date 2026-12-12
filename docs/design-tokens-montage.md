@@ -40,6 +40,7 @@
 | 17 | Snackbar Normal `16215:19588` | 성공(토스트에 액션 버튼이 없어 액션이 있는 스낵바를 읽음) |
 | 18 | Dialog Web `16215:20111` | 성공(모달) |
 | 19 | Card Mobile `16215:29282` | 성공 |
+| 20 | Content Badge 변형 Solid·Small·Accent `16215:25403`(세트 `16215:25365`, 12변형: Solid/Outlined × XSmall 20·Small 24·Medium 28 × Neutral/Accent) | 성공: 좌우 6·상하 4(Small), 라운드 8, 글자 12·500·자간 0.3, 연한 바탕(`accent/surface`) + 같은 계열 글자, 테두리 없음. 설명: "정보를 항목별로 분류, 낮은 시각 위계" |
 
 **바텀시트:** 3·4·7번 섹션 구조에서 이름에 sheet/bottom/modal이 들어간 컴포넌트 세트를 찾지 못했다(`Bottom Content`는 카드·입력칸의 하위 슬롯 이름). 그래서 대신 모달(Dialog)을 읽었고, 바텀시트는 **못 찾음**이다. 다른 섹션(예: Overlay류)에 있을 수 있어 확인하지 못했다.
 

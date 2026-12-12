@@ -163,9 +163,10 @@ function layout(
   y += u(16);
 
   // 5) 사람별 금액 (이름 옆에 총무·조건 태그)
-  const chipFont = (kind: Chip["kind"]) => font(kind === "organizer" ? 600 : 500, t.text.tag);
+  const chipFont = () => font(500, t.text.tag);
   const chipH = u(t.text.tag + 12);
-  const chipPad = u(8);
+  const chipPad = u(8); // 조건 태그
+  const badgePad = u(6); // 총무 배지(몬타주 Content Badge Small: 좌우 6)
   const chipGap = u(6);
   const rowGap = u(16);
   for (const person of result.people) {
@@ -192,9 +193,10 @@ function layout(
     let line = 0;
     const placed: { kind: Chip["kind"]; label: string; x: number; line: number; w: number }[] = [];
     for (const chip of chips) {
-      ctx.font = chipFont(chip.kind);
-      const label = fit(ctx, chip.text, nameMax - chipPad * 2);
-      const w = ctx.measureText(label).width + chipPad * 2;
+      ctx.font = chipFont();
+      const pad = chip.kind === "organizer" ? badgePad : chipPad;
+      const label = fit(ctx, chip.text, nameMax - pad * 2);
+      const w = ctx.measureText(label).width + pad * 2;
       const lineStart = line === 0 ? firstStart : left;
       // 이름 옆 자리에 안 들어가면(긴 태그도) 다음 줄로 내린다. 금액과 겹치지 않게 첫 줄에서도 내린다.
       if (cx + w > left + nameMax && (cx > lineStart || line === 0)) {
@@ -217,10 +219,10 @@ function layout(
       if (draw) {
         ctx.fillStyle = p.kind === "organizer" ? t.color.brandSoft : t.color.paper;
         ctx.beginPath();
-        ctx.roundRect(p.x, cy - chipH / 2, p.w, chipH, u(6));
+        ctx.roundRect(p.x, cy - chipH / 2, p.w, chipH, u(p.kind === "organizer" ? t.radius.inset : t.radius.chip));
         ctx.fill();
       }
-      text(p.label, p.x + chipPad, cy, chipFont(p.kind), p.kind === "organizer" ? t.color.brandStrong : t.color.label);
+      text(p.label, p.x + (p.kind === "organizer" ? badgePad : chipPad), cy, chipFont(), p.kind === "organizer" ? t.color.brand : t.color.label);
     }
     y += rowH + rowGap;
   }

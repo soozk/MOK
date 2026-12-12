@@ -382,13 +382,13 @@ function PeopleScreen() {
         <h2 id="me-title" className="sr-only">
           내 이름 (총무)
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="relative">
           <label htmlFor="my-name" className="sr-only">
             내 이름 (총무)
           </label>
           <input
             id="my-name"
-            className={inputClass}
+            className={`${inputClass} pr-16`}
             placeholder="내 이름을 입력해 주세요"
             value={draft.participants[0]?.name ?? ""}
             autoComplete="off"
@@ -400,7 +400,10 @@ function PeopleScreen() {
               rename(draft.participants[0].id, value);
             }}
           />
-          <OrganizerBadge />
+          {/* 입력칸 안쪽 오른쪽의 표시. 누를 수 없고(눌러도 입력칸이 포커스를 받음), 이름은 입력칸 라벨("내 이름 (총무)")이 이미 알려 준다. */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+            <OrganizerBadge />
+          </span>
         </div>
       </section>
 
@@ -423,7 +426,8 @@ function PeopleScreen() {
             id="name"
             ref={inputRef}
             className={inputClass}
-            placeholder="함께한 사람 (쉼표로 여러 명)"
+            placeholder="예: 서정, 예은, 소정"
+            aria-describedby="name-hint"
             value={name}
             enterKeyHint="done"
             autoComplete="off"
@@ -436,6 +440,10 @@ function PeopleScreen() {
             추가
           </Button>
         </form>
+        {/* placeholder는 입력하면 사라지므로, 쉼표 안내는 입력 중에도 보이는 줄로 둔다 */}
+        <p id="name-hint" className="mt-2 text-[length:var(--text-caption)] text-label">
+          쉼표로 여러 명을 한 번에 입력할 수 있어요
+        </p>
         {nameError && (
           <div className="mt-3">
             <Alert>{nameError}</Alert>

@@ -61,6 +61,8 @@ export interface DesignTokens {
   tooth: number;
   /** 점선 굵기 (CSS px) */
   dashWidth: number;
+  /** 모서리 둥글기 (CSS px): 조건 태그는 chip, 총무 배지는 inset */
+  radius: { chip: number; inset: number };
   /** 글자 크기 (CSS px) */
   text: { title: number; total: number; name: number; amount: number; caption: number; tag: number };
 }
@@ -90,6 +92,7 @@ export function readDesignTokens(): DesignTokens {
       line: color("line"),
       surface: color("surface"),
     },
+    radius: { chip: px("--radius-chip"), inset: px("--radius-inset") },
     fontFamily: getComputedStyle(document.body).fontFamily,
     tooth: px("--receipt-tooth"),
     dashWidth: px("--dash-width"),

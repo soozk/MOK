@@ -41,7 +41,7 @@
   --radius-chip: 10px; /* 칩 */
   --radius-control: 12px; /* 버튼·입력칸·세그먼트·스낵바 */
   --radius-surface: 16px; /* 시트 위쪽·드롭다운 목록·카드 */
-  --radius-inset: 8px; /* 세그먼트 안쪽 칸 하나만: 바깥 12 − 안쪽 여백 4 (바깥 모서리와 같은 중심) */
+  --radius-inset: 8px; /* 다른 요소 안에 들어가는 작은 요소: 세그먼트 안쪽 칸(바깥 12 − 안쪽 여백 4), 총무·나 배지 */
 
   --shadow-segment: 0 1px 2px -1px rgb(23 23 25 / 0.1);
   --shadow-surface: 0 1px 2px rgb(23 23 25 / 0.04); /* 드롭다운 목록 */
