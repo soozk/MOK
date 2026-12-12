@@ -2,7 +2,8 @@
 
 import { useCallback, type ReactNode } from "react";
 import { createContext, useContext } from "react";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { Snackbar } from "@/components/ui/snackbar";
 
 /** 알림에 붙이는 동작 버튼 (예: 삭제 후 "되돌리기"). 동작이 있는 알림은 눌러 볼 시간이 필요해 더 오래 보인다. */

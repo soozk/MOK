@@ -25,28 +25,40 @@
 | 아이콘 | Lucide, 선 2, 16/20/24 세 단계, **같은 아이콘은 어디서나 같은 크기**(×·화살표·더하기·경고 20, 연필·체크 16, 뒤로·카메라·이미지 24) | 화면에서 `size`를 넘기지 않고 아이콘 컴포넌트가 한 번만 정하게 해서 어긋날 수 없게 했다. 조건 태그 안 ×가 14 → 20이 됐다 | 사용자(원칙), AI(크기 배정) |
 | 은행 드롭다운 | 하단 버튼과 겹치면 위로 펼치고 높이를 남은 자리에 맞춤 | 목록 안 스크롤은 그대로 두라는 조건이라 방향만 바꿨다. `bankOverlap` true → false | 사용자 지시, 방법은 AI |
 | 글꼴 | Pretendard 가변 woff2를 `next/font/local`로 직접 서비스 | 전에는 글꼴 이름만 적혀 있어 기기에 없으면 시스템 글꼴이 나왔다. 외부 CDN 없이 서비스해 개인정보·차단 환경에 안전하다. 파일은 약 2MB다 | 사용자 |
-| shadcn/ui | 공식 CLI(`npx shadcn`)와 `components.json`을 쓰지 않고, shadcn 방식(cva + `cn` + 소스를 프로젝트에 두기)으로 직접 작성. 정확한 구분은 아래 '사용한 라이브러리' | Tailwind 4 토큰과 바로 맞추고 `ui.tsx` API를 유지해 화면 코드 변경을 줄이려고 | AI 판단 |
+| shadcn/ui | 처음엔 CLI 없이 shadcn 방식으로 직접 작성했으나, 포트폴리오에 정확히 쓰려고 **CLI로 button·input·drawer·sonner를 가져와 MOK 값을 입히는 방식으로 교체**. Chip·세그먼트·스낵바는 직접 | `ui.tsx` API를 유지해 화면 코드는 그대로 | 사용자 지시 |
 
 ## 사용한 라이브러리 (포트폴리오 표기용, `package.json`·설치본 기준)
-설치한 패키지(추가한 것만):
+**shadcn CLI(`npx shadcn@latest`, 4.24.1)로 가져온 컴포넌트**: 스타일 `radix-nova`(`components.json`), `init` 후 `add input drawer sonner`. `button`은 `init`이 함께 만든다.
+
+| 컴포넌트 | 가져온 뒤 MOK에 맞게 바꾼 것 |
+|---|---|
+| `components/ui/button.tsx` | CLI 코드의 구조(`cva` + `data-slot` + `asChild`(radix `Slot`))는 유지. 변형·크기·포커스 링·비활성 클래스를 MOK 값으로 교체(primary/secondary/ghost/selected, 48·40, 라운드 12, 링 4px). `type="button"` 기본값 추가 |
+| `components/ui/input.tsx` | `data-slot` 구조 유지. 클래스를 MOK 값(48, 라운드 12, 테두리 16%, 포커스·에러 링)으로 교체. 은행 선택칸·텍스트 영역이 같은 모양을 쓰도록 `inputClass`를 함께 내보냄 |
+| `components/ui/drawer.tsx` | CLI의 `Drawer`·`DrawerContent`·`DrawerTitle` 등 조각(Vaul 래핑)은 유지. 4방향 중 아래 방향만 남기고, 딤(22%)·위쪽 라운드 16·손잡이(막대, 둥글리지 않음)·여백을 MOK 값으로 교체. 맨 아래에 이 조각들을 조립한 `BottomSheet`를 **직접 추가** |
+| `components/ui/sonner.tsx` | CLI의 `Toaster` 래퍼 유지. `next-themes`는 안 써서 `theme="light"` 고정으로 바꿈 |
+
+CLI가 같이 덮어쓴 파일은 되돌렸다: `globals.css`(shadcn 색 변수 133줄 추가 — MOK 토큰과 겹쳐 되돌림. 대신 컴포넌트의 `bg-primary`·`ring-ring` 같은 shadcn 변수 클래스를 MOK 토큰 클래스로 직접 바꿔서 입힘), `layout.tsx`(Geist 글꼴로 바꾸려 함 → Pretendard 유지), `utils.ts`(`cn`을 `cn`이라는 다른 npm 패키지에서 가져오게 바꿈 → `clsx`+`tailwind-merge`로 직접 쓴 원래 `cn` 유지). 이 과정에서 같이 깔린 `cn`·`next-themes`·`tw-animate-css`·`shadcn` 패키지는 쓰지 않아 제거했다.
+
+**shadcn에 맞는 것이 없어 직접 만든 것**
+- `components/ui/chip.tsx`: shadcn의 Badge는 누를 수 없는 표시용이고 Toggle은 선택 상태 모양(연한 배경 + 메인 28% 테두리)이 달라, 끌어다 쓸 이점이 없어 유지.
+- `components/ui/segmented-control.tsx`: shadcn Toggle Group을 검토했으나 **쓰지 않았다**. 이유: 이 컨트롤은 항상 하나가 선택되는 라디오 형태(`role=radiogroup`·`aria-checked`)이고, Toggle Group은 같은 항목을 다시 누르면 선택이 풀리는 동작을 막는 코드를 따로 써야 한다. 또 칸 36 + 눌리는 영역 44 처리와 이미 확인한 키보드·탭 동작을 바꿀 위험이 있다. 실제로 Toggle Group을 설치해 비교해 보지는 않았고, 위는 구조를 보고 내린 판단이다.
+- `components/ui/snackbar.tsx`: 스낵바 모양(어두운 배경, 동작 글자 흰색 굵게)은 shadcn에 없어 직접 만들고, sonner의 `toast.custom`에 얹었다.
+- `src/lib/utils.ts`의 `cn`, `components/icons.tsx`(Lucide 감싸기).
+
+**설치한 패키지(추가한 것만, 설치본 버전)**
 
 | 패키지 | 버전 | 쓴 곳 |
 |---|---|---|
-| `lucide-react` | 1.91.0 | 아이콘 전부(`src/components/icons.tsx`가 감싸서 크기 고정) |
-| `vaul` | 1.1.2 | 바텀시트(`components/ui/drawer.tsx`) — shadcn Drawer가 내부에서 쓰는 라이브러리 |
-| `sonner` | 2.0.8 | 스낵바 큐·위치·타이머(`components/Toast.tsx`), 모양은 `toast.custom`으로 직접 |
-| `class-variance-authority` | 0.7.1 | 버튼 변형(`components/ui/button.tsx`) |
-| `clsx` | 2.1.1 | `cn` |
-| `tailwind-merge` | 3.7.3 | `cn` |
+| `radix-ui` | 1.8.4 | `button.tsx`의 `Slot`(`asChild`). shadcn CLI(radix 스타일)가 설치 |
+| `vaul` | 1.1.2 | 바텀시트(CLI의 drawer가 사용) |
+| `sonner` | 2.0.8 | 스낵바(CLI의 sonner가 사용) |
+| `lucide-react` | 1.91.0 | 아이콘 전부 |
+| `class-variance-authority` | 0.7.1 | 버튼 변형 |
+| `clsx` / `tailwind-merge` | 2.1.1 / 3.7.3 | `cn` |
 
-기반: Next.js 16.5.0, React 19.3.1, Tailwind CSS 4.3.3. 글꼴 Pretendard 가변 폰트 파일을 `next/font/local`로 서비스.
+기반: Next.js 16.5.0, React 19.3.1, Tailwind CSS 4.3.3. 글꼴 Pretendard 가변 폰트 파일을 `next/font/local`로 서비스. `shadcn` CLI는 `npx`로 실행만 했고 프로젝트 의존성에는 없다.
 
-shadcn/ui와의 관계 — **정확히는 "shadcn/ui 컴포넌트 코드를 가져온 것"이 아니라 "shadcn/ui 방식을 따라 직접 쓴 것"이다.**
-- shadcn CLI로 설치해 코드를 그대로 가져온 컴포넌트: **없음**(`components.json` 없음, CLI 실행 안 함).
-- shadcn 방식(cva 변형 + `cn` 합치기 + 소스를 `components/ui/`에 두고 직접 수정)으로 **직접 쓴 것**: `button.tsx`, `input.tsx`, `chip.tsx`, `segmented-control.tsx`, `snackbar.tsx`, `drawer.tsx`(Vaul을 감싼 `BottomSheet`), `src/lib/utils.ts`의 `cn`.
-- shadcn에 같은 이름의 컴포넌트가 있는 것은 Button·Input·Drawer(Sonner 스낵바 포함)이고, **Chip과 SegmentedControl은 shadcn에 없어** MOK 고유로 만들었다. 값(색·라운드·크기)은 모두 MOK 토큰이다.
-- 라이브러리 자체를 그대로 쓴 것(코드 변경 없이 import): `vaul`, `sonner`, `lucide-react`.
-- `@radix-ui/react-slot`은 한때 설치했으나 쓰지 않아 제거했다.
+**이 전환의 검증**: 직접 쓴 버전에서 CLI 버전으로 바꾼 뒤 `measure-ui.mjs`로 다시 쟀고 `measurements.json`이 이전과 완전히 같았다(차이 0). 샘플 영수증이 실행마다 달라 캡처 PNG 4장의 항목 글자만 다르다.
 
 ## 검증 중에 잡아서 고친 것 (AI가 처음 만든 것이 틀렸던 부분)
 - 세그먼트 칸이 36px라 눌리는 영역이 44 미만이었다 → `::after`로 44 확보, 실제 탭으로 확인.
