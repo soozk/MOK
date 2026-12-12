@@ -96,7 +96,7 @@
 
 내 기록이 필터에서 빠지는 것을 확인했습니다. 그래서 지금 2차 차트는 모두 0이고, 참여자가 들어오면 채워집니다. 2차 차트가 0인 것은 정상입니다(정의 오류 아님). 속성 `ut_round`·`is_tester`와 새 이벤트 3개(`items_confirmed`, `receipt_diff_shown`, `receipt_diff_acked`)가 Amplitude에 들어오는 것도 확인했습니다. 1차 차트는 실제 숫자가 나옵니다(예: 퍼널 A 16 → 11 → 7 → 6).
 
-테스트용 차트(이름 앞 `[테스트용]`, 필터 `ut_round = 2` AND `is_tester = True`)는 12/13 확인 후 삭제(Amplitude 화면에서 직접), 결과는 아래 표로 기록. 결과 분석에는 쓰지 않음.
+테스트용 차트(이름 앞 `[테스트용]`, 필터 `ut_round = 2` AND `is_tester = True`)는 12/13 확인 후 삭제(Amplitude 화면에서 직접), 결과는 아래 표로 기록. 결과 분석에는 쓰지 않음. 12/13 현재 5개 중 4개를 지웠고 `말로 설명하기`([lp9cyzy8](https://app.amplitude.com/analytics/tiny-bread-979186/chart/lp9cyzy8)) 1개가 남아 있어 직접 지울 예정.
 
 | 테스트용 차트 (12/13, 내 시크릿 창 기록) | 확인한 값 | 판단 |
 | --- | --- | --- |
@@ -107,12 +107,22 @@
 | 영수증 인식 | 업로드 1, 성공 1, 실패 0 | 정상 |
 | 샘플→실제 전환 | 1 → 1 → 1 → 1 | 정상 (저장 한도로 저장하지 못한 채 확인만 함) |
 | 항목 확인·합계 차이 상자 | `items_confirmed` 6, `receipt_diff_shown` 3, `receipt_diff_acked` 4, `item_edited` 0 | 정상 (위와 같음) |
-| 항목 수정·삭제·추가 평균 (샘플) | 수정 0, 삭제 0.17, 추가 0.33 | 정상 (저장하지 않고 확인만 함) |
+| 항목 수정·삭제·추가 평균 (샘플) | 수정 0, 삭제 0.17, 추가 0.33 | 정상. 이 차트는 12/13에 2차 UT 대시보드에 저장함(아래 표) |
 
 **이미지 저장과 공유 완료 (퍼널 A·B의 공유 완료 0)**
 - 퍼널의 `share_clicked` → `share_completed`는 **"정산 내역 공유하기"(링크 공유)** 버튼의 이벤트입니다. "이미지로 저장하기"는 이 이벤트를 보내지 않습니다(이미지 저장이 완료로 세어지지 않음).
 - 이미지 저장은 `image_saved`(누른 시점)만 있었고 완료 이벤트가 어느 경로에도 없었습니다. 2026-12-13에 `image_save_completed`(`save_route`: download / share)를 추가했습니다. 퍼널 A·B의 정의(이벤트 이름·의미)는 바꾸지 않았으므로 1차와 같은 정의로 비교됩니다.
-- 테스트에서 완료가 0이었던 가능성이 큰 이유: Mac 크롬에서는 `navigator.share`가 끝나지도 실패하지도 않고 멈춥니다(2026-12-13 확인: 파일 공유뿐 아니라 `{url}`만 넘겨도 6초 뒤에도 대기). 링크 공유(`shareNative`)가 PC에서 멈추면 `share_completed`도, 링크 복사 대체도 일어나지 않습니다. 테스트 기기에서 실제로 그랬는지는 확인하지 못했습니다.
+- 테스트에서 완료가 0이었던 이유: 위 이유(이미지 저장은 링크 공유 완료로 세어지지 않음)가 맞습니다. 앞서 "Mac 크롬에서 `navigator.share`가 멈춰서"라고 적었던 것은 자동 검증용 크롬에서만 확인된 현상이고, 실제 Mac 크롬 기록에는 링크 공유의 `share_completed(web_share)`가 들어와 있어 원인으로 보지 않습니다.
+
+**`image_save_completed` 실제 기록 확인 (12/13, 내 기록 `is_tester = True`, 배포 62215a4 이후)**
+
+| 경로 | 기대 | 실제 | 판단 |
+| --- | --- | --- | --- |
+| `save_route=download` (PC) | 1 | 2 (04:36, 04:44 KST. 새 창마다 기기 ID가 달라 둘이 따로 잡힘) | 이미 한 번 먼저 시험한 기록이 있어 정상 |
+| `save_route=share` (폰) | 2 (공유창 "이미지 저장" 1 + 카톡 1) | 2 (04:37, 04:45) | 두 건 모두 공유창 "이미지 저장" 시험으로 보이고, 카톡 공유(04:45:32)는 `image_saved`만 있고 완료 없음 |
+
+- 카톡으로 보낼 때 완료가 안 들어온 이유(추정): iOS에서 카카오톡을 고르면 사파리가 백그라운드로 가서 `navigator.share`가 끝났다는 신호(Promise)가 오지 않거나 늦을 수 있습니다. 이미지는 카톡에 정상으로 갔습니다. 확인하지는 못했고, 이 경우 카톡 공유는 `image_saved`만 세어집니다.
+- 정리: `share` 완료는 "공유창이 끝까지 닫힌 경우"의 하한값이고 카톡 같은 앱 이동 공유는 빠질 수 있으므로, 폰 저장 성공률을 `image_save_completed` ÷ `image_saved`로 읽으면 낮게 나옵니다.
 
 | 차트 (2차 / 1차) | 보는 법 | 1차와 비교 |
 | --- | --- | --- |
@@ -122,7 +132,8 @@
 | 말로 설명하기<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/dpclv51s) · [1차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/xlw372fm) | 적용(`condition_applied`)·실패(`natural_language_parse_failed`)·미리보기(`rules_preview_viewed`)·다시 시도(`rules_input_retried`). 재시도율 = 다시 시도 ÷ 미리보기 | 적용·실패만 가능. 미리보기·다시 시도는 12/11 이후 이벤트라 1차는 0(정상). `condition_applied`에는 칩 적용도 섞여 있어 말로 설명하기만 보려면 `method`로 나눠야 함. `is_sample`은 1차 전체에 없음 |
 | 영수증 인식<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/nn5eimm0) · [1차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/3h9mr5oa) | 업로드·성공·실패 건수. 2차는 성공을 `duration_range`(under_5s/5_10s/10_20s/over_20s), 실패를 `reason`으로 나눔 | 건수는 가능. `duration_range`는 12/13부터라 1차에 없음 |
 | 샘플 → 실제 영수증 전환<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/id073a3c) · — | 샘플 시작 → 결과 → `sample_to_real_clicked` → `receipt_upload_started` | 불가(2차 전용). `sample_to_real_clicked`가 12/11부터 |
-| 항목 확인·합계 차이 상자<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/etk9hotw) · — | `items_confirmed`·`receipt_diff_shown`·`receipt_diff_acked`·`item_edited`를 `is_sample`로 나눔. 확인 비율 = diff_acked ÷ diff_shown | 불가(2차 전용). 앞의 3개는 12/13부터. `item_edited`만 1차에도 있음. 수정·삭제·추가 개수 평균은 `items_confirmed`의 `edited_count`·`deleted_count`·`added_count`(차트 설명 참고) |
+| 항목 수정·삭제·추가 평균<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/e86tsr0q) · — | `items_confirmed`의 `edited_count`·`deleted_count`·`added_count` 평균을 `is_sample`로 나눔(막대). 값이 0.5면 두 번에 한 번 꼴로 한 항목을 고쳤다는 뜻 | 불가(2차 전용). `items_confirmed`가 12/13부터 |
+| 항목 확인·합계 차이 상자<br>[2차](https://app.amplitude.com/analytics/tiny-bread-979186/chart/etk9hotw) · — | `items_confirmed`·`receipt_diff_shown`·`receipt_diff_acked`·`item_edited`를 `is_sample`로 나눔. 확인 비율 = diff_acked ÷ diff_shown | 불가(2차 전용). 앞의 3개는 12/13부터. `item_edited`만 1차에도 있음. 수정·삭제·추가 개수 평균은 바로 위 차트 |
 
 **읽을 때 주의**
 - 퍼널은 사용자 기준, 1일 안에 이어진 경우만 셉니다. 값이 작아서(1차도 사용자 10~20명) 비율보다 실제 사람 수를 같이 봅니다.
