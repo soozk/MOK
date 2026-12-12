@@ -3,16 +3,20 @@
 > **출처: 원티드 몽타주 디자인 시스템 참고** — Figma Community 파일 "Wanted Design System (Community)"에서 읽은 값이다(파일 키 `ljSrT2eiyqroNDoLiCusaF`, 2026-12-12). MOK 코드와 Figma 파일은 수정하지 않았다. 라이브러리 교체 전 비교용 자료이며, 몽타주 값을 그대로 쓴다는 결정이 아니다.
 
 ## 무엇을 어디까지 읽었나
-Figma 호출은 `create_session` 1번(도구 규칙상 필요한 준비 호출)과 링크당 읽기 1번씩, 총 4번이다. 재시도·추가 탐색은 하지 않았다.
+**1차(링크 4개):** `create_session` 1번 + 링크당 읽기 1번, 총 5번. 링크 1·2는 섹션 노드라 스타일 없는 구조 응답(크기·이름만)이었다. 링크 3·4는 변수 값을 모두 읽었다.
 
-| 링크 | 호출 | 결과 | 읽은 범위 |
-|---|---|---|---|
-| 1. 버튼·칩 (2 Action) | `get_design_context` | **구조만 옴(sparse)**: 응답 135,312자, 스타일(색·라운드·여백·글자) 없이 컴포넌트 이름·변형 이름·가로세로 크기만 있음 | 컴포넌트 **높이**와 변형 이름. 라운드·좌우 여백·글자 크기·굵기·색은 못 읽음 |
-| 2. 입력칸·선택 (3 Selection and Input) | `get_design_context` | **구조만 옴(sparse)**: 응답 443,254자, 위와 같음 | 입력칸·선택 **높이**와 상태 변형 이름. 라운드·테두리 색·안쪽 여백은 못 읽음 |
-| 3. 색 | `get_variable_defs` | 성공 | 색 토큰 전체(투명도 포함), 글자 스타일 일부, 그림자, 라운드·간격·치수 변수 |
-| 4. 글자 | `get_variable_defs` | 성공 | 글자 스타일 전체(크기·줄높이·굵기·자간) |
+**2차(보완, 교육용 팀 이동 후):** 1·2차 구조 파일에서 컴포넌트 세트 노드 ID를 찾아 6번만 읽었다(한도 6번을 모두 사용했고 재시도는 없다).
 
-링크 1·2는 구역(section) 노드를 골라서 도구가 "하위 레이어를 하나씩 다시 요청하라"는 구조 응답만 돌려줬다. 그렇게 하려면 호출이 더 필요해서 하지 않았다. 그래서 아래 표에서 **못 읽음**으로 표시한 값은 추가 호출 없이는 얻을 수 없다. 링크 1·2에서는 응답에 담긴 이름·크기만 로컬에서 분석했다.
+| 순서 | 노드 | 결과 |
+|---|---|---|
+| 1 | Button/Button 세트 `16215:37602` | 구조만 옴(세트가 너무 큼): 변형 이름·크기만 |
+| 2 | Chip/Chip 세트 `16215:42078` | **전체 코드 옴**: 크기·변형(Solid/Outlined)·선택(Active)·비활성별 라운드, 여백, 글자, 색 |
+| 3 | Textinput/Textfield 세트 `16215:31385` | 구조만 옴 |
+| 4 | Select/Select 세트 `16215:33116` | 구조만 옴 |
+| 5 | Button 변형 Large·Solid·Primary `16215:37603` | 성공: 라운드, 좌우 여백, 글자 |
+| 6 | Textfield 변형 Large·Negative·Focus `16215:31562` | 성공: 라운드, 에러 테두리, 포커스 링, 안쪽 여백, 글자. 자동완성 목록 스타일도 함께 옴 |
+
+세트가 큰 컴포넌트는 변형 하나만 읽을 수 있어서, 읽은 변형 이외의 크기·상태(Button Medium/Small/XSmall·Outlined, Textfield 기본/일반 포커스, Select 전체)는 **못 읽음**이다. 아래 표에서 값 옆에 어느 변형인지 적었다.
 
 ## 1. 색
 알파가 있는 값은 `#RRGGBB · 투명도%`로 적었다(원본은 `#RRGGBBAA`). 투명도는 원본 값 그대로이며 불투명 색으로 바꾸지 않았다.
@@ -77,39 +81,68 @@ Figma 호출은 `create_session` 1번(도구 규칙상 필요한 준비 호출)�
 ## 2. 버튼 (Button/Button)
 | 항목 | 몽타주 | 비고 |
 |---|---|---|
-| 크기별 높이 | Large **48** · Medium **40** · Small **32** · XSmall **28** | 변형 이름의 Size와 각 변형의 세로 크기 |
+| 크기별 높이 | Large **48** · Medium **40** · Small **32** · XSmall **28** | 변형 이름·크기 |
 | 아이콘 전용 | 48 · 40 · 32 · 28 (정사각형) | |
-| 변형 | Solid / Outlined × Primary / Assistive, 비활성(Disable), 로딩 등 | |
-| 라운드 | **못 읽음** | 라운드 변수는 파일에 있으나(아래 표) 버튼에 어떤 값이 쓰이는지는 못 읽음 |
-| 좌우 여백 | **못 읽음** | |
-| 글자 크기·굵기 | **못 읽음** | 글자 스타일은 4번 표에 있고 버튼의 대응은 미확인 |
+| 변형 | Solid / Outlined × Primary / Assistive / Negative(Solid만), 비활성, 로딩 | |
+| **Large · Solid · Primary** 라운드 | **14px** (`radius-14`) | 읽음(노드 `16215:37603`) |
+| 〃 좌우 여백 | **20px** (`spacing-20`), 위아래 13px | 읽음 |
+| 〃 글자 | **15px · 600** (Body 2/Normal Bold), 줄높이 1.467, 흰색 | 읽음 |
+| 〃 색 | 채움 `surface-brand-primary` `#0066FF`, 글자 흰색. 눌림은 `foreground-neutral-primary` 오버레이(투명도로 처리) | 읽음 |
+| Medium · Small · XSmall, Outlined, Assistive의 라운드·여백·글자 | **못 읽음** | 세트가 커서 대표 변형 하나만 읽음 |
 
-텍스트 버튼(Text Button)은 높이 32(Medium)·28(Small)로 **추정**한다(응답에서 색 Primary/Assistive 변형의 세로 크기. 컴포넌트 이름 확인이 불확실).
+텍스트 버튼(Text Button) 높이는 32(Medium)·28(Small)로 **추정**한다.
 
-## 3. 칩 (Chip/Chip)
-| 항목 | 몽타주 | 비고 |
-|---|---|---|
-| 크기별 높이 | Large **40** · Medium **36** · Small **32** · XSmall **24** | |
-| 변형 | Solid / Outlined | 선택/미선택과의 대응은 못 읽음 |
-| 라운드 | **못 읽음** | |
-| 선택/미선택 색 | **못 읽음** | 색 토큰은 1번 표에 있으나 칩에 어떤 값이 쓰이는지 못 읽음 |
+## 3. 칩 (Chip/Chip) — 전체 읽음
+| 크기 | 높이 | 라운드 | 좌우 여백 | 위아래 | 글자 |
+|---|---|---|---|---|---|
+| Large | 40 | **12px** (`radius-12`) | **12px** | 10px | 14px · 500, 줄높이 1.429 |
+| Medium | 36 | **10px** (`radius-10`) | **10px** | 9px | 13px · 500, 1.385 (**추정**) |
+| Small | 32 | **10px** | **8px** | 8px | 12px · 500, 1.334 (**추정**) |
+| XSmall | 24 | **8px** (`radius-8`) | **6px** | 5px | 11px · 500, 1.273 (**추정**) |
+
+Large의 글자 크기는 코드에서 확인했고, Medium 이하는 코드에 나온 13·12·11px 글자를 크기 순서대로 짝지은 **추정**이다. 굵기는 모두 Medium(500)이다.
+
+| 상태 | 배경 | 테두리 | 글자 |
+|---|---|---|---|
+| Solid · 미선택 | `surface-neutral-tertiary` `#70737C` · 5% | 없음 | `foreground-neutral-primary` `#171719` |
+| Solid · 선택(Active) | `surface-brand-subtle` `#0066FF` · 5% | 없음 | `surface-brand-primary` `#0066FF` |
+| Outlined · 미선택 | 없음(투명) | 1px `line-neutral-secondary` `#70737C` · 16% | `#171719` |
+| Outlined · 선택(Active) | `surface-brand-subtle` `#0066FF` · 5% | 1px `line-brand-primary` `#0066FF` · 28% | `#0066FF` |
+| 비활성 | Solid: `surface-disable-primary` `#F4F4F5` | Outlined: 미선택과 같은 테두리 | `foreground-disable-primary` `#37383C` · 16% |
 
 ## 4. 입력칸·드롭다운 (Textinput / Select)
 | 항목 | 몽타주 | 비고 |
 |---|---|---|
-| 입력칸 높이 | Large **48** · Medium **40** | `Type=TextField` 335×48, Size 변형 |
+| 입력칸 높이 | Large **48** · Medium **40** | 크기 변형 |
 | 텍스트 영역 높이 | **116** | `Type=TextArea` |
-| 드롭다운(Select) 높이 | Large **48** · Medium **40** | 오른쪽 아래 화살표 `Icon/Normal/Chevron Down` |
-| 상태 변형 | Normal / Positive / Negative × Active / Focus / Disable | 변형 이름으로만 확인 |
-| 라운드 | **못 읽음** | |
-| 테두리 색(기본/포커스/에러) | **못 읽음** | 후보 토큰: 기본 `line-neutral-primary`, 포커스 `line-brand-focus`·`line-brand-strong`, 에러 `line-negative-primary`·`line-negative-focus`. **어느 것이 어느 상태인지는 못 읽음** |
-| 안쪽 여백 | **못 읽음** | |
-| 드롭다운 목록(팝업) | **못 읽음** | 목록 크기·모서리는 이 노드에 없음 |
+| 드롭다운(Select) 높이 | Large **48** · Medium **40** | 화살표 `Icon/Normal/Chevron Down` |
+| 상태 변형 | Normal / Positive / Negative × Active / Focus / Disable | |
+| **Textfield Large** 라운드 | **14px** (`radius-14`) | 읽음(Negative·Focus 변형 `16215:31562`) |
+| 〃 안쪽 여백 | 바깥 8px + 내용 4px + 글자 4px ≈ **좌우 16px**, 최소 높이 48 | 읽음 |
+| 〃 배경 | `effect-transparent-primary` `#FFFFFF` · 8%에 배경 블러 32 | 읽음 |
+| 〃 글자 | **15px · 400** (Body 2/Normal Regular), 입력 전 글자색 `foreground-neutral-tertiary` `#37383C` · 61% | 읽음 |
+| 〃 **에러** 테두리 | 1px `line-negative-strong` `#FF4242` · 52% | 읽음 |
+| 〃 **에러 + 포커스** | 위 테두리 + 바깥 4px 링 `line-negative-focus` `#FF4242` · 12% (`Shadow/Ring/Negative`) | 읽음 |
+| 〃 **기본** 테두리 | **못 읽음** | 이 변형에 없음 |
+| 〃 **일반 포커스** 테두리·링 | **못 읽음** | 후보: `line-brand-strong` `#0066FF` · 43%, 링 `line-brand-focus` `#0066FF` · 12%. 어느 값인지 확인 못 함 |
+| Medium 크기, Positive, 비활성의 값 | **못 읽음** | |
+| 드롭다운(Select) 라운드·여백·테두리 | **못 읽음** | Select 세트가 구조만 와서 값 없음 |
 
-파일에 있는 라운드·간격 변수(용도 미확인): `radius-10`=10, `Radius`=12, `radius-14`=14, `radius-16`=16, `spacing-0/2/4/8`, `dimension-24/36/48`.
+참고: Textfield 코드에 함께 들어온 **자동완성 목록**(입력칸 아래 뜨는 목록)의 값은 읽었다. Select 자체의 목록이 아니라 같은 계열 목록의 참고값이다: 컨테이너 배경 `surface-elevated-primary` 흰색, 테두리 1px `line-neutral-secondaryOpaque` `#EAEBEC`, 라운드 **16px**, 그림자 `0 1px 2px #0000000A`, 좌우 여백 20px, 항목 위아래 8px, 항목 글자 16px(작성 부분 600 / 자동완성 부분 400), 제목 12px·600 `#37383C` · 61%.
+
+## 라운드 변수 10 / 12 / 14 / 16 이 쓰이는 곳
+| 변수 | 값 | 쓰인 곳(읽은 범위) |
+|---|---|---|
+| `radius-8` | 8 | Chip XSmall |
+| `radius-10` | 10 | Chip Small · Medium |
+| `radius-12` | 12 | Chip Large, 액션 영역 버튼의 눌림 오버레이 |
+| `radius-14` | 14 | Button Large·Solid·Primary, Textfield Large (배경·테두리·포커스 링) |
+| `radius-16` | 16 | 자동완성 목록 컨테이너, 목록 항목 눌림 오버레이 |
+
+버튼 Medium 이하와 Select의 라운드는 못 읽어서 이 표에 없다.
 
 ## 5. 글자 (Pretendard JP)
-글꼴은 **Pretendard JP**다. 굵기 열: Bold 스타일은 Display·Title이 700, Heading 이하는 SemiBold 600이다. 자간은 원값 그대로(단위가 안 적혀 있어 %일 것으로 **추정**). `*` Label 2의 Medium은 3번 링크에서 읽은 값이다.
+글꼴은 **Pretendard JP**다. 굵기 열: Bold 스타일은 Display·Title이 700, Heading 이하는 SemiBold 600이다. 자간은 원값 그대로이며 **%** 단위다(칩 코드에서 확인: 14px 글자 자간 1.45 → 실제 0.203px). `*` Label 2의 Medium은 3번 링크에서 읽은 값이다.
 
 | 스타일 | 크기 | 줄높이(배수 → px) | 굵기(Bold/Medium/Regular) | 자간(원값) | MOK 현재(가까운 값) |
 |---|---|---|---|---|---|
