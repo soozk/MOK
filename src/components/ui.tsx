@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import { CheckIcon, ChevronLeft, WarnIcon } from "@/components/icons";
+import { CheckIcon, ChevronLeft, SpinnerIcon, WarnIcon } from "@/components/icons";
 
 // 화면에서 쓰는 기본 컴포넌트는 components/ui/ (shadcn/ui 방식)에 있고, 여기서 한 곳으로 다시 내보낸다.
 export { Button } from "@/components/ui/button";
@@ -22,16 +22,39 @@ export function TextButton({
   align = "center",
   tone = "assistive",
   className = "",
+  loading = false,
+  loadingLabel,
+  children,
+  onClick,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { align?: "center" | "start"; tone?: "assistive" | "primary" | "inherit" }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  align?: "center" | "start";
+  tone?: "assistive" | "primary" | "inherit";
+  /** 버튼 안 로딩: 스피너 + loadingLabel로 바꾸고, 다시 눌려도 아무 일도 하지 않는다(중복 클릭 방지). 흐리게 하지 않는다(진행 중이지 막힌 게 아니다) */
+  loading?: boolean;
+  loadingLabel?: string;
+}) {
   return (
     <button
       type="button"
+      // 로딩 중에는 disabled 대신 aria-disabled로 둔다: 눌렀던 버튼에서 포커스가 사라지지 않게, 그리고 스크린리더가 "진행 중"으로 읽게(aria-busy)
+      aria-busy={loading || undefined}
+      aria-disabled={loading || undefined}
+      onClick={loading ? undefined : onClick}
       className={`inline-flex min-h-11 min-w-11 items-center gap-1.5 px-2 text-[15px] font-semibold disabled:opacity-40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-ring rounded-control ${
         tone === "primary" ? "text-brand" : tone === "inherit" ? "" : "text-label"
-      } ${align === "start" ? "justify-start" : "justify-center text-center"} ${className}`}
+      } ${align === "start" ? "justify-start" : "justify-center text-center"} ${loading ? "cursor-default" : ""} ${className}`}
       {...props}
-    />
+    >
+      {loading ? (
+        <>
+          <SpinnerIcon />
+          {loadingLabel ?? children}
+        </>
+      ) : (
+        children
+      )}
+    </button>
   );
 }
 

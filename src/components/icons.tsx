@@ -5,6 +5,7 @@ import {
   ChevronLeft as LucideChevronLeft,
   CircleAlert,
   Image as LucideImage,
+  LoaderCircle,
   Pencil,
   Plus,
   X,
@@ -49,3 +50,10 @@ export const PlusIcon = make(Plus, ICON_SIZE.md);
 /** 영수증 올리기 시트의 카메라·이미지: 24 */
 export const CameraIcon = make(Camera, ICON_SIZE.lg);
 export const ImageIcon = make(LucideImage, ICON_SIZE.lg);
+/**
+ * 로딩 스피너(버튼 안 로딩): 20, 선 굵기 2. 몬타주 Circular(링 하나가 도는 모양)를 참고한 Lucide 아이콘이다.
+ * 색은 글자색을 따른다(currentColor). 모션 줄이기 설정이면 돌지 않고 멈춘 링만 보인다.
+ */
+export const SpinnerIcon = ({ className = "" }: Props) => (
+  <LoaderCircle size={ICON_SIZE.md} strokeWidth={2} aria-hidden="true" className={`shrink-0 animate-spin motion-reduce:animate-none ${className}`} />
+);

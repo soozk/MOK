@@ -51,6 +51,12 @@ describe("디자인 규칙", () => {
     expect(bad).toEqual([]);
   });
 
+  it("로딩 스피너는 SpinnerIcon 하나: components/icons.tsx 밖에서 animate-spin을 직접 쓰지 않는다", () => {
+    const allowed = new Set(["src/components/icons.tsx", "src/components/ui/sonner.tsx"]); // sonner.tsx는 shadcn이 만든 알림 래퍼
+    const bad = code.filter((f) => !allowed.has(rel(f)) && /animate-spin/.test(codeOnly(f))).map(rel);
+    expect(bad).toEqual([]);
+  });
+
   it("버튼은 정해진 다섯 가지만: 밑줄 글자 금지, 연한 배경만 있는 버튼(secondary) 금지", () => {
     const bad: string[] = [];
     for (const f of code.filter((f) => f.endsWith(".tsx"))) {

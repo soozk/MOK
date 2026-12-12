@@ -35,6 +35,8 @@ function ResultScreen() {
   const toast = useToast();
   const router = useRouter();
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [savingImage, setSavingImage] = useState(false); // 이미지 만드는 중(버튼 안 로딩)
+  const savingRef = useRef(false);
   const viewed = useRef(false);
 
   // 참석자 화면의 "결과 보기"가 켜지는 조건을 채우지 못한 상태(새로고침·뒤로 가기·주소 직접 입력·저장된 상태 복원)면 돌려보낸다.
@@ -101,7 +103,12 @@ function ResultScreen() {
   }
 
   async function onSaveImage() {
+    if (savingRef.current) return; // 만드는 중에 다시 눌러도 한 번만(중복 클릭 방지)
+    savingRef.current = true;
     track(EVENT.imageSaved, { is_sample: draft!.isSample });
+    setSavingImage(true);
+    // 버튼이 "이미지 만드는 중…"으로 바뀐 모습이 화면에 먼저 그려진 뒤에 무거운 그리기를 시작한다
+    await new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     try {
       const blob = await renderResultImage({
         title,
@@ -111,6 +118,7 @@ function ResultScreen() {
         account: accountLine ? draft!.account : null,
         rounding: draft!.rounding,
       });
+      setSavingImage(false); // 이미지가 다 만들어졌다: 이제부터는 공유·저장 창이 뜨는 단계라 로딩 표시는 끝낸다
       const file = new File([blob], `mok-${title}.png`, { type: "image/png" });
       if (navigator.canShare?.({ files: [file] })) {
         try {
@@ -135,6 +143,9 @@ function ResultScreen() {
       toast("이미지를 저장했어요");
     } catch {
       toast("이미지를 만들지 못했어요");
+    } finally {
+      savingRef.current = false; // 공유 창이 닫힐 때까지 다시 시작하지 않는다
+      setSavingImage(false);
     }
   }
 
@@ -257,9 +268,13 @@ function ResultScreen() {
             처음으로 돌아가기
           </Button>
         )}
-        <TextButton onClick={onSaveImage} disabled={!result.balanced}>
+        <TextButton onClick={onSaveImage} disabled={!result.balanced} loading={savingImage} loadingLabel="이미지 만드는 중…">
           이미지로 저장하기
         </TextButton>
+        {/* 스크린리더용 진행 안내(버튼 글자가 바뀌어도 읽히도록 항상 있는 영역의 내용만 바꾼다) */}
+        <span role="status" aria-live="polite" className="sr-only">
+          {savingImage ? "이미지 만드는 중" : ""}
+        </span>
       </BottomCTA>
 
       {imageUrl && (
