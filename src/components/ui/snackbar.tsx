@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * 스낵바(알림 + 되돌리기 같은 동작). 어두운 배경, 라운드 12, 글자는 흰색 15px·600.
- * 동작 글자는 흰색 굵게(몽타주 스낵바는 동작도 흰색). 눌러야 하는 영역은 44px 이상.
+ * 동작 글자는 흰색 15px·600 텍스트 버튼(밑줄 없음, 몽타주 스낵바는 동작도 흰색). 눌러야 하는 영역은 44px 이상.
  */
 export function Snackbar({
   message,
@@ -27,7 +27,7 @@ export function Snackbar({
           type="button"
           aria-label={action.ariaLabel}
           onClick={action.onClick}
-          className="min-h-11 shrink-0 rounded-control px-3 font-bold text-on-brand underline underline-offset-2 active:bg-on-brand/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-on-brand/30"
+          className="min-h-11 shrink-0 rounded-control px-3 font-semibold text-on-brand active:bg-on-brand/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-on-brand/30"
         >
           {action.label}
         </button>

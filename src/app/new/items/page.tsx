@@ -13,7 +13,6 @@ import {
   Label,
   PlusIcon,
   StepHeader,
-  WarnIcon,
   XIcon,
   inputClass,
 } from "@/components/ui";
@@ -145,31 +144,26 @@ function ItemsScreen() {
             1차 {num(roundSum(1))} · 2차 {num(roundSum(2))}
           </p>
         )}
-        {mismatches.length > 0 && (
-          <p className="tnum mt-2 flex items-center gap-1.5 text-[13px] text-error-text">
-            <WarnIcon className="shrink-0 text-error" />
-            영수증 합계와 {won(mismatches.reduce((acc, m) => acc + m.diff, 0))} 달라요
-          </p>
-        )}
       </div>
 
+      {/* 영수증 합계와 총 금액이 다르면 총 금액 바로 아래에 안내 박스 하나만 둔다(같은 말을 두 번 하지 않는다). 일부러 항목을 지워도 생기는 상황이라 오류가 아니라 주의 색. */}
       {mismatches.map((m) => (
         <div key={m.round} className="mb-5">
-          <Alert
-            action={
-              <button
-                type="button"
-                onClick={() =>
-                  update((d) => ({ ...d, receiptTotals: { ...d.receiptTotals, [m.round]: null } }))
-                }
-                className="min-h-11 text-[14px] font-semibold underline underline-offset-2"
-              >
-                이대로 진행할게요
-              </button>
-            }
-          >
-            {hasRound2 && `${m.round}차 `}영수증 합계는 {won(m.receiptTotal)}인데 총 금액은 {won(m.sum)}이에요 (
-            {won(m.diff)} 차이). 빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요.
+          <Alert tone="caution">
+            <p className="tnum font-bold">
+              {hasRound2 && `${m.round}차 `}영수증 합계와 {won(m.diff)} 달라요
+            </p>
+            <p className="tnum mt-1">
+              영수증 합계 {won(m.receiptTotal)} · 지금 {hasRound2 ? `${m.round}차 ` : ""}총 금액 {won(m.sum)}. 빠지거나 잘못 읽힌 항목이 있는지 확인해 주세요.
+            </p>
+            <Button
+              size="action"
+              variant="ghost"
+              className="mt-3"
+              onClick={() => update((d) => ({ ...d, receiptTotals: { ...d.receiptTotals, [m.round]: null } }))}
+            >
+              이대로 진행할게요
+            </Button>
           </Alert>
         </div>
       ))}

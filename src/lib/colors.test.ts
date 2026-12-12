@@ -48,6 +48,8 @@ describe("색 토큰", () => {
     expect(token("brand-soft").toUpperCase()).toBe(COLORS.brandSoft);
     expect(token("error").toUpperCase()).toBe(COLORS.error);
     expect(token("error-text").toUpperCase()).toBe(COLORS.errorText);
+    expect(token("caution").toUpperCase()).toBe(COLORS.caution);
+    expect(token("caution-text").toUpperCase()).toBe(COLORS.cautionText);
     expect(token("paper").toUpperCase()).toBe(COLORS.paper);
     expect(token("surface").toUpperCase()).toBe(COLORS.surface);
     // 투명도 토큰은 흰 배경 위 환산값이 같아야 한다
@@ -71,5 +73,11 @@ describe("색 토큰", () => {
     expect(contrast(COLORS.errorText, "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
     // 에러 안내 상자 배경(에러색 6%) 위
     expect(contrast(COLORS.errorText, "#FFF5F5")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("주의 글자색은 흰 배경과 주의 안내 상자 배경(주의색 8%) 위에서 4.5:1 이상이다. 주의색 자체(#FF9200)는 글자로 쓰지 않는다", () => {
+    expect(contrast(COLORS.cautionText, "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(COLORS.cautionText, "#FFF6EB")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(COLORS.caution, "#FFFFFF")).toBeLessThan(3); // 그래서 글자는 caution-text
   });
 });
