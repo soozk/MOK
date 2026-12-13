@@ -1,6 +1,6 @@
 import { eatingSummary } from "./eating-groups";
 import { classifyItem } from "./calc";
-import { CATEGORY_LABEL } from "./format";
+import { CATEGORY_LABEL, eunNeun } from "./format";
 import type { Item, Participant, Rule } from "./types";
 
 /**
@@ -122,4 +122,21 @@ export function nlPlaceholder(
   }
   if (!a || !b) return "예: 예은이랑 소정이만 술 마셨어";
   return `예: ${a}${hasBatchim(a) ? "이랑" : "랑"} ${b}${hasBatchim(b) ? "이" : ""}만 술 마셨어`;
+}
+
+/**
+ * 조건 때문에 빠져 있는 사람 칩 아래 안내. 한 문장이 한 줄이다.
+ * - 같은 조건인 사람은 묶는다: "혜주·은조는 '음료 빼고' 조건이라 빠져 있어요" (조사는 마지막 이름 기준)
+ * - 조건이 다르면 조건마다 한 문장씩
+ * - 마지막 줄에 바꾸는 곳을 알린다: "사람별 조건에서 바꿀 수 있어요"
+ * 조건 이름은 따옴표 안에 있고 뒤에 "조건이라"가 붙으므로 조건 이름의 받침에 따라 달라지는 조사가 없다
+ * (술 안 마심 / 음료 빼고 / 1차만 / 빼고 나누기 모두 같은 문장 틀).
+ * 한 사람에게 조건이 겹쳐 있어도(빼고 나누기 + 음료 빼고 등) 빠진 이유는 우선순위가 가장 높은 하나만 말한다(autoExcludedLabel).
+ */
+export function blockedNotice(blocked: { name: string; label: string }[]): string[] {
+  if (blocked.length === 0) return [];
+  const byLabel = new Map<string, string[]>();
+  for (const b of blocked) byLabel.set(b.label, [...(byLabel.get(b.label) ?? []), b.name]);
+  const lines = [...byLabel].map(([label, names]) => `${names.join("·")}${eunNeun(names[names.length - 1])} '${label}' 조건이라 빠져 있어요`);
+  return [...lines, "사람별 조건에서 바꿀 수 있어요"];
 }

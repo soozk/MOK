@@ -35,7 +35,7 @@ import { CONTROL_CLASS } from "@/lib/design";
 import { addRule, replaceNlRules, sameRule } from "@/lib/nl-rules";
 import { DUPLICATE_NAME_NOTICE, nextBlocker } from "@/lib/next-blocker";
 import { zeroAmountOnly } from "@/lib/zero-amount";
-import { MENU_EXPAND_LIMIT, menuState, nlPlaceholder, selectEveryone, toggleEater } from "@/lib/menu-picker";
+import { MENU_EXPAND_LIMIT, blockedNotice, menuState, nlPlaceholder, selectEveryone, toggleEater } from "@/lib/menu-picker";
 import type { Rule } from "@/lib/types";
 
 /** 말로 설명하기를 방금 적용한 결과. 규칙은 이미 draft에 들어가 있고, 화면은 이 중 아직 남아 있는 규칙만 보여 준다. */
@@ -608,11 +608,9 @@ function PeopleScreen() {
               // 메뉴가 많지 않으면 카드를 접지 않고 칩을 처음부터 보여 준다(누르는 단계 줄이기). 많으면 접힌 카드.
               const open = expandAll || openMenuId === it.id;
               const showRound = hasRound2 && (idx === 0 || draft.items[idx - 1].round !== it.round);
-              const blockedByLabel = new Map<string, string[]>();
-              for (const b of st.blocked) {
-                const nm = shown.find((p) => p.id === b.id)?.name.trim() || "?";
-                blockedByLabel.set(b.label, [...(blockedByLabel.get(b.label) ?? []), nm]);
-              }
+              const notice = blockedNotice(
+                st.blocked.map((b) => ({ name: shown.find((p) => p.id === b.id)?.name.trim() || "?", label: b.label })),
+              );
               const head = (
                 <>
                   <span className="min-w-0 flex-1">
@@ -660,9 +658,13 @@ function PeopleScreen() {
                             );
                           })}
                         </div>
-                        {blockedByLabel.size > 0 && (
+                        {notice.length > 0 && (
                           <p className="mt-2 text-[13px] text-label">
-                            {[...blockedByLabel].map(([label, nms]) => `${nms.join("·")}: '${label}'이라 빠져 있어요`).join(" · ")}
+                            {notice.map((line) => (
+                              <span key={line} className="block">
+                                {line}
+                              </span>
+                            ))}
                           </p>
                         )}
                       </div>

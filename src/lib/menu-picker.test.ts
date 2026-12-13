@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculate } from "./calc";
-import { menuState, toggleEater } from "./menu-picker";
+import { blockedNotice, menuState, toggleEater } from "./menu-picker";
 import type { Item, Participant, Rule } from "./types";
 
 const P: Participant[] = [
@@ -182,5 +182,45 @@ describe("nlPlaceholder / MENU_EXPAND_LIMIT", () => {
   });
   it("메뉴가 12개까지는 펼쳐서 보여 준다", () => {
     expect(MENU_EXPAND_LIMIT).toBe(12);
+  });
+});
+
+describe("blockedNotice: 조건 때문에 빠진 사람 안내", () => {
+  it("모든 조건 이름에서 같은 문장 틀('X는 '조건' 조건이라 빠져 있어요')", () => {
+    for (const label of ["음료 빼고", "술 안 마심", "1차만", "2차만", "빼고 나누기", "음식 빼고"]) {
+      expect(blockedNotice([{ name: "혜주", label }])).toEqual([`혜주는 '${label}' 조건이라 빠져 있어요`, "사람별 조건에서 바꿀 수 있어요"]);
+    }
+  });
+  it("이름 받침에 따라 은/는", () => {
+    expect(blockedNotice([{ name: "은조", label: "음료 빼고" }])[0]).toBe("은조는 '음료 빼고' 조건이라 빠져 있어요");
+    expect(blockedNotice([{ name: "민준", label: "음료 빼고" }])[0]).toBe("민준은 '음료 빼고' 조건이라 빠져 있어요");
+  });
+  it("같은 조건인 사람은 묶고 조사는 마지막 이름 기준", () => {
+    expect(blockedNotice([{ name: "혜주", label: "음료 빼고" }, { name: "민준", label: "음료 빼고" }])[0]).toBe(
+      "혜주·민준은 '음료 빼고' 조건이라 빠져 있어요",
+    );
+  });
+  it("조건이 다르면 조건마다 한 문장(한 줄)씩, 마지막에 바꾸는 곳", () => {
+    expect(blockedNotice([{ name: "혜주", label: "음료 빼고" }, { name: "은조", label: "2차만" }])).toEqual([
+      "혜주는 '음료 빼고' 조건이라 빠져 있어요",
+      "은조는 '2차만' 조건이라 빠져 있어요",
+      "사람별 조건에서 바꿀 수 있어요",
+    ]);
+  });
+  it("빠진 사람이 없으면 안내 없음", () => {
+    expect(blockedNotice([])).toEqual([]);
+  });
+  it("조건이 겹친 사람(빼고 나누기 + 음료 빼고)은 이유가 하나만(우선순위) 나온다", () => {
+    const cola = { id: "c", name: "콜라", quantity: 1, unitPrice: 2000, totalPrice: 2000, category: "drink" as const, round: 1 as const };
+    const people = [{ id: "h", name: "혜주" }];
+    const rules = [
+      { participantId: "h", type: "exclude_category" as const, value: "drink" as const },
+      { participantId: "h", type: "exempt" as const, value: true as const },
+    ];
+    const st = menuState(cola, people, rules);
+    expect(blockedNotice(st.blocked.map((b) => ({ name: "혜주", label: b.label })))).toEqual([
+      "혜주는 '빼고 나누기' 조건이라 빠져 있어요",
+      "사람별 조건에서 바꿀 수 있어요",
+    ]);
   });
 });
