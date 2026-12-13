@@ -1,5 +1,5 @@
 import { parseRules, toAiError } from "@/lib/ai";
-import { countUnknown, dedupeRejected, drinkersGroup, expandOnlyDrinkers, expandOnlyEaters, sanitizeRules, type RejectedRule } from "@/lib/sanitize-rules";
+import { resolveParsedRules } from "@/lib/resolve-rules";
 
 export const maxDuration = 30;
 
@@ -44,39 +44,7 @@ export async function POST(request: Request) {
       })),
     });
 
-    // AI 출력은 그대로 믿지 않고 실제 참석자·항목에 맞는 규칙만 통과시키고, 버린 규칙은 이유와 함께 알려 준다.
-    // 이해는 했지만 앱이 처리하지 못하는 내용(AI의 rejected)도 같은 목록에 이유와 함께 담는다.
-    const participantIds = body.participants.map((p) => String(p.id));
-    const itemIdSet = new Set(body.items.map((i) => String(i.id)));
-    // "A만 술 마셨어", "A만 콜라 마셨어"를 사람별 규칙으로 펼친다. 참석자·메뉴를 못 찾으면 조용히 버리지 않고 이유로 알린다.
-    const expansionRejected: RejectedRule[] = [];
-    if (out.onlyDrinkers.length > 0 && countUnknown(out.onlyDrinkers, participantIds) > 0) {
-      expansionRejected.push({ reason: "person_not_found" });
-    }
-    const eaters = expandOnlyEaters(
-      out.onlyEaters,
-      participantIds,
-      itemIdSet,
-      body.items.map((i) => ({ id: String(i.id), name: String(i.name) })),
-    );
-    expansionRejected.push(...eaters.rejected);
-    const { rules, rejected: dropped } = sanitizeRules(
-      [...out.rules, ...expandOnlyDrinkers(out.onlyDrinkers, participantIds), ...eaters.raw],
-      new Set(participantIds),
-      itemIdSet,
-      body.items.some((i) => Number(i.round) === 2),
-      body.items.some((i) => i.category === "alcohol"),
-    );
-    const rejected = dedupeRejected([
-      ...dropped,
-      ...expansionRejected,
-      ...out.rejected.map((r) => ({ reason: r.reason, subject: r.subject.trim().slice(0, 20) || undefined })),
-    ]);
-    // 규칙도 없고 이유도 없으면 화면에 보여 줄 안내가 없으므로 "이해하지 못함"으로 알린다.
-    if (rules.length === 0 && rejected.length === 0) rejected.push({ reason: "not_understood" });
-    // 말한 단위(묶음)도 함께 보낸다. 화면이 "콜라: 서정만 먹음"처럼 말한 그대로 보여 주고 ×로 한꺼번에 뺀다.
-    const drinkers = drinkersGroup(out.onlyDrinkers, participantIds);
-    const groups = [...(drinkers ? [drinkers] : []), ...eaters.groups];
+    const { rules, rejected, groups } = resolveParsedRules(out, body.participants, body.items);
     return Response.json({ rules, rejected, groups, ai: meta });
   } catch (error) {
     const e = toAiError(error, "parse-rules");

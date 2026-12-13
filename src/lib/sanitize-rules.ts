@@ -3,6 +3,7 @@ import { matchItemsByName } from "./item-match";
 import type { Category, Rule } from "./types";
 
 const CATEGORIES: Category[] = ["food", "alcohol", "drink", "other"];
+const CATEGORY_NAMES: Record<Category, string> = { food: "음식", alcohol: "술", drink: "음료", other: "기타" };
 
 /**
  * 말로 설명한 내용 중 앱이 반영하지 못한 부분의 이유 (분석 이벤트에도 이 값만 보낸다).
@@ -10,6 +11,7 @@ const CATEGORIES: Category[] = ["food", "alcohol", "drink", "other"];
  * unsupported_condition: 뜻은 알겠지만 앱이 지원하지 않는 그 밖의 조건
  * person_not_found / item_not_found: 참석자·영수증 항목 목록에서 찾지 못함
  * round_unavailable: 1차·2차 조건인데 2차 영수증이 없음 / no_alcohol: "술 안 마심"인데 영수증에 술 항목이 없음
+ * category_not_found: "음료 안 마심"·"음식만 먹었어"인데 영수증에 그 종류(음료·음식·기타) 항목이 하나도 없음. subject는 종류 이름
  * invalid_value: 규칙 값이 올바르지 않음
  * not_understood: 문장의 뜻을 알 수 없음
  */
@@ -21,6 +23,7 @@ export type RejectedReason =
   | "item_not_found"
   | "round_unavailable"
   | "no_alcohol"
+  | "category_not_found"
   | "invalid_value"
   | "not_understood";
 
@@ -32,6 +35,7 @@ export const REJECTED_REASONS: readonly RejectedReason[] = [
   "item_not_found",
   "round_unavailable",
   "no_alcohol",
+  "category_not_found",
   "invalid_value",
   "not_understood",
 ];
@@ -63,6 +67,66 @@ export function expandOnlyDrinkers(drinkerIds: string[], participantIds: string[
   return participantIds
     .filter((id) => !drinkers.has(id))
     .map((id) => ({ participantId: id, type: "exclude_category", value: "alcohol" }));
+}
+
+/** "A만 음료 마셨어"·"A만 음식 먹었어": 종류(술·음료·음식)별로 그 종류를 낸 사람들 */
+export interface OnlyCategory {
+  category: string;
+  personIds: string[];
+}
+
+/** 메뉴 이름이 아니라 종류를 가리키는 말. 이 말은 항목 이름으로 찾지 않고 종류 규칙으로 해석한다. */
+const CATEGORY_WORDS: [Category, RegExp][] = [
+  ["drink", /^(음료|음료수|음료류|마실것|마실거|드링크|음료종류)$/],
+  ["alcohol", /^(술|주류|술종류)$/],
+  ["food", /^(음식|음식류|먹을것|먹을거|식사|안주|안주류)$/],
+];
+
+/** "음료", "음료수", "마실 것"처럼 종류를 가리키는 말이면 그 종류. 서술어("음료마셨어")와 조사("음료는")는 뗀다 */
+export function categoryFromWord(spoken: string): Category | null {
+  const key = spoken
+    .replace(/[\s·,.]/g, "")
+    .replace(/(먹었어요|먹었어|먹었음|먹었|먹음|마셨어요|마셨어|마셨음|마셨|마심)$/, "")
+    .replace(/(은|는|만|도)$/, "");
+  return CATEGORY_WORDS.find(([, re]) => re.test(key))?.[0] ?? null;
+}
+
+/**
+ * AI가 "음료"·"음식" 같은 종류 말을 메뉴(onlyEaters)로 보낸 경우(항목 id를 못 골랐을 때)를 종류 규칙(onlyCategory)으로 돌린다.
+ * 종류 말이 아니거나 AI가 실제 항목 id를 골랐으면 그대로 둔다.
+ */
+export function splitCategoryEaters(eaters: OnlyEaters[]): { eaters: OnlyEaters[]; categories: OnlyCategory[] } {
+  const keep: OnlyEaters[] = [];
+  const categories: OnlyCategory[] = [];
+  for (const g of eaters) {
+    const category = g.itemIds.length === 0 ? categoryFromWord(g.item) : null;
+    if (category) categories.push({ category, personIds: g.eaterIds });
+    else keep.push(g);
+  }
+  return { eaters: keep, categories };
+}
+
+/**
+ * "A만 음료 마셨어": 나머지 참석자 전원에게 그 종류 "안 냄"(exclude_category)을 붙인다("A만 술 마셨어"와 같은 방식).
+ * 참석자 목록에 없는 id는 인정하지 않고, 유효한 사람이 하나도 없으면 만들지 않는다(person_not_found로 알린다).
+ */
+export function expandOnlyCategory(
+  groups: OnlyCategory[],
+  participantIds: string[],
+): { raw: RawRule[]; rejected: RejectedRule[] } {
+  const raw: RawRule[] = [];
+  const rejected: RejectedRule[] = [];
+  for (const g of groups) {
+    if (!CATEGORIES.includes(g.category as Category)) {
+      rejected.push({ reason: "not_understood" });
+      continue;
+    }
+    const members = new Set(g.personIds.filter((id) => participantIds.includes(id)));
+    if (members.size === 0 || countUnknown(g.personIds, participantIds) > 0) rejected.push({ reason: "person_not_found" });
+    if (members.size === 0) continue;
+    for (const id of participantIds) if (!members.has(id)) raw.push({ participantId: id, type: "exclude_category", value: g.category });
+  }
+  return { raw, rejected };
 }
 
 /** 어떤 사람들이 마신 사람으로 지목됐는데 참석자 목록에 없는 id가 섞여 있으면 그만큼 안내할 수 있게 개수를 센다 */
@@ -142,6 +206,8 @@ export function sanitizeRules(
   itemIds: Set<string>,
   hasRound2: boolean,
   hasAlcohol: boolean,
+  /** 영수증에 실제로 있는 종류. 주면 없는 종류(음료·음식·기타)의 "빼고" 규칙은 category_not_found로 알린다 */
+  presentCategories?: Set<string>,
 ): { rules: Rule[]; rejected: RejectedRule[] } {
   const rules: Rule[] = [];
   const rejected: RejectedRule[] = [];
@@ -158,6 +224,8 @@ export function sanitizeRules(
     let rule: Rule | null = null;
     if (ruleType === "exclude_category") {
       if (r.value === "alcohol" && !hasAlcohol) rejected.push({ reason: "no_alcohol", ruleType });
+      else if (r.value !== "alcohol" && presentCategories && CATEGORIES.includes(r.value as Category) && !presentCategories.has(r.value))
+        rejected.push({ reason: "category_not_found", ruleType, subject: CATEGORY_NAMES[r.value as Category] });
       else if (CATEGORIES.includes(r.value as Category)) rule = { participantId: r.participantId, type: ruleType, value: r.value as Category };
       else rejected.push({ reason: "invalid_value", ruleType });
     } else if (ruleType === "only_round") {

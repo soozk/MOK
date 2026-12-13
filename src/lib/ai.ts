@@ -1,3 +1,4 @@
+import { fixDrinkCategory } from "./drink-fix";
 import "server-only";
 import { ApiError, GoogleGenAI, Type } from "@google/genai";
 import { z } from "zod";
@@ -201,7 +202,7 @@ const RECEIPT_PROMPT = `한국 음식점·술집 영수증 사진입니다. 영�
 - receipt_type: 가게 종류. 식당·술집·고깃집·포차 등은 "restaurant", 카페·커피전문점·디저트·베이커리는 "cafe", 마트·편의점·슈퍼·생활용품점은 "mart", 어디에도 맞지 않거나 알 수 없으면 "other".
 - items: 주문 항목을 영수증 순서대로. 금액은 원 단위 정수.
   - quantity, unitPrice, totalPrice는 영수증에 적힌 값. 단가가 없으면 totalPrice / quantity.
-  - category: 소주·맥주·막걸리·와인·하이볼·사케 등 주류는 "alcohol", 콜라·사이다·주스·커피 등 무알코올 음료는 "drink", 음식은 "food", 음식·술·음료가 아닌 항목(생활용품, 봉투, 휴지 등)은 "other".
+  - category: 소주·맥주·막걸리·와인·하이볼·사케 등 주류는 "alcohol", 마시는 것 중 술이 아닌 것은 모두 "drink"(콜라·사이다·제로콜라·탄산수·토닉워터·주스·에이드·커피·아메리카노·라떼·차·티·스무디·식혜·생수·물·우유 등. 음식과 같은 줄에 있어도 마시는 것이면 "food"로 하지 않는다), 씹어 먹는 음식은 "food", 음식·술·음료가 아닌 항목(생활용품, 봉투, 휴지 등)은 "other".
   - 과자·간식·빵은 "food".
   - 항목 이름에 분류나 카테고리를 붙이지 않는다. 영수증에 적힌 상품명만 name에 쓴다(예: "감자칩:기타"가 아니라 "감자칩").
   - 옵션 줄: 이름이 "(선택)", "[선택]", "[옵션]", "()", "+", "└", "ㄴ" 등으로 시작하거나 바로 위 메뉴에 딸린 줄은 영수증에 적힌 이름 그대로(접두 기호 포함) 위 메뉴 바로 아래에 별도 항목으로 두고, 금액을 위 메뉴에 더하지 않는다(앱이 합친다). 기호 없이 따로 나온 서비스 메뉴는 독립 항목이다.
@@ -259,7 +260,7 @@ export async function recognizeReceipt(
     receipt: {
       ...parsed,
       // 옵션 줄("(선택)…", "()…" 등)은 바로 위 메뉴에 붙이고 금액을 더한다(합치는 계산은 코드 한 곳에서만 한다).
-      items,
+      items: fixDrinkCategory(items), // AI가 콜라·사이다 같은 음료를 음식으로 분류했으면 음료로 고친다
       total: Math.round(parsed.total),
     },
     meta,
@@ -279,6 +280,10 @@ const RulesSchema = z.object({
   ),
   /** "A만 술 마셨어"처럼 술을 마신 사람을 꼽은 문장에서 그 사람들의 id. 나머지 전원의 "술 안 마심"은 앱이 붙인다. */
   onlyDrinkers: z.array(z.string()).default([]),
+  /** "A만 음료 마셨어"·"A만 음식 먹었어"처럼 메뉴 이름이 아니라 종류(drink·food·alcohol)를 낸 사람을 꼽은 문장. 나머지 전원의 "그 종류 빼고"는 앱이 붙인다. */
+  onlyCategory: z
+    .array(z.object({ category: z.string().catch(""), personIds: z.array(z.string()).default([]) }))
+    .default([]),
   /** "서정이만 콜라 마셨어"처럼 메뉴를 먹은 사람을 꼽은 문장. 나머지 전원의 "그 메뉴 안 먹음"은 앱이 붙인다. */
   onlyEaters: z
     .array(
@@ -316,6 +321,10 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - 띄어쓰기가 없거나 줄여 쓴 말도 같은 뜻으로 읽습니다. "술마셨어"="술 마셨어", "술안마심"·"술 안마심"·"술x"·"술X"·"술 노노" = 술 안 마심, "술 안 먹었어"도 같은 뜻입니다.
 - "A만 술 마셨어" / "A랑 B만 술 마셨어" / "A 빼고 다 술 안 마셨어"처럼 술을 마신 사람을 꼽는 문장은 rules에 술 규칙을 만들지 말고, 술을 마신 사람의 id를 모두 onlyDrinkers에 넣습니다. 나머지 참석자 전원의 "술 안 마심"은 앱이 알아서 붙입니다. "나·내"는 총무 id입니다. 같은 문장에 다른 내용(항목 안 먹음 등)이 있으면 그것은 rules에 따로 만듭니다.
 - 술을 마신 사람을 꼽는 문장이 아니면 onlyDrinkers는 빈 배열입니다.
+- "음료", "음료수", "마실 것"처럼 메뉴 이름이 아니라 종류를 가리키는 말은 항목 이름으로 찾지 말고 종류 규칙으로 만듭니다. 종류는 항목 목록의 category와 같습니다: 음료·음료수·마실 것 = "drink", 음식·안주·식사 = "food". (술은 위의 onlyDrinkers)
+  - "A만 음료 마셨어" / "A랑 B만 음식 먹었어"처럼 그 종류를 낸 사람을 꼽는 문장은 onlyCategory에 {category: "drink"|"food", personIds: 낸 사람 id 전부}로 넣습니다. 나머지 전원의 "그 종류 빼고"는 앱이 붙입니다. 이때 onlyEaters에는 넣지 않습니다.
+  - "A는 음료 안 마셨어" / "A는 음식 빼고" = A 한 명만 exclude_category drink(또는 food). "음료"가 영수증 항목 이름에 없어도 item_not_found로 하지 않습니다.
+  - 종류가 아니라 실제 메뉴 이름(콜라·냉면·커피 등)이면 아래 onlyEaters·exclude_item으로 처리합니다. 디저트·사이드처럼 category에 없는 말은 종류가 아니므로 항목 이름으로 찾습니다.
 - "A만 콜라 마셨어" / "A랑 B만 냉면 먹었어"처럼 술이 아닌 특정 메뉴를 먹은 사람을 꼽는 문장은 rules에 만들지 말고 onlyEaters에 {item: 문장에 나온 메뉴 이름, itemIds: 항목 목록에서 같은 메뉴로 볼 수 있는 항목 id 전부(차수만 다르면 여러 개), eaterIds: 먹은 사람 id 전부}로 넣습니다. 나머지 참석자의 "그 메뉴 안 먹음"은 앱이 붙입니다. 메뉴가 항목 목록에 없으면 itemIds는 빈 배열로 둡니다(앱이 안내합니다). 확실히 같은 메뉴일 때만 id를 고르세요. 한 문장에 메뉴가 여러 개면 메뉴마다 따로 넣습니다. 예: "수진은 아메리카노, 서정은 라떼 마셨어" → onlyEaters 두 개({item: 아메리카노, eaterIds: [수진]}, {item: 라떼, eaterIds: [서정]}).
 - 문장의 모든 부분은 rules, onlyDrinkers, onlyEaters, rejected 중 어딘가에 반드시 들어가야 합니다. 어디에도 넣을 수 없는 부분은 not_understood로 rejected에 넣으세요. 일부만 처리하고 나머지를 말없이 빠뜨리지 마세요. 처리하기 전에 문장을 쉼표·접속("~고", "~하고", "~는데")로 나눠 부분마다 어디에 넣었는지 확인하세요.
 - 한 사람에게 필요한 규칙이 여러 개여도 하나도 빠뜨리지 말고 모두 만듭니다.
@@ -353,6 +362,9 @@ const RULES_SYSTEM = `당신은 회식 정산 앱의 조건 해석기입니다. 
 - "민지는 2차만 왔고 술은 안 마셨어" → 민지 only_round "2" + 민지 exclude_category alcohol
 - "민지 생일이라 빼고 나눠줘" → 민지 exempt "true"
 - "민지는 삼겹살 안 먹고 나랑 서연만 술마심" → 규칙 민지 exclude_item n0 + onlyDrinkers [준호, 서연] (나=준호. 민지·지훈의 술 규칙은 앱이 붙임)
+- "서연이랑 지훈이만 음료 마셨어" → onlyCategory [{category: "drink", personIds: [서연, 지훈]}]
+- "민지는 음료 안 마셨어" → 민지 exclude_category drink
+- "서연이만 음식 먹었어" → onlyCategory [{category: "food", personIds: [서연]}]
 - "서연이만 콜라 마셨어" → onlyEaters [{item: "콜라", itemIds: [n2], eaterIds: [서연]}]
 - "민지랑 지훈이만 냉면 먹었어" → onlyEaters [{item: "냉면", itemIds: [n1], eaterIds: [민지, 지훈]}]
 - "나랑 지훈이만 술마시고 서연이만 라면 먹었어" → onlyDrinkers [준호, 지훈] + onlyEaters [{item: "라면", itemIds: [], eaterIds: [서연]}] (라면은 항목 목록에 없음)
@@ -379,6 +391,17 @@ const RULES_RESPONSE_SCHEMA = {
       },
     },
     onlyDrinkers: { type: Type.ARRAY, items: { type: Type.STRING } },
+    onlyCategory: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          category: { type: Type.STRING, enum: ["drink", "food", "alcohol"] },
+          personIds: { type: Type.ARRAY, items: { type: Type.STRING } },
+        },
+        required: ["category", "personIds"],
+      },
+    },
     onlyEaters: {
       type: Type.ARRAY,
       items: {
@@ -403,7 +426,7 @@ const RULES_RESPONSE_SCHEMA = {
       },
     },
   },
-  required: ["rules", "onlyDrinkers", "onlyEaters", "rejected"],
+  required: ["rules", "onlyDrinkers", "onlyCategory", "onlyEaters", "rejected"],
 };
 
 export async function parseRules(input: {
