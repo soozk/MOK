@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculate } from "./calc";
 import { nextBlocker } from "./next-blocker";
-import { addPeople, nlReadiness, splitNames, visibleParticipants } from "./people-entry";
+import { RESULT_GUARD_COPY, addPeople, decideResultGuard, nlReadiness, resultCtaAction, resultCtaLabel, splitNames, visibleParticipants } from "./people-entry";
 import type { Item, Participant } from "./types";
 
 const P = (...names: string[]): Participant[] => names.map((name, i) => ({ id: `p${i}`, name }));
@@ -58,5 +58,38 @@ describe("말로 설명하기가 열리는 조건: 내 이름 + 함께한 사람
   });
   it("함께한 사람 중 이름이 빈 칸이 있으면 닫힘, 이름을 채우라는 안내", () => {
     expect(nlReadiness(P("수진", "서정", ""))).toEqual({ ready: false, hint: "참석자 이름을 모두 넣으면 말로 설명할 수 있어요" });
+  });
+});
+
+describe("결과 보기 확인 박스(버튼 없이 CTA로 진행)", () => {
+  it("판단: 적용 안 한 글 → unapplied, 적용했는데 조건 0 → zero, 그 밖에는 없음", () => {
+    expect(decideResultGuard({ text: "소정이 빼고", lastApplied: null, ruleCount: 0 })).toBe("unapplied");
+    expect(decideResultGuard({ text: "소정이 빼고", lastApplied: "다른 글", ruleCount: 2 })).toBe("unapplied");
+    expect(decideResultGuard({ text: "소정이 빼고", lastApplied: "소정이 빼고", ruleCount: 0 })).toBe("zero");
+    expect(decideResultGuard({ text: "  ", lastApplied: "소정이 빼고", ruleCount: 0 })).toBe("zero");
+    expect(decideResultGuard({ text: "소정이 빼고", lastApplied: "소정이 빼고", ruleCount: 1 })).toBeNull();
+    expect(decideResultGuard({ text: "", lastApplied: null, ruleCount: 0 })).toBeNull();
+  });
+  it("첫 번째 누름은 박스를 띄우고 넘어가지 않는다, 박스가 떠 있는 채로 누르면 넘어간다", () => {
+    expect(resultCtaAction(null, "zero")).toEqual({ action: "show", guard: "zero" });
+    expect(resultCtaAction("zero", "zero")).toEqual({ action: "go" });
+    expect(resultCtaAction(null, null)).toEqual({ action: "go" });
+  });
+  it("박스가 떠 있어도 상황이 달라졌으면 새로 판단한다(글을 지워 없어짐 → 바로 넘어감, 다른 종류로 바뀜 → 새 박스)", () => {
+    expect(resultCtaAction("unapplied", null)).toEqual({ action: "go" });
+    expect(resultCtaAction("zero", "unapplied")).toEqual({ action: "show", guard: "unapplied" });
+  });
+  it("CTA 글자: 박스가 떠 있는 동안만 '이대로 결과 보기'", () => {
+    expect(resultCtaLabel(null, "zero")).toBe("결과 보기");
+    expect(resultCtaLabel("zero", "zero")).toBe("이대로 결과 보기");
+    expect(resultCtaLabel("zero", null)).toBe("결과 보기");
+    expect(resultCtaLabel("zero", "unapplied")).toBe("결과 보기");
+  });
+  it("문구", () => {
+    expect(RESULT_GUARD_COPY.zero).toEqual({ title: "적용된 조건이 없어요", hint: "이대로 넘어가면 모두 똑같이 나눠요" });
+    expect(RESULT_GUARD_COPY.unapplied).toEqual({
+      title: "입력한 내용을 아직 적용하지 않았어요",
+      hint: "이대로 넘어가면 입력한 내용은 반영되지 않아요",
+    });
   });
 });

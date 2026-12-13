@@ -13,13 +13,22 @@ import {
 } from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
-import { Alert, BottomCTA, Button, ChevronDown, Chip, OrganizerBadge, SegmentedControl, StepHeader, TextButton, XIcon, inputClass } from "@/components/ui";
+import { Alert, BottomCTA, Button, ChevronDown, Chip, OrganizerBadge, SegmentedControl, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
 import { peopleStepRedirect } from "@/lib/flow-guard";
 import { calculate, roundsOf } from "@/lib/calc";
 import { describeRejected, describeRule, newId, won } from "@/lib/format";
-import { addPeople, nlReadiness, visibleParticipants } from "@/lib/people-entry";
+import {
+  RESULT_GUARD_COPY,
+  type ResultGuard,
+  addPeople,
+  decideResultGuard,
+  nlReadiness,
+  resultCtaAction,
+  resultCtaLabel,
+  visibleParticipants,
+} from "@/lib/people-entry";
 import { groupLines, type RuleGroup } from "@/lib/eating-groups";
 import type { RejectedRule } from "@/lib/sanitize-rules";
 import { CONTROL_CLASS } from "@/lib/design";
@@ -62,8 +71,10 @@ function PeopleScreen() {
   /** 말로 설명하기로 들어간 규칙. 다시 적용하면 이 규칙만 새 결과로 바꾸고, 칩으로 직접 켠 조건은 유지한다. */
   const nlOwned = useRef<Rule[]>([]);
   /** "결과 보기"를 눌렀을 때 먼저 확인이 필요한 경우 */
-  const [guard, setGuard] = useState<"unapplied" | "zero" | null>(null);
+  const [guardAt, setGuard] = useState<{ kind: ResultGuard; rules: Rule[] } | null>(null);
+  const guard = guardAt?.kind ?? null;
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const guardRef = useRef<HTMLDivElement>(null);
   /** "안 먹은 메뉴" 목록을 펼친 참석자 id */
   const [itemPickerFor, setItemPickerFor] = useState<string | null>(null);
   /** 조건 보기 방식을 사용자가 직접 바꿨다면 그 값. 아니면 영수증 종류의 기본값(카페는 메뉴별)을 쓴다. */
@@ -91,6 +102,11 @@ function PeopleScreen() {
   useEffect(() => {
     if (redirectTo) router.replace(redirectTo);
   }, [redirectTo, router]);
+
+  // 박스가 화면 밖이면 보이게 스크롤한다
+  useEffect(() => {
+    if (guard) guardRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [guard]);
 
   if (!draft || redirectTo) return <DraftSkeleton />;
 
@@ -295,24 +311,24 @@ function PeopleScreen() {
     setRules((rules) => rules.filter((x) => !removed.some((r) => sameRule(x, r))));
   }
 
-  /** "결과 보기": 마지막 적용 뒤에 문장이 바뀌었거나, 적용했는데 조건이 하나도 없으면 먼저 알려 준다. */
+  /** "결과 보기": 마지막 적용 뒤에 문장이 바뀌었거나, 적용했는데 조건이 하나도 없으면 먼저 알려 준다. 박스가 떠 있는 채로 한 번 더 누르면 넘어간다. */
   function goResult() {
     if (nameMissing) {
       setNameNudge(true);
       document.getElementById("my-name")?.focus();
       return;
     }
-    const t = text.trim();
-    if (t && t !== lastApplied) {
-      setGuard("unapplied");
+    const act = resultCtaAction(liveGuard, currentGuard);
+    if (act.action === "go") {
+      router.push("/new/result");
       return;
     }
-    if (lastApplied !== null && draft!.rules.length === 0) {
-      setGuard("zero");
-      return;
-    }
-    router.push("/new/result");
+    setGuard({ kind: act.guard, rules: draft!.rules });
   }
+
+  const currentGuard = decideResultGuard({ text, lastApplied, ruleCount: draft.rules.length });
+  // 박스를 띄운 뒤 조건을 하나라도 적용·해제하면(rules가 바뀌면) 박스는 사라지고 CTA 글자도 "결과 보기"로 돌아온다
+  const liveGuard = guardAt !== null && guardAt.rules === draft.rules && guardAt.kind === currentGuard ? guardAt.kind : null;
 
   // 사람별 / 메뉴별 보기. 두 보기는 같은 exclude_item 규칙을 보여 주는 방식만 다르다. 항목이 하나뿐이면 고를 필요가 없다.
   const defaultMode = draft.receiptType === "cafe" ? "by_menu" : "by_person";
@@ -822,44 +838,21 @@ function PeopleScreen() {
             </Alert>
           </div>
         )}
-        {guard && (
-          <div className="mb-3">
-            <Alert
-              action={
-                // 상자 안 Outlined 버튼(투명 배경, 테두리·글자는 상자 글자색)과 텍스트 버튼
-                <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <Button
-                    size="action"
-                    variant="outlineError"
-                    onClick={() => {
-                      // 아직 적용하지 않은 문장이면 바로 적용하고, 이미 적용한 문장이면 입력창으로 보낸다.
-                      if (guard === "unapplied") void interpret();
-                      else {
-                        setGuard(null);
-                        textRef.current?.focus();
-                      }
-                    }}
-                    disabled={loading}
-                  >
-                    적용하기
-                  </Button>
-                  <TextButton tone="inherit" onClick={() => router.push("/new/result")}>
-                    적용 없이 넘어가기
-                  </TextButton>
-                </div>
-              }
-            >
-              <p className="font-bold">{guard === "unapplied" ? "말로 설명한 내용이 아직 적용되지 않았어요" : "적용된 조건이 없어요"}</p>
-              <p className="mt-1">{guard === "unapplied" ? "이대로 넘어가면 이 내용은 반영되지 않아요" : "이대로 넘어가면 모두 똑같이 나눠요"}</p>
+        {liveGuard && (
+          // 확인만 요청하는 박스: 버튼 없이 아래 CTA("이대로 결과 보기")로 진행 의사를 받는다
+          <div ref={guardRef} className="mb-3">
+            <Alert role="status">
+              <p className="font-bold">{RESULT_GUARD_COPY[liveGuard].title}</p>
+              <p className="mt-1">{RESULT_GUARD_COPY[liveGuard].hint}</p>
             </Alert>
           </div>
         )}
         <Button
           disabled={!canNext && !nameMissing}
           aria-disabled={nameMissing ? true : undefined}
-                    onClick={goResult}
+          onClick={goResult}
         >
-          결과 보기
+          {resultCtaLabel(liveGuard, currentGuard)}
         </Button>
       </BottomCTA>
     </main>

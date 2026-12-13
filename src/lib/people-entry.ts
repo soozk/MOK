@@ -45,3 +45,40 @@ export function nlReadiness(participants: Participant[]): { ready: boolean; hint
   if (participants.some((p) => !p.name.trim())) return { ready: false, hint: "참석자 이름을 모두 넣으면 말로 설명할 수 있어요" };
   return { ready: true, hint: null };
 }
+
+/** "결과 보기"를 눌렀을 때 먼저 알려야 하는 것 */
+export type ResultGuard = "unapplied" | "zero";
+
+/**
+ * 마지막 적용 뒤에 문장이 바뀌었으면 "unapplied", 적용했는데 조건이 하나도 없으면 "zero", 아니면 null.
+ */
+export function decideResultGuard(input: { text: string; lastApplied: string | null; ruleCount: number }): ResultGuard | null {
+  const t = input.text.trim();
+  if (t && t !== input.lastApplied) return "unapplied";
+  if (input.lastApplied !== null && input.ruleCount === 0) return "zero";
+  return null;
+}
+
+/**
+ * 결과 보기 버튼을 눌렀을 때 할 일. 안내 박스에는 버튼이 없고, 박스가 떠 있는 상태에서 같은 상황이면
+ * 한 번 더 누르는 것이 "이대로 넘어가겠다"는 뜻이다. 상황이 바뀌었으면 박스를 새로 판단한다.
+ * - "go": 결과로 넘어간다 / "show": 이 안내 박스를 띄운다(안 넘어감)
+ */
+export function resultCtaAction(
+  shown: ResultGuard | null,
+  current: ResultGuard | null,
+): { action: "go" } | { action: "show"; guard: ResultGuard } {
+  if (current === null) return { action: "go" };
+  if (shown === current) return { action: "go" };
+  return { action: "show", guard: current };
+}
+
+/** 박스가 떠 있는 동안(지금 상황과 같을 때) CTA 글자 */
+export function resultCtaLabel(shown: ResultGuard | null, current: ResultGuard | null): string {
+  return shown !== null && shown === current ? "이대로 결과 보기" : "결과 보기";
+}
+
+export const RESULT_GUARD_COPY: Record<ResultGuard, { title: string; hint: string }> = {
+  unapplied: { title: "입력한 내용을 아직 적용하지 않았어요", hint: "이대로 넘어가면 입력한 내용은 반영되지 않아요" },
+  zero: { title: "적용된 조건이 없어요", hint: "이대로 넘어가면 모두 똑같이 나눠요" },
+};
