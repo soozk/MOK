@@ -152,6 +152,13 @@ export function describeRejected(r: RejectedRule): RejectedMessage {
       return { reason: r.subject ? `'${r.subject}'은(는) 참석자 목록에 없는 이름이에요` : "참석자 목록에 없는 이름이에요" };
     case "item_not_found":
       return { reason: r.subject ? `'${r.subject}' 항목을 영수증에서 찾지 못했어요` : "영수증에서 해당 항목을 찾지 못했어요" };
+    case "item_ambiguous": {
+      const c = r.candidates?.join("·");
+      return {
+        reason: r.subject && c ? `'${r.subject}'은(는) ${c} 중 어느 것인지 알 수 없어요` : "어느 메뉴를 말한 건지 알 수 없어요",
+        alternative: "메뉴 이름을 조금 더 구체적으로 써 주세요",
+      };
+    }
     case "round_unavailable":
       return { reason: "2차 영수증이 없어서 1차·2차 조건은 쓸 수 없어요" };
     case "no_alcohol":

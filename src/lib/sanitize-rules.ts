@@ -1,5 +1,5 @@
 import type { RuleGroup } from "./eating-groups";
-import { matchItemsByName } from "./item-match";
+import { matchItems } from "./item-match";
 import type { Category, Rule } from "./types";
 
 const CATEGORIES: Category[] = ["food", "alcohol", "drink", "other"];
@@ -11,6 +11,7 @@ const CATEGORY_NAMES: Record<Category, string> = { food: "음식", alcohol: "술
  * unsupported_condition: 뜻은 알겠지만 앱이 지원하지 않는 그 밖의 조건
  * person_not_found / item_not_found: 참석자·영수증 항목 목록에서 찾지 못함
  * round_unavailable: 1차·2차 조건인데 2차 영수증이 없음 / no_alcohol: "술 안 마심"인데 영수증에 술 항목이 없음
+ * item_ambiguous: 말한 메뉴 이름이 영수증의 서로 다른 메뉴 둘 이상에 걸려 어느 것인지 알 수 없음("제로" → 코카제로·펩시제로)
  * category_not_found: "음료 안 마심"·"음식만 먹었어"인데 영수증에 그 종류(음료·음식·기타) 항목이 하나도 없음. subject는 종류 이름
  * invalid_value: 규칙 값이 올바르지 않음
  * not_understood: 문장의 뜻을 알 수 없음
@@ -21,6 +22,7 @@ export type RejectedReason =
   | "unsupported_condition"
   | "person_not_found"
   | "item_not_found"
+  | "item_ambiguous"
   | "round_unavailable"
   | "no_alcohol"
   | "category_not_found"
@@ -33,6 +35,7 @@ export const REJECTED_REASONS: readonly RejectedReason[] = [
   "unsupported_condition",
   "person_not_found",
   "item_not_found",
+  "item_ambiguous",
   "round_unavailable",
   "no_alcohol",
   "category_not_found",
@@ -46,6 +49,8 @@ export interface RejectedRule {
   ruleType?: Rule["type"];
   /** 사람·항목 이름 하나(화면에만 쓴다. 분석 이벤트에는 보내지 않는다) */
   subject?: string;
+  /** item_ambiguous일 때 걸린 메뉴 이름들(화면에만 쓴다) */
+  candidates?: string[];
 }
 
 export interface RawRule {
@@ -160,7 +165,15 @@ export function expandOnlyEaters(
   for (const g of groups) {
     const subject = g.item.trim().slice(0, 20) || undefined;
     let items = g.itemIds.filter((id) => itemIds.has(id));
-    if (items.length === 0 && itemList.length > 0) items = matchItemsByName(g.item, itemList);
+    if (items.length === 0 && itemList.length > 0) {
+      const m = matchItems(g.item, itemList);
+      if (m.ambiguous.length > 0) {
+        // 어느 메뉴를 말한 건지 알 수 없으면 임의로 고르지 않고 되묻는다
+        rejected.push({ reason: "item_ambiguous", subject, candidates: m.ambiguous.slice(0, 4) });
+        continue;
+      }
+      items = m.ids;
+    }
     if (items.length === 0) {
       rejected.push({ reason: "item_not_found", subject });
       continue;

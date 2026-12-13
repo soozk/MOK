@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { matchItemsByName } from "./item-match";
+import { describeRejected } from "./format";
+import { matchItems, matchItemsByName } from "./item-match";
 import { expandOnlyEaters } from "./sanitize-rules";
 
 // 실제 피자집 영수증: 옵션 줄이 메뉴에 붙은 모양(옵션 줄 병합 후)과 붙기 전 모양
@@ -59,5 +60,68 @@ describe("expandOnlyEaters: AI가 항목 id를 못 골라도 이름으로 찾는
   it("이름으로도 못 찾으면 item_not_found", () => {
     const r = expandOnlyEaters([{ item: "라면", itemIds: [], eaterIds: ["seon"] }], people, ids, merged);
     expect(r.rejected).toEqual([{ reason: "item_not_found", subject: "라면" }]);
+  });
+});
+
+// 같은 영수증(펩시): 실제 Gemini 없이 항목 이름만으로 확인
+const pepsi = [
+  { id: "coke", name: "코카제로" },
+  { id: "pepsi", name: "펩시제로(라임)" },
+  { id: "pizza", name: "하프앤하프R (사나운버섯피자·더블치즈베이컨)" },
+  { id: "pasta", name: "바질 밤 쉬림프 파스타" },
+];
+
+describe("matchItems: 코카제로·펩시제로(라임) 영수증", () => {
+  const table: [string, string[], string[]][] = [
+    // [말한 것, 찾은 항목 id, 되묻기 후보]
+    ["펩시", ["pepsi"], []],
+    ["펩시 마셨어", ["pepsi"], []],
+    ["코카제로", ["coke"], []],
+    ["라임", ["pepsi"], []], // 괄호 안 단어
+    ["제로", ["coke", "pepsi"], ["코카제로", "펩시제로"]], // 둘 다 걸림 → 되묻기
+    ["콜라", ["coke", "pepsi"], ["코카제로", "펩시제로"]], // 콜라가 둘 다 가리킬 수 있음 → 되묻기
+    ["펩시콜라", ["pepsi"], []], // 영수증 이름보다 길게 말해도 상표로 하나로 좁혀지면
+    ["파스타", ["pasta"], []],
+    ["피자", ["pizza"], []],
+    ["음료", [], []], // 종류 말: 이름으로 찾지 않는다(종류 규칙으로 간다)
+  ];
+  it.each(table)("%s", (spoken, ids, ambiguous) => {
+    const m = matchItems(spoken, pepsi);
+    expect(m.ids.sort()).toEqual([...ids].sort());
+    expect(m.ambiguous).toEqual(ambiguous);
+  });
+  it("콜라가 하나로 좁혀지면(펩시만 있는 영수증) 연결한다", () => {
+    expect(matchItems("콜라", [pepsi[1], pepsi[2]])).toEqual({ ids: ["pepsi"], ambiguous: [] });
+  });
+  it("차수만 다른 같은 이름은 한 메뉴로 본다(되묻지 않는다)", () => {
+    const m = matchItems("펩시", [{ id: "a", name: "펩시제로(라임)" }, { id: "b", name: "펩시제로(라임)" }]);
+    expect(m.ids).toEqual(["a", "b"]);
+    expect(m.ambiguous).toEqual([]);
+  });
+});
+
+describe("expandOnlyEaters: 되묻기", () => {
+  const people = ["a", "b", "c"];
+  const ids = new Set(pepsi.map((i) => i.id));
+  it("'펩시'는 펩시제로에서만 뺀다", () => {
+    const r = expandOnlyEaters([{ item: "펩시", itemIds: [], eaterIds: ["b"] }], people, ids, pepsi);
+    expect(r.rejected).toEqual([]);
+    expect(r.raw).toEqual([
+      { participantId: "a", type: "exclude_item", value: "pepsi" },
+      { participantId: "c", type: "exclude_item", value: "pepsi" },
+    ]);
+  });
+  it("'제로'는 임의로 고르지 않고 item_ambiguous로 되묻는다", () => {
+    const r = expandOnlyEaters([{ item: "제로", itemIds: [], eaterIds: ["b"] }], people, ids, pepsi);
+    expect(r.raw).toEqual([]);
+    expect(r.rejected).toEqual([{ reason: "item_ambiguous", subject: "제로", candidates: ["코카제로", "펩시제로"] }]);
+    expect(describeRejected(r.rejected[0])).toEqual({
+      reason: "'제로'은(는) 코카제로·펩시제로 중 어느 것인지 알 수 없어요",
+      alternative: "메뉴 이름을 조금 더 구체적으로 써 주세요",
+    });
+  });
+  it("AI가 준 유효한 id는 되묻지 않고 그대로 쓴다", () => {
+    const r = expandOnlyEaters([{ item: "제로", itemIds: ["coke"], eaterIds: ["b"] }], people, ids, pepsi);
+    expect(r.rejected).toEqual([]);
   });
 });
