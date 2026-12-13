@@ -88,8 +88,8 @@ describe("결과 보기 확인 박스(버튼 없이 CTA로 진행)", () => {
   it("문구", () => {
     expect(RESULT_GUARD_COPY.zero).toEqual({ title: "적용된 조건이 없어요", hint: "이대로 넘어가면 모두 똑같이 나눠요" });
     expect(RESULT_GUARD_COPY.unapplied).toEqual({
-      title: "입력한 내용을 아직 적용하지 않았어요",
-      hint: "이대로 넘어가면 입력한 내용은 반영되지 않아요",
+      title: "말로 설명한 조건을 아직 적용하지 않았어요",
+      hint: "적용하기를 누르지 않으면 반영되지 않아요",
     });
   });
 });
