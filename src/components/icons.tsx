@@ -4,6 +4,7 @@ import {
   ChevronDown as LucideChevronDown,
   ChevronLeft as LucideChevronLeft,
   CircleAlert,
+  CircleCheck,
   Image as LucideImage,
   LoaderCircle,
   Pencil,
@@ -41,6 +42,8 @@ export const ChevronDown = ({ open, className = "" }: Props & { open?: boolean }
 export const ChevronLeft = make(LucideChevronLeft, ICON_SIZE.lg);
 /** 경고·오류 안내: 20 */
 export const WarnIcon = make(CircleAlert, ICON_SIZE.md);
+/** 반영됐다는 안내(원 안 체크): 20. 색은 쓰는 곳에서 정한다 */
+export const DoneIcon = make(CircleCheck, ICON_SIZE.md);
 /** 확인(체크): 16 */
 export const CheckIcon = make(Check, ICON_SIZE.sm);
 /** 연필(편집): 16 */

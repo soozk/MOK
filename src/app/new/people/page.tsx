@@ -13,7 +13,7 @@ import {
 } from "@/lib/analytics";
 import { AI_BUSY_MESSAGE, AI_CLIENT_TIMEOUT_MS, AI_SLOW_NOTICE } from "@/lib/ai-limits";
 import { useSlowNotice } from "@/lib/use-slow-notice";
-import { Alert, BottomCTA, Button, ChevronDown, Chip, OrganizerBadge, SegmentedControl, StepHeader, XIcon, inputClass } from "@/components/ui";
+import { Alert, BottomCTA, Button, ChevronDown, Chip, DoneIcon, OrganizerBadge, SegmentedControl, StepHeader, XIcon, inputClass } from "@/components/ui";
 import { DraftSkeleton } from "@/components/DraftSkeleton";
 import { useDraft } from "@/lib/draft-store";
 import { peopleStepRedirect } from "@/lib/flow-guard";
@@ -522,23 +522,26 @@ function PeopleScreen() {
         {applied && (appliedRules.length > 0 || applied.rejected.length > 0) && (
           <div className="mt-3 flex flex-col gap-3" aria-live="polite">
             {appliedRules.length > 0 && (
-              <div className="rounded-surface bg-brand-soft p-4">
-                <p className="text-[14px] font-bold text-brand-strong">이렇게 반영했어요</p>
-                <ul className="mt-1.5 flex flex-col gap-1.5">
-                  {summaryLines.map((l) => (
-                    <li key={l.key} className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 text-[15px] text-ink">{l.text}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeApplied(l.rules)}
-                        className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-line-soft`}
-                        aria-label={`${l.label} 빼기`}
-                      >
-                        <XIcon />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+              <div className="flex items-start gap-2.5 rounded-control bg-brand-soft px-4 py-3">
+                <DoneIcon className="mt-0.5 shrink-0 text-brand" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px] font-bold leading-relaxed text-brand-strong">반영한 조건</p>
+                  <ul className="mt-1 flex flex-col gap-1.5">
+                    {summaryLines.map((l) => (
+                      <li key={l.key} className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1 text-[15px] text-ink">{l.text}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeApplied(l.rules)}
+                          className={`${CONTROL_CLASS.icon} -mr-2 text-label active:bg-line-soft`}
+                          aria-label={`${l.label} 빼기`}
+                        >
+                          <XIcon />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             )}
             {appliedRules.length > 0 && zeroAmountOnly(appliedRules, draft.items) && (
@@ -549,14 +552,14 @@ function PeopleScreen() {
             )}
             {applied.rejected.length > 0 && (
               <Alert role="status">
-                <p className="font-bold">반영하지 못한 부분</p>
+                <p className="font-bold">반영하지 못한 조건</p>
                 <ul className="mt-1 flex flex-col gap-1.5">
                   {applied.rejected.map((r) => {
                     const m = describeRejected(r);
                     return (
                       <li key={`${r.reason}:${r.ruleType ?? ""}:${r.subject ?? ""}`}>
                         {m.reason}
-                        {m.alternative && <span className="block">{m.alternative}</span>}
+                        {m.alternative && <span className="block text-label">{m.alternative}</span>}
                       </li>
                     );
                   })}
@@ -566,7 +569,7 @@ function PeopleScreen() {
                 )}
                 {/* 이유마다 구체적인 대안을 이미 안내했으면 일반 안내는 붙이지 않는다 */}
                 {!applied.rejected.every((r) => describeRejected(r).alternative) && (
-                  <p className="mt-1.5">아래 조건 버튼으로 직접 선택할 수도 있어요</p>
+                  <p className="mt-1.5 text-label">아래 조건 버튼으로 직접 선택할 수도 있어요</p>
                 )}
               </Alert>
             )}

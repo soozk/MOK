@@ -11,7 +11,7 @@ export { Button } from "@/components/ui/button";
 export { Chip } from "@/components/ui/chip";
 export { inputClass } from "@/components/ui/input";
 export { SegmentedControl } from "@/components/ui/segmented-control";
-export { CameraIcon, CheckIcon, ChevronDown, ChevronLeft, EditIcon, ImageIcon, PlusIcon, WarnIcon, XIcon } from "@/components/icons";
+export { CameraIcon, CheckIcon, ChevronDown, ChevronLeft, DoneIcon, EditIcon, ImageIcon, PlusIcon, WarnIcon, XIcon } from "@/components/icons";
 
 /**
  * 텍스트 버튼: 배경·테두리·밑줄 없이 글자만(15px·600). 눌리는 영역은 44px 이상.
